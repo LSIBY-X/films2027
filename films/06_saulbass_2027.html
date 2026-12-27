@@ -1,0 +1,3175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>午夜香槟大盗 · THE 2027 CAPER</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #181716;
+    font-family: "Century Gothic", "Franklin Gothic Medium", "Bahnschrift", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+  /* Minimal non-card cinema HUD */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  #hud.dimmed .hud-bar {
+    opacity: 0.22;
+  }
+  #hud:hover .hud-bar,
+  #hud.paused .hud-bar {
+    opacity: 0.96;
+  }
+  .hud-bar {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px 10px 20px;
+    background: linear-gradient(to top, rgba(24, 23, 22, 0.92) 0%, rgba(24, 23, 22, 0.55) 58%, rgba(24, 23, 22, 0.0) 100%);
+    color: #f5eedc;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    transition: opacity 0.35s ease;
+  }
+  .hud-left, .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .hud-btn {
+    background: none;
+    border: none;
+    color: #f5eedc;
+    font: inherit;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 2px 0;
+    border-bottom: 1px solid transparent;
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+  .hud-btn:hover {
+    color: #e2b114;
+    border-bottom-color: #e2b114;
+  }
+  .hud-btn.active {
+    color: #e55422;
+  }
+  .hud-act {
+    color: #e2b114;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+  }
+  .hud-time {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: #f5eedc;
+    opacity: 0.85;
+  }
+  .hud-sep {
+    width: 1px;
+    height: 10px;
+    background: rgba(245, 238, 220, 0.28);
+  }
+  #timeline-wrap {
+    pointer-events: auto;
+    position: relative;
+    width: 100%;
+    height: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(245, 238, 220, 0.24);
+    transition: height 0.18s ease;
+  }
+  #timeline-wrap:hover #timeline-track {
+    height: 5px;
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #e55422;
+  }
+  .act-tick {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    width: 1.5px;
+    background: #181716;
+    pointer-events: none;
+  }
+  #sound-hint {
+    position: fixed;
+    top: 16px;
+    right: 22px;
+    z-index: 20;
+    color: #f5eedc;
+    background: #181716;
+    border-left: 3px solid #e55422;
+    padding: 5px 10px;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+    opacity: 0.82;
+    transition: opacity 0.25s ease, color 0.18s ease;
+  }
+  #sound-hint:hover {
+    opacity: 1;
+    color: #e2b114;
+  }
+  #sound-hint.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body.clean-mode #hud,
+  body.clean-mode #sound-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="sound-hint" title="Click anywhere or press M to enable 1960s jazz score">CLICK / [M] ENABLE SCORE</div>
+
+<div id="hud">
+  <div class="hud-bar">
+    <div class="hud-left">
+      <button id="btn-play" class="hud-btn">PAUSE</button>
+      <div class="hud-sep"></div>
+      <span id="hud-act" class="hud-act">ACT I · OPENING STRIPS</span>
+    </div>
+    <div class="hud-right">
+      <span id="hud-time" class="hud-time">00:00 / 00:48</span>
+      <div class="hud-sep"></div>
+      <button id="btn-sound" class="hud-btn">SCORE OFF</button>
+      <button id="btn-replay" class="hud-btn">REPLAY</button>
+    </div>
+  </div>
+  <div id="timeline-wrap">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. UNIFIED FILM CONTRACT & METADATA
+  // =========================================================================
+  const DURATION = 48.0;
+  window.FILM_DURATION = DURATION;
+
+  const ACTS = [
+    { t: 0.0,  end: 7.0,  num: 'I',   name: '开场条带 · OPENING STRIPS' },
+    { t: 7.0,  end: 14.0, num: 'II',  name: '雪夜屋顶猫步 · ROOFTOP PROWL' },
+    { t: 14.0, end: 21.0, num: 'III', name: '双杯碰响 · TO OLD FRIENDS' },
+    { t: 21.0, end: 28.0, num: 'IV',  name: '迷魂记 · VERTIGO AT TWELVE' },
+    { t: 28.0, end: 35.0, num: 'V',   name: '香槟开瓶 · CHAMPAGNE CAPER' },
+    { t: 35.0, end: 42.0, num: 'VI',  name: '演职员卡 · MID-CENTURY CREDITS' },
+    { t: 42.0, end: 48.0, num: 'VII', name: '优雅谢幕 · FINALE 2027' }
+  ];
+
+  window.__meta = {
+    id: '06_saulbass_2027',
+    title: '午夜香槟大盗 · THE 2027 CAPER',
+    style: 'Saul Bass × 1960s Mid-Century Jazz Cutout',
+    duration: DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  // =========================================================================
+  // 2. STRICT MID-CENTURY PALETTE (MATTE GOUACHE & CONSTRUCTION PAPER)
+  // =========================================================================
+  const C = {
+    orange:   '#e55422', // Retro Vermilion Orange
+    orangeDk: '#c24016', // Deep flat paper fold orange (matte, never blur)
+    teal:     '#0f4c5c', // Deep Spruce Teal
+    tealDk:   '#0a3440', // Far nocturnal skyline teal
+    tealLt:   '#176578', // Subtle flat teal highlight
+    cream:    '#f5eedc', // Warm uncoated rag paper cream
+    creamDk:  '#e5dcc4', // Crisp secondary paper tone
+    black:    '#181716', // Charcoal litho black
+    mustard:  '#e2b114', // Mid-century mustard ochre
+    mustardDk:'#be910d'  // Crisp flat shadow mustard
+  };
+
+  // Font stacks (100% local system fonts, zero external CDN)
+  const F_DISPLAY = '"Franklin Gothic Medium", "Arial Black", "Impact", "Bahnschrift", "Helvetica Neue", sans-serif';
+  const F_GEO     = '"Century Gothic", "Bahnschrift", "Trebuchet MS", "Helvetica Neue", sans-serif';
+  const F_CN      = '"Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif';
+  const F_CN_SER  = '"Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif';
+  const F_MONO    = '"Consolas", "Courier New", monospace';
+
+  // =========================================================================
+  // 3. PURE DETERMINISTIC MATH & EASING (ZERO RANDOM JITTER)
+  // =========================================================================
+  const clamp = (v, a = 0, b = 1) => v < a ? a : (v > b ? b : v);
+  const lerp  = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+
+  const easeOutExpo = t => {
+    t = clamp(t);
+    return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+  };
+  const easeInExpo = t => {
+    t = clamp(t);
+    return t <= 0 ? 0 : Math.pow(2, 10 * t - 10);
+  };
+  const easeOutQuint = t => {
+    t = clamp(t);
+    return 1 - Math.pow(1 - t, 5);
+  };
+  const easeOutQuart = t => {
+    t = clamp(t);
+    return 1 - Math.pow(1 - t, 4);
+  };
+  const easeInOutQuart = t => {
+    t = clamp(t);
+    return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+  };
+  const easeInOutCubic = t => {
+    t = clamp(t);
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  };
+  const easeOutBack = (t, s = 1.35) => {
+    t = clamp(t);
+    const u = t - 1;
+    return 1 + (s + 1) * u * u * u + s * u * u;
+  };
+  const smoothstep = (e0, e1, x) => {
+    const t = clamp((x - e0) / (e1 - e0));
+    return t * t * (3 - 2 * t);
+  };
+
+  // Seeded PRNG strictly for pre-computing static paper texture & deterministic choreography
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // =========================================================================
+  // 4. CANVAS SETUP & STATIC MATTE PAPER GRAIN PATTERN
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let viewW = 1440, viewH = 900, dpr = 1;
+  let stageScale = 1, virtW = 1600, virtH = 1000;
+
+  // Pre-rendered static paper grain tile (completely stationary, zero frame jitter)
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = 256;
+  grainCanvas.height = 256;
+  const gctx = grainCanvas.getContext('2d');
+  {
+    const rng = mulberry32(202706);
+    const img = gctx.createImageData(256, 256);
+    const data = img.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const v = rng();
+      const tone = v > 0.5 ? 255 : 24;
+      const alpha = Math.floor((Math.abs(v - 0.5) * 2) * 18);
+      data[i] = tone;
+      data[i + 1] = tone - 4;
+      data[i + 2] = tone - 10;
+      data[i + 3] = alpha;
+    }
+    gctx.putImageData(img, 0, 0);
+    // Subtle flat paper fibers (static)
+    gctx.strokeStyle = 'rgba(24,23,22,0.035)';
+    gctx.lineWidth = 0.7;
+    for (let k = 0; k < 42; k++) {
+      const x = rng() * 256, y = rng() * 256;
+      const len = 4 + rng() * 11;
+      const ang = rng() * Math.PI;
+      gctx.beginPath();
+      gctx.moveTo(x, y);
+      gctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      gctx.stroke();
+    }
+  }
+  let grainPattern = null;
+
+  function resize() {
+    viewW = window.innerWidth || 1440;
+    viewH = window.innerHeight || 900;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+    // Virtual stage keeps 1600x900 safe center fully visible on both 1440x900 and 1920x1080
+    stageScale = Math.min(viewW / 1600, viewH / 900);
+    virtW = viewW / stageScale;
+    virtH = viewH / stageScale;
+    grainPattern = ctx.createPattern(grainCanvas, 'repeat');
+  }
+  resize();
+  window.addEventListener('resize', () => { resize(); renderAt(currentTime); });
+
+  // =========================================================================
+  // 5. SAUL BASS HAND-CUT VECTOR DRAWING PRIMITIVES
+  // =========================================================================
+
+  // Full-bleed solid fill covering entire viewport regardless of aspect ratio
+  function fillBg(color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(-virtW * 0.52, -virtH * 0.52, virtW * 1.04, virtH * 1.04);
+  }
+
+  // Draw crisp sharp polygon from array of [x, y] pairs
+  function poly(pts, fillColor, strokeColor, lineWidth) {
+    if (!pts.length) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    if (fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+    if (strokeColor) { ctx.strokeStyle = strokeColor; ctx.lineWidth = lineWidth || 2; ctx.stroke(); }
+  }
+
+  // Mid-century 4-point crisp atomic diamond star (Saul Bass / UPA classic)
+  function drawStar4(x, y, rx, ry, rot, color, innerRatio = 0.21) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const isOuter = (i % 2 === 0);
+      const rX = isOuter ? rx : rx * innerRatio;
+      const rY = isOuter ? ry : ry * innerRatio;
+      const px = Math.cos(a) * rX;
+      const py = Math.sin(a) * rY;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Hand-cut tapered construction paper bar (subtle non-parallel Saul Bass edge)
+  function drawCutBar(x, y, w, h, color, taperTop = 0, taperBot = 0, skewX = 0) {
+    poly([
+      [x - w / 2 + taperTop + skewX, y - h / 2],
+      [x + w / 2 - taperTop + skewX, y - h / 2],
+      [x + w / 2 - taperBot - skewX, y + h / 2],
+      [x - w / 2 + taperBot - skewX, y + h / 2]
+    ], color);
+  }
+
+  // Crisp letter-spaced uppercase typography helper
+  function drawTrackedText(text, x, y, size, font, color, tracking = 0, align = 'left', weight = '700') {
+    ctx.save();
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    if (tracking === 0) {
+      ctx.textAlign = align;
+      ctx.fillText(text, x, y);
+      ctx.restore();
+      return;
+    }
+    const chars = Array.from(text);
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+    let cx = x;
+    if (align === 'center') cx = x - totalW / 2;
+    else if (align === 'right') cx = x - totalW;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], cx, y);
+      cx += widths[i] + tracking;
+    }
+    ctx.restore();
+  }
+
+  // Authentic Saul Bass Hand-Cut Display Lettering (STATIC per-glyph rhythm, zero jitter!)
+  function drawBassTitle(text, x, y, size, color, opts = {}) {
+    const {
+      align = 'center',
+      tracking = 6,
+      bounce = 4.5,
+      tilt = 0.042,
+      font = F_DISPLAY,
+      weight = '900',
+      seed = 11,
+      shadowColor = null,
+      shadowDx = 0,
+      shadowDy = 0,
+      reveal = 1.0 // 0..1 crisp per-letter stagger reveal
+    } = opts;
+
+    ctx.save();
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+
+    const chars = Array.from(text);
+    const widths = chars.map(ch => ch === ' ' ? size * 0.34 : ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+    let cursorX = align === 'center' ? x - totalW / 2 : (align === 'right' ? x - totalW : x);
+
+    // Deterministic hand-cut character rhythm patterns (classic Anatomy of a Murder / Vertigo feel)
+    const yPattern = [-1.0, 0.72, -0.45, 0.95, -0.78, 0.42, -0.92, 0.65, -0.35, 0.85, -0.62, 0.5];
+    const rPattern = [-0.85, 0.68, -0.52, 0.92, -0.74, 0.48, -0.95, 0.62, -0.42, 0.82, -0.65, 0.54];
+    const sPattern = [1.03, 0.97, 1.02, 0.98, 1.04, 0.96, 1.01, 0.99];
+
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const cw = widths[i];
+      const cx = cursorX + cw / 2;
+      cursorX += cw + tracking;
+      if (ch === ' ') continue;
+
+      const idx = (i + seed) % yPattern.length;
+      const dyStatic = yPattern[idx] * bounce;
+      const rotStatic = rPattern[idx] * tilt;
+      const scStatic = sPattern[(i + seed) % sPattern.length];
+
+      // Optional clean staggered pop-in reveal
+      const stepStart = (i / Math.max(1, chars.length)) * 0.55;
+      const localP = reveal >= 1 ? 1 : easeOutExpo(invLerp(stepStart, stepStart + 0.45, reveal));
+      if (localP <= 0.001) continue;
+
+      const enterY = (1 - localP) * (i % 2 === 0 ? -size * 0.55 : size * 0.55);
+
+      ctx.save();
+      ctx.translate(cx, y + dyStatic + enterY);
+      ctx.rotate(rotStatic * (2 - localP));
+      ctx.scale(scStatic * (0.85 + 0.15 * localP), scStatic * (0.85 + 0.15 * localP));
+      ctx.globalAlpha = clamp(localP * 1.4, 0, 1);
+
+      if (shadowColor) {
+        ctx.fillStyle = shadowColor;
+        ctx.fillText(ch, shadowDx, shadowDy);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Bespoke X-Acto Hand-Cut Vector Numerals for monumental "2", "0", "7" (Saul Bass Iconic Cutouts!)
+  function drawBassDigit(digit, x, y, h, color, accentCutColor = null) {
+    const s = h / 100; // normalized to height 100, width ~68
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.fillStyle = color;
+
+    if (digit === '2') {
+      // Faceted angular Saul Bass '2' cut from heavy poster stock
+      poly([
+        [-31, -24], [-25, -45], [3, -52], [29, -42], [33, -16],
+        [18, 6], [-7, 29], [33, 27], [31, 50], [-34, 51],
+        [-35, 32], [2, -4], [10, -20], [5, -31], [-9, -31], [-14, -18]
+      ], color);
+    } else if (digit === '0') {
+      // Bold slightly canted hexagonal-oval Saul Bass '0' with carved geometric counter
+      ctx.beginPath();
+      const outer = [
+        [-28, -37], [4, -52], [31, -35], [34, 2], [27, 40],
+        [-5, 52], [-32, 37], [-34, -2]
+      ];
+      ctx.moveTo(outer[0][0], outer[0][1]);
+      for (let i = 1; i < outer.length; i++) ctx.lineTo(outer[i][0], outer[i][1]);
+      ctx.closePath();
+
+      // Inner cutout wound counter-clockwise for clean evenodd/nonzero cutout
+      const inner = [
+        [-10, -25], [-13, 2], [-8, 27], [9, 25], [13, -3], [8, -28]
+      ];
+      ctx.moveTo(inner[0][0], inner[0][1]);
+      for (let i = 1; i < inner.length; i++) ctx.lineTo(inner[i][0], inner[i][1]);
+      ctx.closePath();
+      ctx.fill('evenodd');
+
+      if (accentCutColor) {
+        // Optional crisp inner accent diamond
+        drawStar4(0, 0, 8, 12, 0.08, accentCutColor, 0.35);
+      }
+    } else if (digit === '7') {
+      // Razor-sharp slanted Saul Bass '7' with dramatic diagonal spine
+      poly([
+        [-33, -50], [35, -52], [34, -30], [5, 52], [-21, 50],
+        [7, -28], [-31, -26]
+      ], color);
+    }
+    ctx.restore();
+  }
+
+  // Draw crisp mid-century Martini / Coupe cocktail glass silhouette
+  function drawMartiniGlass(opts) {
+    const {
+      x = 0, y = 0, scale = 1, rot = 0,
+      glassColor = C.black,
+      liquidColor = C.teal,
+      oliveColor = C.mustard,
+      pickColor = C.cream,
+      liquidTilt = 0, // angle offset inside glass
+      showRimLine = true,
+      variant = 'martini' // 'martini' or 'coupe'
+    } = opts;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.scale(scale, scale);
+
+    if (variant === 'martini') {
+      // 1. Sharp geometric V-bowl silhouette (hollowed upper or clean crisp layered cutout)
+      // Outer glass cone
+      poly([
+        [-102, -110], [102, -110], [5, 16], [-5, 16]
+      ], glassColor);
+
+      // Inner recessed cream/liquid cut: crisp triangular liquid wedge inside bowl
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-90, -104);
+      ctx.lineTo(90, -104);
+      ctx.lineTo(0, 8);
+      ctx.closePath();
+      ctx.clip();
+
+      // Upper air triangle inside glass (crisp cream glass interior)
+      ctx.fillStyle = C.cream;
+      ctx.fillRect(-110, -115, 220, 130);
+
+      // Liquid polygon tilted subtly on clink
+      ctx.save();
+      ctx.translate(0, -64);
+      ctx.rotate(liquidTilt);
+      ctx.fillStyle = liquidColor;
+      ctx.fillRect(-120, 0, 240, 110);
+      ctx.restore();
+
+      // Geometric olive on crisp angled cocktail pick inside glass
+      ctx.save();
+      ctx.strokeStyle = pickColor;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(-58, -124);
+      ctx.lineTo(30, -32);
+      ctx.stroke();
+      // Olive body (flat sharp ellipse)
+      ctx.translate(8, -56);
+      ctx.rotate(-0.55);
+      ctx.fillStyle = oliveColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 17, 12.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Crisp pimento dot
+      ctx.fillStyle = C.orange;
+      ctx.beginPath();
+      ctx.arc(11, 0, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.restore(); // end bowl clip
+
+      // Cocktail pick protruding cleanly above rim
+      ctx.strokeStyle = glassColor;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(-66, -134);
+      ctx.lineTo(-42, -108);
+      ctx.stroke();
+      // Crisp top pin head
+      ctx.fillStyle = oliveColor;
+      ctx.beginPath();
+      ctx.arc(-68, -136, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Clean sharp rim highlight bar
+      if (showRimLine) {
+        poly([[-102, -110], [102, -110], [98, -103], [-98, -103]], glassColor);
+      }
+
+      // Slender architectural tapered stem
+      poly([
+        [-6, 12], [6, 12], [3.8, 168], [-3.8, 168]
+      ], glassColor);
+
+      // Sleek mid-century stepped base
+      poly([
+        [-58, 176], [-48, 166], [48, 166], [58, 176]
+      ], glassColor);
+    } else {
+      // Sculptural High-Contrast Coupe / Martini Silhouette for Finale (minimalist solid paper cut)
+      poly([
+        [-94, -106], [94, -106], [7, 14], [-7, 14]
+      ], glassColor);
+      // Inner flat triangular cutout of liquid / orange accent
+      poly([
+        [-62, -74], [62, -74], [0, -2]
+      ], liquidColor);
+      // Angled cocktail skewer & olive
+      ctx.strokeStyle = pickColor;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-58, -134);
+      ctx.lineTo(24, -44);
+      ctx.stroke();
+      ctx.fillStyle = oliveColor;
+      ctx.beginPath();
+      ctx.arc(8, -62, 12, 0, Math.PI * 2);
+      ctx.fill();
+      // Stem & base
+      poly([[-5.5, 10], [5.5, 10], [3.5, 164], [-3.5, 164]], glassColor);
+      poly([[-54, 172], [-42, 162], [42, 162], [54, 172]], glassColor);
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 6. ACT I (0.0s - 7.0s):《开场条带 · THE OPENING STRIPS》
+  // =========================================================================
+  const ACT1_STRIPS = [
+    { x: -690, w: 138, dir: -1, delay: 0.00, color: C.black,   taper: 4,  skew: -6 },
+    { x: -515, w: 72,  dir:  1, delay: 0.16, color: C.orange,  taper: 2,  skew:  4 },
+    { x: -348, w: 185, dir: -1, delay: 0.30, color: C.black,   taper: 5,  skew: -5 },
+    { x: -135, w: 54,  dir:  1, delay: 0.44, color: C.mustard, taper: 2,  skew:  3 },
+    { x:  145, w: 210, dir: -1, delay: 0.56, color: C.orange,  taper: 6,  skew: -7 },
+    { x:  435, w: 165, dir:  1, delay: 0.72, color: C.black,   taper: 4,  skew:  5 },
+    { x:  665, w: 118, dir: -1, delay: 0.88, color: C.orange,  taper: 3,  skew: -4 }
+  ];
+
+  function drawAct1(sec) {
+    const t = sec; // 0 .. 7.0
+
+    // LAYER 1: Background Field — Warm Cream uncoated poster paper + architectural vertical score lines
+    fillBg(C.cream);
+
+    // Subtle graphic column rules on cream paper
+    ctx.fillStyle = C.creamDk;
+    ctx.fillRect(-760, -virtH * 0.52, 4, virtH * 1.04);
+    ctx.fillRect(756, -virtH * 0.52, 4, virtH * 1.04);
+
+    // Subtle secondary cream geometric block sliding in background
+    const bgBlockP = easeOutExpo(invLerp(0.4, 1.8, t));
+    ctx.save();
+    ctx.translate(lerp(240, 0, bgBlockP), 0);
+    poly([[-220, -virtH * 0.52], [32, -virtH * 0.52], [18, virtH * 0.52], [-234, virtH * 0.52]], C.creamDk);
+    ctx.restore();
+
+    // LAYER 2: Saul Bass Vertical Cut-Paper Strips (Venetian Blind Slide-In)
+    const stripFullH = virtH + 120;
+    for (let i = 0; i < ACT1_STRIPS.length; i++) {
+      const s = ACT1_STRIPS[i];
+      const p = easeOutExpo(invLerp(s.delay, s.delay + 1.05, t));
+      if (p <= 0.001) continue;
+      // Gentle deliberate breathing drift only on the thin mustard rule after settle
+      const subtleSlide = (i === 3) ? Math.sin(clamp((t - 2.2) / 4.0) * Math.PI) * 14 : 0;
+      const offsetY = (1 - p) * s.dir * (virtH + 140) + subtleSlide;
+      drawCutBar(s.x, offsetY, s.w, stripFullH, s.color, s.taper, -s.taper, s.skew);
+    }
+
+    // Hero Horizontal Asymmetric Cut-Paper Title Stage (slices across strips cleanly!)
+    // Charcoal main title slab
+    const slabP = easeOutExpo(invLerp(0.95, 1.95, t));
+    if (slabP > 0.001) {
+      const sx = lerp(-1750, 0, slabP);
+      ctx.save();
+      ctx.translate(sx, 0);
+      // Main slanted charcoal horizontal construction-paper band
+      poly([
+        [-770, -172], [728, -196], [712, 138], [-784, 162]
+      ], C.black);
+      // Offset sharp vermilion architectural accent notch on left
+      poly([
+        [-784, 136], [-180, 126], [-192, 174], [-784, 184]
+      ], C.orange);
+      // Crisp mustard bookmark tab on upper right
+      poly([
+        [330, -214], [728, -220], [724, -184], [326, -178]
+      ], C.mustard);
+      ctx.restore();
+    }
+
+    // Cream stepped counter-plate behind "THE" & "CAPER" for razor legibility
+    const plateP = easeOutExpo(invLerp(1.30, 2.20, t));
+    if (plateP > 0.001) {
+      const px = lerp(1600, 0, plateP);
+      ctx.save();
+      ctx.translate(px, 0);
+      // Crisp orange trapezoid behind "2027"
+      poly([
+        [-318, -148], [268, -162], [254, 48], [-330, 62]
+      ], C.orange);
+      // Crisp cream horizontal strip for bottom bilingual subtitle
+      poly([
+        [-540, 172], [650, 152], [642, 232], [-548, 252]
+      ], C.cream);
+      ctx.restore();
+    }
+
+    // MONUMENTAL SAUL BASS TYPOGRAPHY
+    const titleP = easeOutExpo(invLerp(1.55, 2.55, t));
+    if (titleP > 0.001) {
+      // Top-left small bold "THE" on cream badge
+      ctx.save();
+      const theX = lerp(-640, -525, titleP);
+      poly([[theX - 115, -135], [theX + 115, -142], [theX + 108, -76], [theX - 120, -69]], C.cream);
+      drawBassTitle('THE', theX - 4, -104, 52, C.black, {
+        tracking: 12, bounce: 3, tilt: 0.035, seed: 3, reveal: 1
+      });
+      ctx.restore();
+
+      // Monumental Custom Hand-Cut Vector "2027" inside the Vermilion panel!
+      const digits = ['2', '0', '2', '7'];
+      const dxList = [-212, -88, 38, 162];
+      const dyList = [-46, -58, -42, -56];
+      const rotList = [-0.045, 0.032, -0.028, 0.042];
+      for (let i = 0; i < 4; i++) {
+        const dp = easeOutBack(invLerp(1.55 + i * 0.12, 2.25 + i * 0.12, t), 1.15);
+        if (dp <= 0.001) continue;
+        ctx.save();
+        ctx.translate(dxList[i], dyList[i] + (1 - dp) * 90);
+        ctx.rotate(rotList[i]);
+        ctx.scale(dp, dp);
+        // Subtle offset flat charcoal paper drop shadow (crisp, never blurred!)
+        drawBassDigit(digits[i], 8, 9, 154, C.black);
+        drawBassDigit(digits[i], 0, 0, 154, C.cream, i === 1 ? C.mustard : null);
+        ctx.restore();
+      }
+
+      // Right-flanking monumental "CAPER" in crisp Cream & Mustard
+      const caperP = easeOutExpo(invLerp(1.85, 2.65, t));
+      if (caperP > 0.001) {
+        ctx.save();
+        ctx.translate(lerp(180, 0, caperP), 0);
+        drawBassTitle('CAPER', 485, -54, 108, C.cream, {
+          tracking: 5, bounce: 5.5, tilt: 0.045, seed: 19,
+          shadowColor: C.orange, shadowDx: 5, shadowDy: 6
+        });
+        ctx.restore();
+      }
+
+      // Stylized tagline strip inside lower Charcoal band
+      const subP = easeOutExpo(invLerp(2.15, 2.85, t));
+      if (subP > 0.001) {
+        ctx.save();
+        ctx.globalAlpha = subP;
+        drawTrackedText('A MID-CENTURY JAZZ TITLE SEQUENCE', 120, 88, 22, F_GEO, C.mustard, 7, 'center', '700');
+        // Crisp bilingual Chinese title on the Cream lower ribbon
+        drawTrackedText('午夜香槟大盗  ·  午夜贺岁片头', 48, 202, 34, F_CN, C.black, 12, 'center', '900');
+        // Micro editorial metadata in upper mustard tab
+        drawTrackedText('REEL 06  //  1960s CUTOUT', 528, -201, 13, F_MONO, C.black, 2, 'center', '700');
+        ctx.restore();
+      }
+    }
+
+    // Playful synchronized jazz accent: crisp 4-point mustard star pulsing cleanly on beats (2.5s - 6.0s)
+    if (t >= 2.2) {
+      const starIn = easeOutBack(invLerp(2.2, 2.7, t), 1.4);
+      const beatFrac = (t * 2) % 1; // 120 BPM quarter notes
+      const beatPulse = 1 + 0.14 * Math.pow(1 - beatFrac, 4);
+      drawStar4(-525, 36, 26 * starIn * beatPulse, 36 * starIn * beatPulse, 0.06, C.mustard, 0.22);
+      drawStar4(-462, 62, 11 * starIn, 15 * starIn, -0.1, C.cream, 0.24);
+    }
+
+    // LAYER 3: Foreground Venetian Blind Wipe Out -> Act II Deep Teal (6.30s - 7.00s)
+    if (t > 6.28) {
+      const wipeP = easeInOutQuart(invLerp(6.28, 7.00, t));
+      const slatCount = 8;
+      const slatW = (virtW + 40) / slatCount;
+      for (let i = 0; i < slatCount; i++) {
+        const localW = easeInOutQuart(invLerp(i * 0.04, 0.68 + i * 0.04, wipeP));
+        const xCenter = -virtW / 2 - 20 + (i + 0.5) * slatW;
+        const curW = slatW * localW + 2;
+        ctx.fillStyle = (i % 2 === 0) ? C.teal : C.tealDk;
+        ctx.fillRect(xCenter - curW / 2, -virtH * 0.52, curW, virtH * 1.04);
+      }
+      if (wipeP > 0.85) {
+        ctx.globalAlpha = invLerp(0.85, 1.0, wipeP);
+        fillBg(C.teal);
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  // =========================================================================
+  // 7. ACT II (7.0s - 14.0s):《雪夜屋顶猫步 · MIDNIGHT ROOFTOP PROWL》
+  // =========================================================================
+  // Deterministic snow crystal table (Charley Harper crisp geometric diamonds)
+  const ACT2_SNOW = (() => {
+    const rng = mulberry32(19601225);
+    const arr = [];
+    for (let i = 0; i < 34; i++) {
+      arr.push({
+        x0: -860 + rng() * 1720,
+        y0: -480 + rng() * 680,
+        vx: -26 - rng() * 24,
+        vy: 38 + rng() * 32,
+        r: 3.5 + rng() * 5.0,
+        isStar: i % 4 === 0,
+        alpha: 0.45 + rng() * 0.45
+      });
+    }
+    return arr;
+  })();
+
+  // Draw sleek UPA / Charley Harper Geometric Black Cat
+  function drawGeometricCat(x, y, opts) {
+    const {
+      scale = 1,
+      tilt = 0,
+      arch = 0,      // spine curve (-1 stretched leap, 0 walk, +1 crouched/seated)
+      legPhase = 0,  // walk cycle angle
+      leapStretch = 0, // 0..1 airborne stretch
+      tailWave = 0,
+      sitting = 0,   // 0..1 transition to iconic seated poise
+      blink = false
+    } = opts;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = C.black;
+    ctx.strokeStyle = C.black;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    if (sitting > 0.5) {
+      // Iconic perched Charley Harper silhouette on Rooftop 3 edge
+      // Triangular upright torso
+      ctx.beginPath();
+      ctx.moveTo(-24, 0);
+      ctx.quadraticCurveTo(-28, -46, -6, -68);
+      ctx.lineTo(14, -68);
+      ctx.quadraticCurveTo(22, -32, 16, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Tail curving gracefully up in an S-hook
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(-20, -6);
+      ctx.bezierCurveTo(-56, -8, -62, -52, -38, -68);
+      ctx.quadraticCurveTo(-26, -76, -32, -88);
+      ctx.stroke();
+      // Sleek wedge head glancing back slightly
+      ctx.save();
+      ctx.translate(4, -76);
+      ctx.beginPath();
+      ctx.moveTo(-18, 8);
+      ctx.lineTo(-16, -24); // left pointy ear
+      ctx.lineTo(-4, -12);
+      ctx.lineTo(6, -12);
+      ctx.lineTo(17, -25);  // right pointy ear
+      ctx.lineTo(19, 6);
+      ctx.quadraticCurveTo(0, 18, -18, 8);
+      ctx.closePath();
+      ctx.fill();
+      // Mustard cat eyes
+      ctx.fillStyle = C.mustard;
+      if (blink) {
+        ctx.fillRect(-10, -2, 8, 2.4);
+        ctx.fillRect(3, -2, 8, 2.4);
+      } else {
+        poly([[-11, -3], [-6, -7], [-1, -3], [-6, 1]], C.mustard);
+        poly([[2, -3], [7, -7], [12, -3], [7, 1]], C.mustard);
+      }
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
+
+    // Dynamic leaping or strutting sleek mid-century cat body
+    const bodyLen = lerp(74, 96, leapStretch);
+    const hipX = -bodyLen * 0.45;
+    const shX  =  bodyLen * 0.42;
+    const midY = -30 - arch * 14 + leapStretch * 6;
+
+    // 1. Expressive S-curve jazz tail
+    ctx.lineWidth = 7.5;
+    ctx.beginPath();
+    ctx.moveTo(hipX + 4, -28);
+    const tEndX = hipX - lerp(36, 56, leapStretch);
+    const tEndY = -66 + Math.sin(tailWave) * 16 + leapStretch * 28;
+    ctx.bezierCurveTo(
+      hipX - 24, -22 + Math.cos(tailWave) * 10,
+      hipX - 42, -58,
+      tEndX, tEndY
+    );
+    ctx.stroke();
+
+    // 2. Sculptural arched torso (sharp silhouette)
+    ctx.beginPath();
+    ctx.moveTo(hipX, -22);
+    ctx.quadraticCurveTo(0, midY - 18, shX, -32);
+    ctx.lineTo(shX + 6, -16);
+    ctx.quadraticCurveTo(0, midY + 4, hipX + 4, -10);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Articulated geometric legs (long slender paws)
+    ctx.lineWidth = 7;
+    if (leapStretch > 0.15) {
+      // Extended flying leap pose!
+      const ext = leapStretch;
+      // Front legs reaching forward gracefully
+      ctx.beginPath();
+      ctx.moveTo(shX - 2, -20);
+      ctx.lineTo(shX + 26 * ext, -10 + 10 * (1 - ext));
+      ctx.lineTo(shX + 44 * ext, -16 + 18 * (1 - ext));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(shX - 8, -18);
+      ctx.lineTo(shX + 18 * ext, -2 + 12 * (1 - ext));
+      ctx.lineTo(shX + 34 * ext, -4 + 14 * (1 - ext));
+      ctx.stroke();
+
+      // Rear legs kicking back cleanly
+      ctx.beginPath();
+      ctx.moveTo(hipX + 6, -16);
+      ctx.lineTo(hipX - 18 * ext, -2);
+      ctx.lineTo(hipX - 40 * ext, 8);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(hipX + 12, -16);
+      ctx.lineTo(hipX - 8 * ext, 2);
+      ctx.lineTo(hipX - 26 * ext, 14);
+      ctx.stroke();
+    } else {
+      // Jaunty mid-century jazz prowl strut
+      const f1 = Math.sin(legPhase) * 16;
+      const f2 = Math.sin(legPhase + Math.PI) * 16;
+      const b1 = Math.sin(legPhase + 0.7) * 15;
+      const b2 = Math.sin(legPhase + Math.PI + 0.7) * 15;
+
+      // Front pair
+      ctx.beginPath(); ctx.moveTo(shX - 2, -18); ctx.lineTo(shX + f1, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(shX - 10, -18); ctx.lineTo(shX - 8 + f2, 0); ctx.stroke();
+      // Back pair
+      ctx.beginPath(); ctx.moveTo(hipX + 6, -16); ctx.lineTo(hipX + 4 + b1, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hipX + 14, -16); ctx.lineTo(hipX + 12 + b2, 0); ctx.stroke();
+    }
+
+    // 4. Sleek Neck & Angular Head with Sharp Triangular Ears
+    const hx = shX + 14;
+    const hy = -44 + leapStretch * 4;
+    ctx.beginPath();
+    ctx.moveTo(shX - 6, -30);
+    ctx.lineTo(hx - 8, hy + 4);
+    ctx.lineTo(hx + 8, hy + 10);
+    ctx.lineTo(shX + 8, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Head wedge
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(leapStretch * 0.12 - arch * 0.08);
+    poly([
+      [-14, 10], [-14, -18], [-2, -6], [4, -6], [13, -19], [18, 2], [23, 8], [8, 14], [-10, 14]
+    ], C.black);
+    // Razor-sharp Mustard eye & cream nose glint
+    poly([[3, 0], [9, -4], [14, 0], [9, 3]], C.mustard);
+    // Crisp whisker lines (cream against teal night sky)
+    ctx.strokeStyle = C.cream;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(18, 6); ctx.lineTo(31, 3);
+    ctx.moveTo(18, 9); ctx.lineTo(30, 10);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  function drawAct2(sec) {
+    const t = sec - 7.0; // 0 .. 7.0 (sec 7.0 .. 14.0)
+
+    // LAYER 1: Deep Spruce Teal Night Sky + Subtle Multiplane Pan
+    fillBg(C.teal);
+
+    // Subtle geometric sky bands (pure flat hard-edge architectural bands, zero gradient blur!)
+    ctx.fillStyle = C.tealLt;
+    ctx.fillRect(-virtW * 0.52, -virtH * 0.52, virtW * 1.04, virtH * 0.34);
+    ctx.fillStyle = C.teal;
+    ctx.fillRect(-virtW * 0.52, -virtH * 0.18, virtW * 1.04, virtH * 0.72);
+
+    // Camera subtle pan right-to-left as cat moves left-to-right (adds kinetic cinema scope)
+    const camPan = lerp(26, -26, easeInOutCubic(t / 7.0));
+
+    // Iconic Graphic Full/Crescent Moon framing the central rooftop leap (t=11.0s hero zone!)
+    const moonX = 140 + camPan * 0.25;
+    const moonY = -222;
+    const moonIn = easeOutExpo(invLerp(0.05, 1.0, t));
+    ctx.save();
+    ctx.translate(moonX, moonY);
+    ctx.scale(moonIn, moonIn);
+    // Crisp retro vermilion outer halo ring (hard-edge paper ring, zero blur!)
+    ctx.beginPath();
+    ctx.arc(0, 0, 128, 0, Math.PI * 2);
+    ctx.fillStyle = C.orange;
+    ctx.fill();
+    // Main cream geometric moon disc
+    ctx.beginPath();
+    ctx.arc(-6, 4, 118, 0, Math.PI * 2);
+    ctx.fillStyle = C.cream;
+    ctx.fill();
+    // Subtle crisp mid-century crescent notch accent on upper-left
+    drawStar4(148, -62, 16, 22, 0.08, C.mustard, 0.22);
+    drawStar4(-152, -88, 10, 14, -0.05, C.cream, 0.25);
+    ctx.restore();
+
+    // Far Background Skyline Layer (#0a3440, parallax 0.45x)
+    ctx.save();
+    ctx.translate(camPan * 0.45, 0);
+    const farRise = lerp(160, 0, easeOutExpo(invLerp(0.0, 0.9, t)));
+    ctx.translate(0, farRise);
+    const botY = virtH * 0.55;
+    // Left art-deco spire tower
+    poly([[-760, botY], [-760, -70], [-700, -70], [-680, -145], [-660, -70], [-600, -70], [-600, botY]], C.tealDk);
+    // Mid-left mid-century slab tower
+    poly([[-530, botY], [-530, -18], [-390, -48], [-390, botY]], C.tealDk);
+    // Center tall retro tower behind gap 1
+    poly([[-250, botY], [-250, -95], [-135, -95], [-135, -135], [-125, -185], [-115, -135], [-105, -95], [-95, botY]], C.tealDk);
+    // Center-right twin modern slabs behind main leap canyon
+    poly([[50, botY], [50, -35], [195, -5], [195, botY]], C.tealDk);
+    poly([[260, botY], [260, -125], [370, -125], [370, botY]], C.tealDk);
+    // Right water-tower building
+    poly([[560, botY], [560, -85], [780, -110], [780, botY]], C.tealDk);
+    // Tiny muted cream far windows
+    ctx.fillStyle = 'rgba(245, 238, 220, 0.22)';
+    for (let r = 0; r < 5; r++) {
+      ctx.fillRect(-728, -42 + r * 28, 20, 12);
+      ctx.fillRect(-688, -42 + r * 28, 20, 12);
+      ctx.fillRect(284, -95 + r * 30, 18, 12);
+      ctx.fillRect(322, -95 + r * 30, 18, 12);
+    }
+    ctx.restore();
+
+    // Crisp Charley Harper Geometric Snowflakes drifting linearly across sky
+    for (let i = 0; i < ACT2_SNOW.length; i++) {
+      const f = ACT2_SNOW[i];
+      const sx = ((f.x0 + f.vx * t + 900) % 1800 + 1800) % 1800 - 900;
+      const sy = ((f.y0 + f.vy * t + 500) % 900 + 900) % 900 - 500;
+      ctx.save();
+      ctx.globalAlpha = f.alpha;
+      if (f.isStar) {
+        drawStar4(sx, sy, f.r * 1.4, f.r * 1.4, Math.PI / 4, C.cream, 0.3);
+      } else {
+        poly([[sx, sy - f.r], [sx + f.r * 0.72, sy], [sx, sy + f.r], [sx - f.r * 0.72, sy]], C.cream);
+      }
+      ctx.restore();
+    }
+
+    // LAYER 2: Charcoal Mid-Century Modern Sawtooth Rooftops (Hero Architectural Stage)
+    ctx.save();
+    ctx.translate(camPan, 0);
+    const fgRise = lerp(220, 0, easeOutExpo(invLerp(0.05, 1.0, t)));
+    ctx.translate(0, fgRise);
+
+    // ROOFTOP 1 (Left): Stepped Art-Deco Penthouse, top surface at y = 115 (x: -860 .. -335)
+    poly([
+      [-860, botY], [-860, 82], [-660, 82], [-645, 115], [-335, 115], [-335, botY]
+    ], C.black);
+    // Vermilion sloped skylight & crisp mid-century rooftop antenna on Building 1
+    poly([[-775, 82], [-752, 46], [-692, 46], [-674, 82]], C.orange);
+    ctx.strokeStyle = C.black;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-610, 115); ctx.lineTo(-610, 52);
+    ctx.moveTo(-628, 66); ctx.lineTo(-592, 66);
+    ctx.moveTo(-622, 82); ctx.lineTo(-598, 82);
+    ctx.stroke();
+
+    // ROOFTOP 2 (Center): Sleek Butterfly-Slant Mid-Century Apartment, top at y = 42 .. 64 (x: -205 .. 78)
+    poly([
+      [-205, botY], [-205, 62], [-95, 42], [78, 56], [78, botY]
+    ], C.black);
+    // Crisp slanted mustard-trimmed parapet accent
+    poly([[-205, 62], [-95, 42], [78, 56], [78, 64], [-95, 50], [-205, 70]], C.tealLt);
+
+    // ROOFTOP 3 (Right): Tall Modernist Brownstone with Twin Chimneys, top at y = 85 (x: 278 .. 880)
+    poly([
+      [278, botY], [278, 85], [640, 85], [665, 52], [880, 52], [880, botY]
+    ], C.black);
+    // Twin geometric chimneys on Rooftop 3
+    poly([[468, 85], [468, 34], [516, 34], [516, 85]], C.black);
+    poly([[462, 34], [522, 34], [522, 24], [462, 24]], C.orange);
+    poly([[552, 85], [552, 48], [588, 48], [588, 85]], C.black);
+
+    // Warm Mustard Yellow & Cream Lit Windows (switching on cleanly in jazz rhythm!)
+    const windows = [
+      // Building 1 windows
+      { x: -755, y: 158, w: 46, h: 58, col: C.mustard, onAt: 0.20 },
+      { x: -685, y: 158, w: 46, h: 58, col: C.mustard, onAt: 0.20 },
+      { x: -575, y: 162, w: 54, h: 54, col: C.cream,   onAt: 0.55 },
+      { x: -492, y: 162, w: 54, h: 54, col: C.mustard, onAt: 1.05 },
+      { x: -412, y: 162, w: 44, h: 54, col: C.orange,  onAt: 0.35 },
+      { x: -755, y: 248, w: 46, h: 58, col: C.cream,   onAt: 1.50 },
+      { x: -575, y: 248, w: 54, h: 58, col: C.mustard, onAt: 0.70 },
+      { x: -492, y: 248, w: 54, h: 58, col: C.mustard, onAt: 2.00 },
+      { x: -412, y: 248, w: 44, h: 58, col: C.cream,   onAt: 0.40 },
+      // Building 2 (Center) mid-century tall jazz-party windows
+      { x: -168, y: 102, w: 44, h: 72, col: C.mustard, onAt: 0.30 },
+      { x: -102, y: 94,  w: 62, h: 80, col: C.orange,  onAt: 0.15 }, // warm Christmas party window!
+      { x: -18,  y: 102, w: 58, h: 72, col: C.mustard, onAt: 0.85 },
+      { x: -168, y: 205, w: 44, h: 66, col: C.cream,   onAt: 1.80 },
+      { x: -102, y: 205, w: 62, h: 66, col: C.mustard, onAt: 0.45 },
+      { x: -18,  y: 205, w: 58, h: 66, col: C.mustard, onAt: 2.50 },
+      { x: -102, y: 300, w: 62, h: 64, col: C.cream,   onAt: 1.25 },
+      // Building 3 (Right) geometric window rhythm
+      { x: 320,  y: 132, w: 54, h: 62, col: C.mustard, onAt: 0.25 },
+      { x: 398,  y: 132, w: 54, h: 62, col: C.cream,   onAt: 1.40 },
+      { x: 478,  y: 132, w: 54, h: 62, col: C.mustard, onAt: 0.60 },
+      { x: 562,  y: 132, w: 48, h: 62, col: C.mustard, onAt: 2.80 },
+      { x: 320,  y: 224, w: 54, h: 66, col: C.orange,  onAt: 0.90 },
+      { x: 398,  y: 224, w: 54, h: 66, col: C.mustard, onAt: 0.30 },
+      { x: 478,  y: 224, w: 54, h: 66, col: C.cream,   onAt: 3.30 },
+      { x: 685,  y: 112, w: 52, h: 76, col: C.mustard, onAt: 0.40 },
+      { x: 685,  y: 218, w: 52, h: 76, col: C.mustard, onAt: 1.95 }
+    ];
+
+    for (let i = 0; i < windows.length; i++) {
+      const w = windows[i];
+      if (t < w.onAt) {
+        ctx.fillStyle = '#252422';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+      } else {
+        ctx.fillStyle = w.col;
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        // Crisp mid-century mullions on selected larger windows
+        if (w.w >= 54) {
+          ctx.fillStyle = C.black;
+          ctx.fillRect(w.x + w.w * 0.5 - 1.5, w.y, 3, w.h);
+          ctx.fillRect(w.x, w.y + w.h * 0.55, w.w, 3);
+        }
+      }
+    }
+
+    // HERO CHOREOGRAPHY: THE GEOMETRIC BLACK CAT LEAPING ACROSS ALL THREE ROOFTOPS!
+    // Timeline inside Act II (t = 0..7s, global sec = 7..14s):
+    // 0.0 - 1.75s: Jaunty strut across Rooftop 1 (-600 -> -365, y=115)
+    // 1.75 - 2.15s: Anticipation crouch at Rooftop 1 edge (-365)
+    // 2.15 - 3.05s: LEAP 1 across gap 1 (-365,115 -> -160,54)
+    // 3.05 - 3.55s: Crisp bound across Rooftop 2 (-160,54 -> 52,54)
+    // 3.55 - 4.65s: HERO LEAP 2 across wide central canyon right past the Moon! (52,54 -> 322,85)
+    //               NOTE: at sec = 11.0s (t = 4.00s), u = 0.41 -> cat is HIGH MID-AIR right in front of the glowing moon & canyon!
+    // 4.65 - 5.45s: Light landing & trot to chimney edge (322,85 -> 428,85)
+    // 5.45 - 7.00s: Poised iconic seated cat silhouette with a suave cheeky blink at 6.0s!
+    let catX = -600, catY = 115, catTilt = 0, catArch = 0, catStretch = 0, catSitting = 0;
+    const catLegPhase = t * 11.5;
+    const catTailWave = t * 5.2;
+    let catBlink = false;
+
+    if (t < 1.75) {
+      const u = t / 1.75;
+      catX = lerp(-620, -365, easeOutQuart(u));
+      catY = 115 - Math.abs(Math.sin(u * Math.PI * 3)) * 5;
+      catArch = Math.sin(u * Math.PI * 6) * 0.15;
+    } else if (t < 2.15) {
+      // Anticipation crouch before Leap 1
+      const u = (t - 1.75) / 0.40;
+      catX = -365 - Math.sin(u * Math.PI) * 10;
+      catY = 115 + Math.sin(u * Math.PI) * 7;
+      catArch = 0.65 * Math.sin(u * Math.PI);
+      catTilt = -0.18 * Math.sin(u * Math.PI);
+    } else if (t < 3.05) {
+      // LEAP 1: Rooftop 1 -> Rooftop 2
+      const u = (t - 2.15) / 0.90;
+      catX = lerp(-365, -155, u);
+      const baseY = lerp(115, 54, u);
+      catY = baseY - 4 * 128 * u * (1 - u);
+      catTilt = lerp(-0.42, 0.34, u);
+      catStretch = Math.sin(u * Math.PI);
+      catArch = -0.35 * catStretch;
+    } else if (t < 3.55) {
+      // Quick elastic bound along Rooftop 2 + anticipation spring
+      const u = (t - 3.05) / 0.50;
+      catX = lerp(-155, 52, easeInOutCubic(u));
+      catY = lerp(54, 54, u) - Math.sin(u * Math.PI) * 14;
+      catTilt = lerp(0.12, -0.22, u);
+      catArch = 0.4 * Math.sin(u * Math.PI);
+    } else if (t < 4.65) {
+      // HERO LEAP 2: Grand soaring leap across wide midnight avenue framed by the Moon!
+      const u = (t - 3.55) / 1.10;
+      catX = lerp(52, 324, u);
+      const baseY = lerp(54, 85, u);
+      catY = baseY - 4 * 176 * u * (1 - u);
+      catTilt = lerp(-0.46, 0.38, u);
+      catStretch = Math.pow(Math.sin(u * Math.PI), 0.7);
+      catArch = -0.45 * catStretch;
+    } else if (t < 5.45) {
+      // Landing absorption & strut to Rooftop 3 overlook
+      const u = (t - 4.65) / 0.80;
+      catX = lerp(324, 422, easeOutQuart(u));
+      catY = 85 + (u < 0.25 ? Math.sin(u / 0.25 * Math.PI) * 5 : 0);
+      catTilt = u < 0.25 ? lerp(0.2, 0, u / 0.25) : 0;
+    } else {
+      // Iconic perched silhouette
+      catX = 422;
+      catY = 85;
+      catSitting = 1;
+      catBlink = (t > 5.88 && t < 6.06);
+    }
+
+    // Crisp flat cream snow-cap trim resting cleanly on architectural roof ledges (Charley Harper winter touch!)
+    poly([[-860, 82], [-660, 82], [-660, 74], [-860, 74]], C.cream);
+    poly([[-645, 115], [-335, 115], [-335, 108], [-645, 108]], C.cream);
+    poly([[278, 85], [640, 85], [640, 78], [278, 78]], C.cream);
+    poly([[665, 52], [880, 52], [880, 45], [665, 45]], C.cream);
+
+    // Subtle crisp dotted arc behind Hero Leap 2 (graphic Saul Bass motion trace!)
+    if (t > 3.65 && t < 5.2) {
+      const arcFade = 1 - invLerp(4.6, 5.2, t);
+      const maxU = clamp((t - 3.55) / 1.10, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = 0.78 * arcFade;
+      for (let k = 1; k <= 7; k++) {
+        const uk = k / 9;
+        if (uk >= maxU - 0.06) continue;
+        const ax = lerp(52, 324, uk);
+        const ay = lerp(54, 85, uk) - 4 * 176 * uk * (1 - uk) - 16;
+        drawStar4(ax, ay, 5, 5, Math.PI / 4, C.mustard, 0.38);
+      }
+      ctx.restore();
+    }
+
+    drawGeometricCat(catX, catY, {
+      scale: 1.18,
+      tilt: catTilt,
+      arch: catArch,
+      legPhase: catLegPhase,
+      leapStretch: catStretch,
+      tailWave: catTailWave,
+      sitting: catSitting,
+      blink: catBlink
+    });
+
+    ctx.restore(); // end midground pan
+
+    // TYPOGRAPHY (Upper-Left Calm Negative Space — 100% clear of Moon & Cat!)
+    const txtIn = easeOutExpo(invLerp(0.35, 1.25, t));
+    if (txtIn > 0.001) {
+      ctx.save();
+      ctx.translate(lerp(-140, 0, txtIn), 0);
+      ctx.globalAlpha = txtIn;
+      // Crisp vermilion bookmark tag
+      poly([[-705, -356], [-470, -356], [-482, -326], [-705, -326]], C.orange);
+      drawTrackedText('ACT II  ·  01:15 AM', -690, -341, 13, F_MONO, C.cream, 3, 'left', '700');
+      // Saul Bass stacked title
+      drawBassTitle('ROOFTOP', -705, -264, 72, C.cream, {
+        align: 'left', tracking: 4, bounce: 3.5, tilt: 0.032, seed: 7
+      });
+      drawBassTitle('PROWL', -705, -188, 72, C.mustard, {
+        align: 'left', tracking: 6, bounce: 3.5, tilt: 0.035, seed: 14
+      });
+      drawTrackedText('雪夜屋顶猫步  /  CHRISTMAS AFTER HOURS', -702, -124, 17, F_CN, C.cream, 5, 'left', '700');
+      ctx.restore();
+    }
+
+    // LAYER 3: Foreground Deep Parallax Architectural Eaves + Diagonal Guillotine Transition Out
+    ctx.save();
+    ctx.translate(camPan * 1.45, 0);
+    // Extreme lower-left & lower-right foreground angled roof framing silhouettes
+    poly([[-920, virtH * 0.55], [-920, 290], [-720, 395], [-660, virtH * 0.55]], '#11100f');
+    poly([[920, virtH * 0.55], [920, 260], [740, 390], [670, virtH * 0.55]], '#11100f');
+    ctx.restore();
+
+    // Diagonal Guillotine Paper Wipe Out -> Act III Vermilion Orange (6.30s - 7.00s)
+    if (t > 6.30) {
+      const wP = easeInOutQuart(invLerp(6.30, 7.00, t));
+      const cutX = lerp(-virtW * 0.9, virtW * 0.9, wP);
+      poly([
+        [-virtW * 0.6, -virtH * 0.6],
+        [cutX + 260, -virtH * 0.6],
+        [cutX - 260,  virtH * 0.6],
+        [-virtW * 0.6,  virtH * 0.6]
+      ], C.orange);
+      // Razor-thin cream leading edge of the paper cut
+      poly([
+        [cutX + 260, -virtH * 0.6],
+        [cutX + 278, -virtH * 0.6],
+        [cutX - 242,  virtH * 0.6],
+        [cutX - 260,  virtH * 0.6]
+      ], C.cream);
+    }
+  }
+
+  // =========================================================================
+  // 8. ACT III (14.0s - 21.0s):《鸡尾酒与双杯碰响 · TO OLD FRIENDS》
+  // =========================================================================
+  // 7 crisp mid-century diamond starbursts radiating in clean open air between rims and title!
+  const ACT3_STARS = [
+    { ang: -Math.PI * 0.50, dist: 142, rx: 30, ry: 44, col: C.cream,   delay: 0.00, rot:  0.00 },
+    { ang: -Math.PI * 0.68, dist: 150, rx: 22, ry: 32, col: C.mustard, delay: 0.05, rot: -0.22 },
+    { ang: -Math.PI * 0.32, dist: 150, rx: 22, ry: 32, col: C.mustard, delay: 0.07, rot:  0.22 },
+    { ang: -Math.PI * 0.83, dist: 196, rx: 16, ry: 22, col: C.black,   delay: 0.11, rot: -0.40 },
+    { ang: -Math.PI * 0.17, dist: 196, rx: 16, ry: 22, col: C.black,   delay: 0.12, rot:  0.40 },
+    { ang: -Math.PI * 0.59, dist: 174, rx: 13, ry: 18, col: C.cream,   delay: 0.15, rot: -0.10 },
+    { ang: -Math.PI * 0.41, dist: 174, rx: 13, ry: 18, col: C.cream,   delay: 0.17, rot:  0.10 }
+  ];
+
+  function drawAct3(sec) {
+    const t = sec - 14.0; // 0 .. 7.0 (sec 14.0 .. 21.0)
+    // Clink hits dead-on at t = 2.50s (sec = 16.50s, synced with Web Audio glass clink!)
+    const CLINK_T = 2.50;
+
+    // LAYER 1: Retro Vermilion Orange Field + Bold Mid-Century Architectural Bar Table & Geometric Accent
+    fillBg(C.orange);
+
+    // Subtle graphic orange-dark diagonal shadow behind upper half (flat hard edge, zero blur)
+    poly([
+      [-virtW * 0.52, -virtH * 0.52],
+      [180, -virtH * 0.52],
+      [-210, 215],
+      [-virtW * 0.52, 215]
+    ], C.orangeDk);
+
+    // Architectural cream arch-circle framing the toast zone cleanly ABOVE the teal bar counter (never crosses text!)
+    const ringP = easeOutExpo(invLerp(CLINK_T - 0.1, CLINK_T + 0.65, t));
+    if (ringP > 0.001) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 36, lerp(0, 272, ringP), 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(245, 238, 220, 0.78)';
+      ctx.lineWidth = lerp(20, 3.0, ringP);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Architectural Deep Teal lower bar counter slab sliding cleanly up (cleanly masks lower arc of circle!)
+    const tableP = easeOutExpo(invLerp(0.05, 0.90, t));
+    const tableY = lerp(virtH * 0.55, 224, tableP);
+    poly([
+      [-virtW * 0.52, tableY],
+      [virtW * 0.52, tableY - 26],
+      [virtW * 0.52, virtH * 0.55],
+      [-virtW * 0.52, virtH * 0.55]
+    ], C.teal);
+    // Crisp cream table trim pinstripe
+    poly([
+      [-virtW * 0.52, tableY],
+      [virtW * 0.52, tableY - 26],
+      [virtW * 0.52, tableY - 18],
+      [-virtW * 0.52, tableY + 8]
+    ], C.cream);
+
+    // LAYER 2: Twin Mid-Century Martini Glasses Choreographed Toast!
+    // Phases:
+    // 0.00 - 1.70s: Glide in smoothly from left & right edges
+    // 1.70 - 2.15s: Anticipation tilt-back (raising glasses!)
+    // 2.15 - 2.50s: Crisp snap inward to exact rim clink at (0, -35)
+    // 2.50 - 3.05s: Subtle damped spring settle, then poised hold (t=4.0s -> sec=18.0s is pure poster perfection!)
+    let dx = 420, dy = 80, tilt = 0, liqTilt = 0;
+
+    if (t < 1.70) {
+      const p = easeOutQuart(t / 1.70);
+      dx = lerp(740, 192, p);
+      dy = lerp(128, 76, p);
+      tilt = lerp(-0.12, 0.0, p);
+      liqTilt = lerp(0.14, 0, p);
+    } else if (t < 2.15) {
+      const p = easeInOutCubic((t - 1.70) / 0.45);
+      dx = lerp(192, 238, p);
+      dy = lerp(76, 62, p);
+      tilt = lerp(0.0, -0.15, p); // leaning back in anticipation
+      liqTilt = lerp(0, 0.16, p);
+    } else if (t < CLINK_T) {
+      const p = easeInExpo((t - 2.15) / (CLINK_T - 2.15));
+      dx = lerp(238, 118, p);
+      dy = lerp(62, 72, p);
+      tilt = lerp(-0.15, 0.21, p); // rims kiss crisply!
+      liqTilt = lerp(0.16, -0.22, p);
+    } else {
+      // Crisp damped settle after clink (completely still by t=3.2s, zero ongoing wobble!)
+      const u = clamp((t - CLINK_T) / 0.70, 0, 1);
+      const damp = Math.exp(-5.5 * u) * Math.sin(u * Math.PI * 2.2);
+      dx = 118 + lerp(0, 10, easeOutExpo(u)) + damp * 8;
+      dy = 72;
+      tilt = 0.21 - lerp(0, 0.03, easeOutExpo(u)) - damp * 0.045;
+      liqTilt = -damp * 0.18;
+    }
+
+    // Left glass (tilts clockwise toward center: +tilt)
+    drawMartiniGlass({
+      x: -dx, y: dy, scale: 1.08, rot: tilt,
+      glassColor: C.black, liquidColor: C.teal, oliveColor: C.mustard, pickColor: C.black,
+      liquidTilt: -tilt + liqTilt
+    });
+
+    // Right glass (mirrored cleanly so olive leans symmetrically inward!)
+    ctx.save();
+    ctx.scale(-1, 1);
+    drawMartiniGlass({
+      x: -dx, y: dy, scale: 1.08, rot: tilt,
+      glassColor: C.black, liquidColor: C.teal, oliveColor: C.mustard, pickColor: C.black,
+      liquidTilt: -tilt + liqTilt
+    });
+    ctx.restore();
+
+    // 7 SHARP GEOMETRIC DIAMOND STARBURSTS erupting from the exact clink rim point (0, -34)!
+    if (t >= CLINK_T) {
+      const ct = t - CLINK_T;
+      const clinkX = 0, clinkY = -36;
+
+      // Crisp radial burst lines at impact moment (fades cleanly by +0.6s, leaving clean star cluster)
+      if (ct < 0.75) {
+        const lineP = easeOutExpo(ct / 0.75);
+        ctx.save();
+        ctx.strokeStyle = C.cream;
+        ctx.lineWidth = lerp(4, 1, lineP);
+        for (let k = 0; k < 7; k++) {
+          const a = ACT3_STARS[k].ang;
+          const r0 = lerp(12, 95, lineP);
+          const r1 = lerp(24, 138, lineP);
+          ctx.beginPath();
+          ctx.moveTo(clinkX + Math.cos(a) * r0, clinkY + Math.sin(a) * r0);
+          ctx.lineTo(clinkX + Math.cos(a) * r1, clinkY + Math.sin(a) * r1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // The 7 crisp geometric 4-point diamond stars
+      for (let i = 0; i < ACT3_STARS.length; i++) {
+        const s = ACT3_STARS[i];
+        const sp = easeOutExpo(invLerp(s.delay, s.delay + 0.65, ct));
+        if (sp <= 0.001) continue;
+        const sx = clinkX + Math.cos(s.ang) * s.dist * sp;
+        const sy = clinkY + Math.sin(s.ang) * s.dist * sp;
+        const scalePop = easeOutBack(invLerp(s.delay, s.delay + 0.42, ct), 1.3);
+        drawStar4(sx, sy, s.rx * scalePop, s.ry * scalePop, s.rot, s.col, 0.22);
+      }
+    }
+
+    // MONUMENTAL TYPOGRAPHY ("TO OLD FRIENDS · 敬老友") — Crisp Architectural Crown & Footer!
+    const headP = easeOutExpo(invLerp(0.45, 1.35, t));
+    if (headP > 0.001) {
+      ctx.save();
+      ctx.translate(0, lerp(-90, 0, headP));
+      ctx.globalAlpha = headP;
+      // Top micro-ribbon
+      poly([[-210, -396], [210, -396], [198, -366], [-222, -366]], C.black);
+      drawTrackedText('ACT III  ·  THE MIDNIGHT TOAST', 0, -381, 13, F_MONO, C.mustard, 3, 'center', '700');
+
+      // Monumental Saul Bass Cream Title with crisp Charcoal offset block
+      drawBassTitle('TO OLD FRIENDS', 0, -304, 96, C.cream, {
+        tracking: 8, bounce: 5, tilt: 0.036, seed: 5,
+        shadowColor: C.black, shadowDx: 6, shadowDy: 7
+      });
+      ctx.restore();
+    }
+
+    // Bold Chinese toast signature anchored inside the Deep Teal lower bar counter (crisp zero-collision!)
+    const footP = easeOutExpo(invLerp(CLINK_T + 0.08, CLINK_T + 0.78, t));
+    if (footP > 0.001) {
+      ctx.save();
+      ctx.translate(0, lerp(65, 0, footP));
+      ctx.globalAlpha = footP;
+      drawTrackedText('敬  老  友', 0, 314, 52, F_CN, C.cream, 22, 'center', '900');
+      // Crisp Mustard flanking rules
+      ctx.fillStyle = C.mustard;
+      ctx.fillRect(-355, 312, 130, 4);
+      ctx.fillRect(225, 312, 130, 4);
+      drawTrackedText('HERE IS TO THE LONG WALK HOME ON CHRISTMAS EVE', 0, 368, 14, F_GEO, C.mustard, 5, 'center', '700');
+      ctx.restore();
+    }
+
+    // LAYER 3: Foreground Mid-Century Corner Aperture Framing + Saul Bass Charcoal Iris Close Out
+    poly([[-virtW * 0.52, -virtH * 0.52], [-virtW * 0.52 + 88, -virtH * 0.52], [-virtW * 0.52, -virtH * 0.52 + 88]], C.black);
+    poly([[ virtW * 0.52, -virtH * 0.52], [ virtW * 0.52 - 88, -virtH * 0.52], [ virtW * 0.52, -virtH * 0.52 + 88]], C.black);
+
+    // Iris Close Transition -> Act IV Vertigo Charcoal Black (6.28s - 7.00s)
+    if (t > 6.28) {
+      const irisP = easeInOutQuart(invLerp(6.28, 7.00, t));
+      const maxR = Math.hypot(virtW, virtH) * 0.58;
+      const holeR = lerp(maxR, 0, irisP);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-virtW * 0.55, -virtH * 0.55, virtW * 1.1, virtH * 1.1);
+      if (holeR > 1) {
+        ctx.moveTo(holeR, 0);
+        ctx.arc(0, 0, holeR, 0, Math.PI * 2, true);
+      }
+      ctx.fillStyle = C.black;
+      ctx.fill('evenodd');
+      // Crisp mustard ring on shrinking iris edge
+      if (holeR > 4) {
+        ctx.beginPath();
+        ctx.arc(0, 0, holeR, 0, Math.PI * 2);
+        ctx.strokeStyle = C.mustard;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 9. ACT IV (21.0s - 28.0s):《迷魂记 · 午夜螺旋钟面 · VERTIGO AT TWELVE》
+  // =========================================================================
+  function drawVertigoSpiral(turns, maxR, phase, color, lineW, revealFrac, ovalY = 0.86) {
+    const steps = 260;
+    const maxSteps = Math.floor(steps * clamp(revealFrac, 0, 1));
+    if (maxSteps < 2) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineW;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= maxSteps; i++) {
+      const u = i / steps;
+      const theta = u * turns * Math.PI * 2 + phase;
+      // Classic Saul Bass / John Whitney Vertigo Archimedean + subtle elliptical tension
+      const r = maxR * Math.pow(u, 0.92);
+      const px = Math.cos(theta) * r;
+      const py = Math.sin(theta) * r * ovalY;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAct4(sec) {
+    const t = sec - 21.0; // 0 .. 7.0 (sec 21.0 .. 28.0)
+    // Midnight lock right at t = 4.00s (sec = 25.00s — audit frame #4!)
+    const LOCK_T = 4.00;
+
+    // LAYER 1: Matte Charcoal Black Abyss + Subtle Deep Teal Geometric Watch-Dial Grid
+    fillBg(C.black);
+
+    const dialIn = easeOutExpo(invLerp(0.0, 1.1, t));
+
+    // Concentric architectural reference rings (crisp hairlines, zero blur)
+    ctx.save();
+    ctx.strokeStyle = C.teal;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 388 * dialIn, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 422 * dialIn, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 12 crisp Mid-Century tapered geometric hour markers radiating cleanly
+    for (let h = 0; h < 12; h++) {
+      const ang = (h / 12) * Math.PI * 2 - Math.PI / 2;
+      const isCard = (h % 3 === 0);
+      const rIn  = (isCard ? 334 : 356) * dialIn;
+      const rOut = 386 * dialIn;
+      ctx.save();
+      ctx.rotate(ang);
+      if (h === 0) {
+        // Bold Vermilion 12 o'clock apex wedge
+        poly([[rIn - 12, 0], [rOut + 8, -11], [rOut + 8, 11]], C.orange);
+      } else if (isCard) {
+        poly([[rIn, -5], [rOut, -2], [rOut, 2], [rIn, 5]], C.mustard);
+      } else {
+        poly([[rIn, -2.5], [rOut, -1.2], [rOut, 1.2], [rIn, 2.5]], C.cream);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // LAYER 2: Hypnotic Saul Bass Vertigo Spirals (Dual Interwoven Archimedean Curves)
+    // Smooth continuous rotation decelerating gracefully as midnight strikes (pure function of t!)
+    const rotProgress = t < LOCK_T
+      ? t * 1.15 - 0.12 * Math.pow(t / LOCK_T, 2) * LOCK_T
+      : (LOCK_T * 1.03) + (t - LOCK_T) * 0.22;
+
+    const spiralReveal = easeOutQuart(invLerp(0.05, 1.85, t));
+
+    // Outer subtle Deep Teal spiral echo
+    ctx.save();
+    ctx.rotate(-rotProgress * 0.45);
+    drawVertigoSpiral(4.2, 460, 0.9, C.teal, 3.0, spiralReveal, 0.88);
+    ctx.restore();
+
+    // Primary Vermilion Orange Saul Bass Vertigo Spiral
+    ctx.save();
+    ctx.rotate(rotProgress * 0.85);
+    drawVertigoSpiral(5.2, 425, 0.0, C.orange, 6.2, spiralReveal, 0.88);
+    // Counter-phased Warm Cream secondary spiral
+    drawVertigoSpiral(4.8, 392, Math.PI, C.cream, 3.4, clamp(spiralReveal * 1.1 - 0.1), 0.88);
+    // Inner Mustard Lissajous accent loop
+    drawVertigoSpiral(3.0, 268, Math.PI * 0.5, C.mustard, 2.4, clamp(spiralReveal * 1.2 - 0.2), 0.92);
+    ctx.restore();
+
+    // ARCHITECTURAL SPEAR CLOCK HANDS SWEEPING PRECISELY TO 12:00 AT t = 4.00s (sec = 25.0s)!
+    // Mechanical Swiss watch stepped-ease from 11:55 -> 12:00 (0 = straight up!)
+    let minAng = 0;
+    let hrAng  = 0;
+    if (t < LOCK_T) {
+      const u = clamp(t / LOCK_T, 0, 1);
+      // 4 crisp jazz-beat mechanical sweeps toward 12 o'clock
+      const steps = 4;
+      const su = u * steps;
+      const k = Math.floor(su);
+      const frac = su - k;
+      const stepped = (k + easeOutExpo(frac)) / steps;
+      minAng = lerp(-Math.PI * 0.42, 0, stepped); // sweeps cleanly from ~11:47 to 12:00!
+      hrAng  = lerp(-Math.PI * 0.085, 0, easeInOutCubic(u));
+    } else {
+      // Micro-settle bounce on exact midnight strike then rock-solid vertical lock
+      const u = clamp((t - LOCK_T) / 0.35, 0, 1);
+      minAng = Math.exp(-9 * u) * Math.sin(u * Math.PI * 2.5) * 0.035;
+      hrAng  = 0;
+    }
+
+    const handIn = easeOutExpo(invLerp(0.45, 1.25, t));
+
+    // Hour Hand (Bold Charcoal-bordered Vermilion Spear)
+    ctx.save();
+    ctx.rotate(hrAng);
+    ctx.scale(handIn, handIn);
+    poly([[-13, 38], [-15, -180], [0, -238], [15, -180], [13, 38]], C.black);
+    poly([[-8, 28], [-10, -176], [0, -222], [10, -176], [8, 28]], C.orange);
+    ctx.restore();
+
+    // Minute Hand (Razor-Long Crisp Cream & Mustard Spear pointing dead onto XII!)
+    ctx.save();
+    ctx.rotate(minAng);
+    ctx.scale(handIn, handIn);
+    poly([[-9, 68], [-8, -285], [0, -342], [8, -285], [9, 68]], C.black);
+    poly([[-4.5, 56], [-4.5, -280], [0, -328], [4.5, -280], [4.5, 56]], C.cream);
+    // Geometric counterweight disc
+    ctx.beginPath();
+    ctx.arc(0, 52, 11, 0, Math.PI * 2);
+    ctx.fillStyle = C.mustard;
+    ctx.fill();
+    ctx.restore();
+
+    // Midnight Flash Ring expanding crisply behind XII shield right after t = 4.00s (never crosses lettering!)
+    if (t >= LOCK_T && t < LOCK_T + 1.15) {
+      const fp = easeOutExpo((t - LOCK_T) / 1.15);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, lerp(230, 620, fp), 0, Math.PI * 2);
+      ctx.strokeStyle = C.mustard;
+      ctx.lineWidth = lerp(6, 0.5, fp);
+      ctx.globalAlpha = 0.9 * (1 - fp);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // MONUMENTAL "XII" OCCUPYING GRAPHIC CENTERPIECE (clean knockout medallion so spiral never muddies type!)
+    // Scales dramatically forward into dominance as clock approaches 12:00 (at t=4.0s / sec=25.0s it commands center stage!)
+    const xiiP = easeOutExpo(invLerp(1.65, 3.65, t));
+    if (xiiP > 0.001) {
+      const lockPulse = t >= LOCK_T ? (1 + 0.05 * Math.exp(-8 * (t - LOCK_T))) : 1;
+      const sc = lerp(0.32, 1.0, xiiP) * lockPulse;
+      ctx.save();
+      ctx.scale(sc, sc);
+
+      // Sharp charcoal octagonal/diamond cutout shield backing XII (gives crystal clarity over the spirals!)
+      poly([
+        [-178, -86], [178, -86], [202, -62], [202, 62],
+        [178, 86], [-178, 86], [-202, 62], [-202, -62]
+      ], C.black);
+      // Crisp Vermilion & Mustard double geometric trim frame
+      ctx.strokeStyle = t >= LOCK_T ? C.mustard : C.orange;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(-172, -78); ctx.lineTo(172, -78); ctx.lineTo(192, -58); ctx.lineTo(192, 58);
+      ctx.lineTo(172, 78); ctx.lineTo(-172, 78); ctx.lineTo(-192, 58); ctx.lineTo(-192, -58);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Custom Bold Hand-Cut "XII" Roman Numerals
+      drawBassTitle('XII', 0, 3, 134, C.cream, {
+        tracking: 16, bounce: 3.5, tilt: 0.025, seed: 2,
+        shadowColor: C.orange, shadowDx: 6, shadowDy: 6
+      });
+      ctx.restore();
+    } else {
+      // Clean center watch pivot hub before XII rises
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fillStyle = C.orange;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fillStyle = C.cream;
+      ctx.fill();
+    }
+
+    // Crisp Asymmetric Side Typography (Zero clutter, high-contrast Saul Bass graphic framing)
+    const metaIn = easeOutExpo(invLerp(0.75, 1.65, t));
+    if (metaIn > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = metaIn;
+      // Left margin editorial block
+      poly([[-718, -56], [-485, -56], [-495, -28], [-718, -28]], C.orange);
+      drawTrackedText('ACT IV  ·  VERTIGO', -704, -42, 13, F_MONO, C.black, 2, 'left', '700');
+      drawTrackedText(t >= LOCK_T ? '00:00:00' : '23:59:58', -714, 8, 36, F_MONO, C.cream, 3, 'left', '700');
+      drawTrackedText('午夜螺旋钟面', -714, 52, 22, F_CN, C.mustard, 6, 'left', '700');
+
+      // Right margin editorial block
+      drawTrackedText('MIDNIGHT', 714, -22, 34, F_DISPLAY, C.cream, 6, 'right', '900');
+      drawTrackedText('STRIKE TWELVE', 714, 18, 16, F_GEO, C.orange, 5, 'right', '700');
+      drawTrackedText('致敬 索尔·巴斯 1958', 714, 52, 15, F_CN, C.creamDk, 4, 'right', '700');
+      ctx.restore();
+    }
+
+    // LAYER 3: Foreground 4-Corner Cinema Eyepiece Matte + Cream Radial Burst Wipe Out (6.28s - 7.00s)
+    const cSz = 56;
+    ctx.strokeStyle = C.orange;
+    ctx.lineWidth = 3;
+    const bx = 735, by = 398;
+    // Minimal 4-corner geometric crosshair frames
+    ctx.beginPath();
+    ctx.moveTo(-bx, -by + cSz); ctx.lineTo(-bx, -by); ctx.lineTo(-bx + cSz, -by);
+    ctx.moveTo( bx, -by + cSz); ctx.lineTo( bx, -by); ctx.lineTo( bx - cSz, -by);
+    ctx.moveTo(-bx,  by - cSz); ctx.lineTo(-bx,  by); ctx.lineTo(-bx + cSz,  by);
+    ctx.moveTo( bx,  by - cSz); ctx.lineTo( bx,  by); ctx.lineTo( bx - cSz,  by);
+    ctx.stroke();
+
+    // Radial Cream Paper Iris Explosion -> Act V Champagne Caper (6.28s - 7.00s)
+    if (t > 6.28) {
+      const expP = easeInOutQuart(invLerp(6.28, 7.00, t));
+      const maxR = Math.hypot(virtW, virtH) * 0.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, maxR * expP, 0, Math.PI * 2);
+      ctx.fillStyle = C.cream;
+      ctx.fill();
+    }
+  }
+
+  // =========================================================================
+  // 10. ACT V (28.0s - 35.0s):《香槟开瓶 · 几何礼花 · CHAMPAGNE CAPER》
+  // =========================================================================
+  // Deterministic choreographed Pop Confetti array (36 razor-sharp UPA geometric shapes, zero runtime random!)
+  const ACT5_CONFETTI = (() => {
+    const rng = mulberry32(202705);
+    const colors = [C.orange, C.teal, C.mustard, C.black, C.orange, C.teal, C.mustard];
+    const shapes = ['tri', 'dot', 'ribbon', 'star', 'diamond', 'half'];
+    const items = [];
+    for (let i = 0; i < 38; i++) {
+      // Fan broadly across upper-center, upper-left, and upper-right sky (leaving bottom-right typography calm!)
+      const spread = (i / 37); // 0..1 evenly spaced fan angles + small seeded offset
+      const ang = lerp(-2.35, -0.18, spread) + (rng() - 0.5) * 0.14;
+      const speed = 290 + rng() * 680;
+      items.push({
+        ang,
+        speed,
+        gravity: 95 + rng() * 115,
+        shape: shapes[i % shapes.length],
+        color: colors[i % colors.length],
+        size: 13 + rng() * 24,
+        rot0: rng() * Math.PI * 2,
+        rotV: (rng() - 0.5) * 3.8,
+        delay: (i % 5) * 0.035,
+        layer: (i % 7 === 0) ? 1 : 0 // foreground parallax accent pieces
+      });
+    }
+    return items;
+  })();
+
+  function drawChampagneBottle(x, y, ang, recoil) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.translate(0, recoil);
+
+    // Classic sleek mid-century Champagne bottle silhouette (local coords: neck points UP at -Y)
+    // Main Charcoal bottle body
+    ctx.beginPath();
+    ctx.moveTo(-64, 240);
+    ctx.lineTo(-64, 20);
+    ctx.bezierCurveTo(-64, -55, -24, -85, -22, -165);
+    ctx.lineTo(-24, -228);
+    ctx.lineTo(24, -228);
+    ctx.lineTo(22, -165);
+    ctx.bezierCurveTo(24, -85, 64, -55, 64, 20);
+    ctx.lineTo(64, 240);
+    ctx.closePath();
+    ctx.fillStyle = C.black;
+    ctx.fill();
+
+    // Mustard Yellow Mid-Century Foil Neck Wrap with crisp sawtooth collar
+    poly([
+      [-25, -226], [25, -226], [23, -158], [32, -112],
+      [16, -124], [0, -108], [-16, -124], [-32, -112], [-23, -158]
+    ], C.mustard);
+    // Crisp neck collar band
+    poly([[-27, -234], [27, -234], [25, -220], [-25, -220]], C.orange);
+
+    // Retro Vermilion Orange Mid-Century Label Badge
+    poly([[-52, 22], [52, 22], [52, 138], [-52, 138]], C.orange);
+    poly([[-44, 30], [44, 30], [44, 130], [-44, 130]], C.cream);
+    // Bold miniature graphic typography on label
+    drawTrackedText('CUVÉE', 0, 58, 16, F_DISPLAY, C.black, 3, 'center', '900');
+    ctx.fillStyle = C.orange;
+    ctx.fillRect(-30, 74, 60, 3);
+    drawTrackedText('2027', 0, 102, 29, F_DISPLAY, C.teal, 2, 'center', '900');
+
+    // Crisp flat mid-century glass highlight reflection strip (hard edge, zero gradient!)
+    poly([[-46, 18], [-34, 18], [-34, 195], [-46, 195]], 'rgba(245, 238, 220, 0.22)');
+
+    ctx.restore();
+  }
+
+  function drawAct5(sec) {
+    const t = sec - 28.0; // 0 .. 7.0 (sec 28.0 .. 35.0)
+    const POP_T = 1.50;   // exact pop at sec = 29.50s (synced with Web Audio cork pop!)
+
+    // LAYER 1: Bright Warm Cream Paper + Crisp Diagonal Architectural Sunbeam Wedge
+    fillBg(C.cream);
+
+    // Dynamic diagonal flat paper sun-rays radiating from bottle mouth once popped
+    const mouthX = -278, mouthY = 26;
+    if (t >= POP_T) {
+      const rayP = easeOutExpo(invLerp(POP_T, POP_T + 0.8, t));
+      ctx.save();
+      ctx.translate(mouthX, mouthY);
+      const rayAngles = [-1.42, -1.02, -0.62, -0.24];
+      for (let i = 0; i < rayAngles.length; i++) {
+        const a = rayAngles[i];
+        const len = 1350 * rayP;
+        const spread = 0.075;
+        poly([
+          [0, 0],
+          [Math.cos(a - spread) * len, Math.sin(a - spread) * len],
+          [Math.cos(a + spread) * len, Math.sin(a + spread) * len]
+        ], C.creamDk);
+      }
+      ctx.restore();
+    }
+
+    // LAYER 2: Bold Diagonal Charcoal Champagne Bottle + Parabolic Cork + UPA Geometric Fireworks
+    const botIn = easeOutExpo(invLerp(0.0, 1.0, t));
+    const bx = lerp(-760, -425, botIn);
+    const by = lerp(520, 210, botIn);
+    const bAng = 0.68; // ~39° energetic upward-right tilt
+
+    // Crisp anticipation & recoil physics (pure function of t!)
+    let recoil = 0;
+    if (t >= 1.05 && t < POP_T) {
+      const ant = (t - 1.05) / (POP_T - 1.05);
+      recoil = Math.sin(ant * Math.PI * 0.5) * 14; // slight taut pull-back
+    } else if (t >= POP_T) {
+      const pt = t - POP_T;
+      recoil = 32 * Math.exp(-7.5 * pt) * Math.cos(pt * 14);
+    }
+
+    // Cork position: seated before POP_T, crisp parabolic ballistic trajectory after POP_T!
+    if (t < POP_T) {
+      // Anticipation nudge & tension chevrons near cork
+      const nudge = t > 1.05 ? easeOutQuart((t - 1.05) / (POP_T - 1.05)) * 14 : 0;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(bAng);
+      ctx.translate(0, recoil - 242 - nudge);
+      // Mushroom champagne cork silhouette
+      poly([[-17, 14], [17, 14], [15, -4], [24, -14], [20, -28], [-20, -28], [-24, -14], [-15, -4]], C.mustardDk);
+      poly([[-18, -22], [18, -22], [16, -28], [-16, -28]], C.orange);
+      // Tension chevrons right before pop
+      if (t > 1.12) {
+        ctx.strokeStyle = C.orange;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-24, -44); ctx.lineTo(0, -64); ctx.lineTo(24, -44);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // Parabolic cork launch!
+      const u = t - POP_T; // 0 .. 5.5s
+      const startX = -270, startY = 18;
+      // Smooth eased time so cork settles artistically in upper-right air as a crisp poster freeze!
+      const tau = 1.65 * easeOutQuart(clamp(u / 3.4, 0, 1));
+      const vx = 445, vy = -505, grav = 385;
+      const cx = startX + vx * tau;
+      const cy = startY + vy * tau + 0.5 * grav * tau * tau;
+
+      // Crisp dotted ballistic arc behind the flying cork (iconic Saul Bass editorial graphic!)
+      ctx.save();
+      ctx.strokeStyle = C.teal;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 11]);
+      ctx.beginPath();
+      const segs = 28;
+      for (let s = 0; s <= segs; s++) {
+        const ts = (s / segs) * tau;
+        const px = startX + vx * ts;
+        const py = startY + vy * ts + 0.5 * grav * ts * ts;
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Crisp Pop Starburst directly at bottle mouth (brief comic pop accent, holds crisply as stylized badge)
+      const popScale = easeOutBack(invLerp(0, 0.35, u), 1.45);
+      const popAlpha = 1 - 0.15 * clamp((u - 1.5) / 2.0, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = popAlpha;
+      drawStar4(mouthX + 18, mouthY - 18, 42 * popScale, 42 * popScale, 0.32, C.orange, 0.32);
+      drawStar4(mouthX + 18, mouthY - 18, 20 * popScale, 20 * popScale, 0.32, C.mustard, 0.35);
+      ctx.restore();
+    }
+
+    // Draw the diagonal Charcoal Champagne Bottle cleanly on top of base rays
+    drawChampagneBottle(bx, by, bAng, recoil);
+
+    // MID-CENTURY POP GEOMETRIC CONFETTI & STREAMERS (Layer 2 & Layer 3)
+    if (t >= POP_T) {
+      const u = t - POP_T;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < ACT5_CONFETTI.length; i++) {
+          const p = ACT5_CONFETTI[i];
+          if (p.layer !== pass) continue;
+          const pu = Math.max(0, u - p.delay);
+          if (pu <= 0) continue;
+
+          // Decelerating elegant mid-century poster burst (reaches glorious suspended composition by u=2.2s -> sec=31.7s!)
+          const travel = easeOutExpo(clamp(pu / 2.6, 0, 1));
+          const drift  = clamp(pu / 5.5, 0, 1);
+          const px = mouthX + Math.cos(p.ang) * p.speed * travel;
+          const py = mouthY + Math.sin(p.ang) * p.speed * travel + p.gravity * drift * drift;
+          const sc = easeOutBack(clamp(pu / 0.32, 0, 1), 1.2) * (pass === 1 ? 1.28 : 1.0);
+          const rot = p.rot0 + p.rotV * travel;
+
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(rot);
+          ctx.scale(sc, sc);
+
+          const sz = p.size;
+          if (p.shape === 'tri') {
+            poly([[0, -sz], [sz * 0.85, sz * 0.72], [-sz * 0.85, sz * 0.72]], p.color);
+          } else if (p.shape === 'dot') {
+            ctx.beginPath();
+            ctx.arc(0, 0, sz * 0.56, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+          } else if (p.shape === 'ribbon') {
+            // Crisp UPA curved paper strip
+            poly([
+              [-sz * 1.4, -sz * 0.24], [sz * 1.4, -sz * 0.14],
+              [sz * 1.25, sz * 0.26], [-sz * 1.55, sz * 0.16]
+            ], p.color);
+          } else if (p.shape === 'star') {
+            drawStar4(0, 0, sz * 0.95, sz * 1.15, 0, p.color, 0.24);
+          } else if (p.shape === 'diamond') {
+            poly([[0, -sz], [sz * 0.58, 0], [0, sz], [-sz * 0.58, 0]], p.color);
+          } else {
+            // Mid-century bold semicircle
+            ctx.beginPath();
+            ctx.arc(0, 0, sz * 0.68, 0, Math.PI);
+            ctx.closePath();
+            ctx.fillStyle = p.color;
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      // Draw Hero Flying Cork cleanly in foreground above confetti with crisp cream cutout halo!
+      const startX = -270, startY = 18;
+      const tau = 1.65 * easeOutQuart(clamp(u / 3.4, 0, 1));
+      const vx = 445, vy = -505, grav = 385;
+      const cx = startX + vx * tau;
+      const cy = startY + vy * tau + 0.5 * grav * tau * tau;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(bAng + tau * 4.8);
+      // Clean cream knockout margin so cork never tangles with passing confetti
+      poly([[-21, 18], [21, 18], [19, -4], [29, -15], [24, -33], [-24, -33], [-29, -15], [-19, -4]], C.cream);
+      poly([[-16, 14], [16, 14], [14, -4], [24, -14], [19, -28], [-19, -28], [-24, -14], [-14, -4]], C.black);
+      poly([[-14, -6], [14, -6], [19, -15], [16, -24], [-16, -24], [-19, -15]], C.mustard);
+      ctx.restore();
+    }
+
+    // TYPOGRAPHY (Lower-Right Calm Architectural Block — Zero Overlap with Bottle or Cork!)
+    const txtP = easeOutExpo(invLerp(POP_T + 0.12, POP_T + 0.95, t));
+    if (txtP > 0.001) {
+      ctx.save();
+      ctx.translate(lerp(180, 0, txtP), 0);
+      ctx.globalAlpha = txtP;
+      // Crisp Charcoal architectural anchor block in lower-right quadrant (generous horizontal margins!)
+      poly([[98, 134], [736, 112], [724, 366], [86, 388]], C.black);
+      // Mustard top strip
+      poly([[98, 106], [420, 95], [416, 125], [94, 136]], C.mustard);
+      drawTrackedText('ACT V  ·  00:00:01', 114, 117, 13, F_MONO, C.black, 2, 'left', '700');
+
+      drawBassTitle('POP!', 130, 206, 94, C.orange, {
+        align: 'left', tracking: 7, bounce: 4, tilt: 0.04, seed: 4,
+        shadowColor: C.cream, shadowDx: 4, shadowDy: 4
+      });
+      drawTrackedText('CHAMPAGNE CAPER', 402, 206, 20, F_GEO, C.cream, 3, 'left', '700');
+      drawTrackedText('香槟开瓶  ·  几何礼花', 132, 304, 34, F_CN, C.cream, 8, 'left', '900');
+      ctx.fillStyle = C.teal;
+      ctx.fillRect(132, 336, 540, 5);
+      ctx.restore();
+    }
+
+    // Transition Out: Crisp Saul Bass Title-Card Slide -> Act VI-A Deep Teal (6.30s - 7.00s)
+    if (t > 6.30) {
+      const wp = easeInOutQuart(invLerp(6.30, 7.00, t));
+      const slideX = lerp(-virtW * 1.05, 0, wp);
+      ctx.fillStyle = C.teal;
+      ctx.fillRect(slideX - virtW * 0.52, -virtH * 0.52, virtW * 1.04, virtH * 1.04);
+      // Crisp mustard paper edge
+      ctx.fillStyle = C.mustard;
+      ctx.fillRect(slideX + virtW * 0.52 - 14, -virtH * 0.52, 14, virtH * 1.04);
+    }
+  }
+
+  // =========================================================================
+  // 11. ACT VI (35.0s - 42.0s):《主创风格字幕卡 · 3 DISTINCT 1960s CREDIT CARDS》
+  // =========================================================================
+  // Strictly zero layout repetition across the 3 cards:
+  // Card A (35.00 - 37.50s): Deep Teal Vertical Split + Clapperboard Illustration -> DIRECTED FOR 2027
+  // Card B (37.50 - 39.75s): Warm Cream Spotlight Stage + 3 Friend Silhouettes  -> STARRING: YOU & FRIENDS
+  // Card C (39.75 - 42.00s): Charcoal Blue-Note LP & Upright Bass Graphic       -> MUSIC: MIDNIGHT SWING
+
+  function drawCreditCardA(lt) {
+    // lt: 0 .. 2.50s (sec 35.00 .. 37.50)
+    fillBg(C.teal);
+
+    // Architectural Left Column Block (Charcoal & Orange vertical split)
+    const splitP = easeOutExpo(invLerp(0.0, 0.55, lt));
+    const colX = lerp(-860, -175, splitP);
+    poly([[-virtW * 0.52, -virtH * 0.52], [colX, -virtH * 0.52], [colX - 42, virtH * 0.52], [-virtW * 0.52, virtH * 0.52]], C.black);
+    poly([[colX, -virtH * 0.52], [colX + 26, -virtH * 0.52], [colX - 16, virtH * 0.52], [colX - 42, virtH * 0.52]], C.orange);
+
+    // Crisp Geometric Mid-Century Film Clapperboard in Left Column (snaps shut cleanly at lt=0.45s!)
+    const clapP = easeOutExpo(invLerp(0.15, 0.70, lt));
+    const jawAngle = lt < 0.42
+      ? lerp(-0.48, -0.52, lt / 0.42)
+      : lerp(-0.52, 0.0, easeOutExpo(invLerp(0.42, 0.62, lt)));
+
+    ctx.save();
+    ctx.translate(-480, lerp(120, 26, clapP));
+    ctx.rotate(-0.07);
+    // Clapper slate body
+    poly([[-150, -30], [150, -30], [146, 155], [-154, 155]], C.cream);
+    // Horizontal slate lines
+    ctx.fillStyle = C.teal;
+    ctx.fillRect(-124, 18, 248, 4);
+    ctx.fillRect(-124, 72, 248, 4);
+    drawTrackedText('SCENE 06', -120, -4, 16, F_MONO, C.black, 2, 'left', '700');
+    drawTrackedText('TAKE 2027', -120, 48, 24, F_DISPLAY, C.orange, 3, 'left', '900');
+    drawTrackedText('SAUL BASS CUT', -120, 108, 15, F_MONO, C.teal, 2, 'left', '700');
+
+    // Bottom fixed stripe bar
+    poly([[-150, -68], [150, -68], [150, -30], [-150, -30]], C.mustard);
+    for (let k = -2; k <= 2; k++) {
+      poly([[k * 58 - 12, -68], [k * 58 + 16, -68], [k * 58 - 2, -30], [k * 58 - 30, -30]], C.black);
+    }
+
+    // Hinged top clapper jaw snapping shut!
+    ctx.save();
+    ctx.translate(-150, -68);
+    ctx.rotate(jawAngle);
+    poly([[0, -38], [300, -38], [300, 0], [0, 0]], C.orange);
+    for (let k = 0; k < 5; k++) {
+      poly([[k * 60 + 18, -38], [k * 60 + 46, -38], [k * 60 + 28, 0], [k * 60, 0]], C.cream);
+    }
+    ctx.restore();
+    ctx.restore();
+
+    // Right 64% Monumental Typography: DIRECTED FOR 2027
+    const txtP = easeOutExpo(invLerp(0.18, 0.85, lt));
+    ctx.save();
+    ctx.translate(lerp(180, 0, txtP), 0);
+    ctx.globalAlpha = txtP;
+    poly([[-82, -238], [260, -238], [248, -204], [-82, -204]], C.mustard);
+    drawTrackedText('CREDIT 01 / 03', -66, -221, 13, F_MONO, C.black, 3, 'left', '700');
+
+    drawBassTitle('DIRECTED', -86, -110, 112, C.cream, {
+      align: 'left', tracking: 5, bounce: 4.5, tilt: 0.032, seed: 2,
+      shadowColor: C.black, shadowDx: 6, shadowDy: 6
+    });
+    drawBassTitle('FOR 2027', -86, 26, 128, C.mustard, {
+      align: 'left', tracking: 8, bounce: 5, tilt: 0.035, seed: 9,
+      shadowColor: C.black, shadowDx: 7, shadowDy: 7
+    });
+
+    ctx.fillStyle = C.orange;
+    ctx.fillRect(-82, 124, 580, 6);
+    drawTrackedText('二零二七 · 岁末贺岁特别献映', -82, 168, 28, F_CN, C.cream, 8, 'left', '700');
+    ctx.restore();
+
+    // Vertical Guillotine Drop Transition -> Card B Warm Cream (2.20s - 2.50s)
+    if (lt > 2.20) {
+      const wp = easeInOutQuart(invLerp(2.20, 2.50, lt));
+      const h = (virtH + 40) * wp;
+      ctx.fillStyle = C.cream;
+      ctx.fillRect(-virtW * 0.52, -virtH * 0.52, virtW * 1.04, h);
+    }
+  }
+
+  function drawFriendSilhouette(x, y, h, glassSide, color, accent) {
+    ctx.save();
+    ctx.translate(x, y);
+    const s = h / 240;
+    ctx.scale(s, s);
+    // Stylish 1960s Charley Harper / Saul Bass geometric silhouette raising a martini glass!
+    // Coat / Torso wedge
+    poly([[-46, 0], [-32, -135], [32, -135], [52, 0]], color);
+    // Crisp scarf / collar pop
+    poly([[-22, -135], [22, -135], [14, -112], [-28, -112]], accent);
+    // Sculpted head + jaunty mid-century beret/hairline
+    ctx.beginPath();
+    ctx.arc(0, -172, 26, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    poly([[-26, -184], [28, -198], [32, -178], [-22, -174]], color);
+    // Raised arm holding tiny geometric cocktail glass
+    const dir = glassSide;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(dir * 26, -118);
+    ctx.lineTo(dir * 66, -148);
+    ctx.lineTo(dir * 78, -192);
+    ctx.stroke();
+    // Miniature geometric martini glass
+    poly([[dir * 78 - 22, -228], [dir * 78 + 22, -228], [dir * 78, -200]], C.orange);
+    ctx.fillStyle = color;
+    ctx.fillRect(dir * 78 - 2, -202, 4, 16);
+    ctx.fillRect(dir * 78 - 12, -188, 24, 4);
+    ctx.restore();
+  }
+
+  function drawCreditCardB(lt) {
+    // lt: 0 .. 2.25s (sec 37.50 .. 39.75)
+    fillBg(C.cream);
+
+    // Three Crisp Mid-Century Hard-Edge Angled Theater Spotlights from upper edge (ZERO blur!)
+    const beamP = easeOutExpo(invLerp(0.0, 0.55, lt));
+    const beams = [
+      { topX: 110, botL: -70,  botR: 180, col: C.mustard },
+      { topX: 350, botL: 165,  botR: 430, col: C.orange  },
+      { topX: 590, botL: 410,  botR: 695, col: C.teal    }
+    ];
+    for (let i = 0; i < beams.length; i++) {
+      const b = beams[i];
+      const bp = easeOutExpo(invLerp(i * 0.08, 0.45 + i * 0.08, lt));
+      const yEnd = lerp(-virtH * 0.52, virtH * 0.52, bp);
+      ctx.save();
+      ctx.globalAlpha = (i === 2) ? 0.22 : 0.28;
+      poly([[b.topX - 28, -virtH * 0.52], [b.topX + 28, -virtH * 0.52], [b.botR, yEnd], [b.botL, yEnd]], b.col);
+      ctx.restore();
+    }
+
+    // Crisp Horizontal Charcoal Stage Floor across bottom quarter
+    poly([[-virtW * 0.52, 242], [virtW * 0.52, 218], [virtW * 0.52, virtH * 0.55], [-virtW * 0.52, virtH * 0.55]], C.black);
+
+    // Three Joyful Mid-Century Friend Silhouettes popping onto the right stage!
+    const f1P = easeOutBack(invLerp(0.12, 0.62, lt), 1.25);
+    const f2P = easeOutBack(invLerp(0.22, 0.72, lt), 1.25);
+    const f3P = easeOutBack(invLerp(0.32, 0.82, lt), 1.25);
+    drawFriendSilhouette(112, lerp(480, 236, f1P), 248,  1, C.black, C.orange);
+    drawFriendSilhouette(336, lerp(480, 230, f2P), 268, -1, C.teal,  C.mustard);
+    drawFriendSilhouette(554, lerp(480, 224, f3P), 244, -1, C.black, C.mustard);
+
+    // 3 Crisp Mid-Century Stars twinkling above their raised glasses
+    const stP = easeOutExpo(invLerp(0.45, 0.90, lt));
+    drawStar4(218, -32, 22 * stP, 30 * stP, 0.08, C.orange, 0.24);
+    drawStar4(442, -52, 18 * stP, 24 * stP, -0.1, C.mustard, 0.24);
+    drawStar4(330, -108, 13 * stP, 18 * stP, 0.04, C.teal, 0.25);
+
+    // Upper-Left Monumental Typography: STARRING: YOU & FRIENDS
+    const txtP = easeOutExpo(invLerp(0.10, 0.72, lt));
+    ctx.save();
+    ctx.translate(lerp(-160, 0, txtP), 0);
+    ctx.globalAlpha = txtP;
+    poly([[-710, -325], [-365, -335], [-375, -282], [-710, -272]], C.black);
+    drawTrackedText('STARRING  //  02', -690, -304, 17, F_MONO, C.mustard, 4, 'left', '700');
+
+    drawBassTitle('YOU &', -710, -182, 122, C.orange, {
+      align: 'left', tracking: 8, bounce: 5, tilt: 0.036, seed: 11,
+      shadowColor: C.black, shadowDx: 6, shadowDy: 6
+    });
+    drawBassTitle('FRIENDS', -710, -48, 122, C.black, {
+      align: 'left', tracking: 5, bounce: 4.5, tilt: 0.032, seed: 3
+    });
+
+    drawTrackedText('领衔主演  ·  你与所有共饮的朋友', -705, 62, 26, F_CN, C.teal, 6, 'left', '900');
+    drawTrackedText('CHRISTMAS EVE MIDNIGHT CAST', -705, 298, 15, F_GEO, C.cream, 6, 'left', '700');
+    ctx.restore();
+
+    // Horizontal Interlocking Split Wipe -> Card C Charcoal (1.96s - 2.25s)
+    if (lt > 1.96) {
+      const wp = easeInOutQuart(invLerp(1.96, 2.25, lt));
+      const w = (virtW + 40) * wp;
+      // Top half slides in from right, bottom half slides in from left!
+      ctx.fillStyle = C.black;
+      ctx.fillRect(virtW * 0.52 - w, -virtH * 0.52, w, virtH * 0.52);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(-virtW * 0.52, 0, w, virtH * 0.52);
+      // Mustard seam highlight
+      ctx.fillStyle = C.mustard;
+      ctx.fillRect(-virtW * 0.52, -3, w, 6);
+    }
+  }
+
+  function drawCreditCardC(lt) {
+    // lt: 0 .. 2.25s (sec 39.75 .. 42.00)
+    fillBg(C.black);
+
+    // Iconic 1960s Blue Note (Reid Miles × Saul Bass) Geometric LP Vinyl & Upright Bass Composition!
+    const lpIn = easeOutExpo(invLerp(0.0, 0.72, lt));
+
+    // Diagonal Teal Background Wedge across right half
+    poly([[80, -virtH * 0.52], [virtW * 0.52, -virtH * 0.52], [virtW * 0.52, virtH * 0.52], [-140, virtH * 0.52]], C.teal);
+
+    // Giant Mid-Century Halved LP Vinyl Disc + Bass Strings on Right
+    ctx.save();
+    ctx.translate(lerp(880, 355, lpIn), 8);
+    // Outer Mustard Vinyl Half + Vermilion Counter-Half (rotating crisply like 33 RPM jazz LP!)
+    ctx.save();
+    ctx.rotate(lt * 1.4);
+    ctx.beginPath();
+    ctx.arc(0, 0, 296, 0, Math.PI * 2);
+    ctx.fillStyle = C.black;
+    ctx.fill();
+    // Graphic halftone-style vinyl grooves (crisp thin circles)
+    ctx.strokeStyle = 'rgba(245, 238, 220, 0.16)';
+    ctx.lineWidth = 2;
+    for (let r = 135; r <= 275; r += 22) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Bold geometric 60s color-wedge sleeve reflection on vinyl
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 296, -0.45, 0.35);
+    ctx.closePath();
+    ctx.fillStyle = C.mustard;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 296, Math.PI - 0.45, Math.PI + 0.35);
+    ctx.closePath();
+    ctx.fillStyle = C.orange;
+    ctx.fill();
+
+    // Record Center Label
+    ctx.beginPath();
+    ctx.arc(0, 0, 102, 0, Math.PI * 2);
+    ctx.fillStyle = C.cream;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 84, 0, Math.PI * 2);
+    ctx.strokeStyle = C.orange;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fillStyle = C.black;
+    ctx.fill();
+    ctx.restore();
+
+    // 4 Vertical Upright Double-Bass Strings plucking cleanly on the 120 BPM walking-bass beats!
+    const beatNum = Math.floor(lt * 2);
+    const beatFrac = (lt * 2) % 1;
+    const pluckAmp = 14 * Math.exp(-9 * beatFrac) * Math.sin(beatFrac * Math.PI * 8);
+    for (let s = 0; s < 4; s++) {
+      const sx = -24 + s * 16;
+      const isPlucked = (beatNum % 4 === s);
+      const dx = isPlucked ? pluckAmp : 0;
+      ctx.strokeStyle = isPlucked ? C.mustard : C.cream;
+      ctx.lineWidth = isPlucked ? 3.8 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo(sx, -virtH * 0.52);
+      ctx.quadraticCurveTo(sx + dx, 0, sx, virtH * 0.52);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Left Half Bold Monumental Typography: MUSIC: MIDNIGHT SWING
+    const txtP = easeOutExpo(invLerp(0.12, 0.72, lt));
+    ctx.save();
+    ctx.translate(lerp(-180, 0, txtP), 0);
+    ctx.globalAlpha = txtP;
+    poly([[-710, -296], [-418, -296], [-430, -260], [-710, -260]], C.orange);
+    drawTrackedText('ORIGINAL SCORE // 03', -692, -278, 14, F_MONO, C.cream, 3, 'left', '700');
+
+    drawBassTitle('MUSIC:', -712, -168, 86, C.mustard, {
+      align: 'left', tracking: 8, bounce: 4, tilt: 0.032, seed: 6
+    });
+    drawBassTitle('MIDNIGHT', -712, -52, 108, C.cream, {
+      align: 'left', tracking: 4, bounce: 4.5, tilt: 0.034, seed: 12
+    });
+    drawBassTitle('SWING', -712, 72, 122, C.orange, {
+      align: 'left', tracking: 7, bounce: 5, tilt: 0.038, seed: 18
+    });
+
+    ctx.fillStyle = C.mustard;
+    ctx.fillRect(-708, 162, 430, 5);
+    drawTrackedText('原声配乐 · 1960s 午夜摇摆爵士', -708, 206, 25, F_CN, C.cream, 6, 'left', '700');
+    drawTrackedText('UPRIGHT BASS  ·  BRUSHED RIDE  ·  VIBRAPHONE', -708, 248, 13, F_MONO, C.mustard, 3, 'left', '700');
+    ctx.restore();
+
+    // Dramatic Saul Bass Dual-Gate Curtain Wipe Out -> Act VII Vermilion & Charcoal Finale (1.82s - 2.25s)
+    if (lt > 1.82) {
+      const wp = easeInOutQuart(invLerp(1.82, 2.25, lt));
+      // Left 62% sweeps in Vermilion Orange from left; Right 38% sweeps in Charcoal from right!
+      const leftTargetW = virtW * 0.62;
+      const rightTargetW = virtW * 0.40;
+      ctx.fillStyle = C.orange;
+      ctx.fillRect(-virtW * 0.52, -virtH * 0.52, leftTargetW * wp, virtH * 1.04);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(virtW * 0.52 - rightTargetW * wp, -virtH * 0.52, rightTargetW * wp, virtH * 1.04);
+    }
+  }
+
+  function drawAct6(sec) {
+    const t = sec - 35.0; // 0 .. 7.0 (sec 35.0 .. 42.0)
+    if (t < 2.50) {
+      drawCreditCardA(t);
+    } else if (t < 4.75) {
+      drawCreditCardB(t - 2.50);
+    } else {
+      drawCreditCardC(t - 4.75);
+    }
+  }
+
+  // =========================================================================
+  // 12. ACT VII (42.0s - 48.0s):《优雅谢幕 · FINALE 2027》
+  // =========================================================================
+  function drawAct7(sec) {
+    const t = sec - 42.0; // 0 .. 6.0 (sec 42.0 .. 48.0; audit frame #5 at sec=45.0 -> t=3.0s!)
+
+    // LAYER 1: Iconic Retro Vermilion Orange × Charcoal Ink Black Duotone Masterpiece!
+    fillBg(C.orange);
+
+    // Subtle graphic paper-fold vermilion diagonal stripe on far left for museum poster poise
+    poly([
+      [-virtW * 0.52, -virtH * 0.52],
+      [-515, -virtH * 0.52],
+      [-575, virtH * 0.52],
+      [-virtW * 0.52, virtH * 0.52]
+    ], C.orangeDk);
+
+    // Right-Side Architectural Charcoal Monolith (Golden-ratio asymmetric split with crisp Saul Bass angle!)
+    const monoP = easeOutExpo(invLerp(0.0, 0.72, t));
+    const splitTopX = lerp(900, 212, monoP);
+    const splitBotX = lerp(900, 152, monoP);
+    poly([
+      [splitTopX, -virtH * 0.52],
+      [virtW * 0.52, -virtH * 0.52],
+      [virtW * 0.52, virtH * 0.52],
+      [splitBotX, virtH * 0.52]
+    ], C.black);
+
+    // Razor-thin Cream vertical accent seam along the Vermilion/Charcoal join
+    poly([
+      [splitTopX - 10, -virtH * 0.52],
+      [splitTopX,      -virtH * 0.52],
+      [splitBotX,       virtH * 0.52],
+      [splitBotX - 10,  virtH * 0.52]
+    ], C.cream);
+
+    // Bottom horizontal Charcoal ribbon uniting the entire poster width for the holiday greeting!
+    const barP = easeOutExpo(invLerp(0.85, 1.65, t));
+    if (barP > 0.001) {
+      const bx = lerp(-virtW, 0, barP);
+      ctx.save();
+      ctx.translate(bx, 0);
+      poly([
+        [-virtW * 0.52, 162],
+        [virtW * 0.52, 146],
+        [virtW * 0.52, 268],
+        [-virtW * 0.52, 284]
+      ], C.black);
+      // Mustard architectural rule crowning the greeting bar
+      poly([
+        [-virtW * 0.52, 156],
+        [virtW * 0.52, 140],
+        [virtW * 0.52, 146],
+        [-virtW * 0.52, 162]
+      ], C.mustard);
+      ctx.restore();
+    }
+
+    // LAYER 2: Monumental Custom Hand-Cut "2027" + Sculptural Cocktail Glass Silhouette!
+    // Left 62% Hero Stage: Giant X-Acto Cut-Paper "2 0 2 7" landing on 4 crisp jazz cadence hits!
+    const finaleDigits = ['2', '0', '2', '7'];
+    const fxList = [-548, -365, -184, -4];
+    const fyList = [-56, -78, -50, -72];
+    const fRot   = [-0.048, 0.036, -0.032, 0.045];
+    const fHitT  = [0.08, 0.34, 0.60, 0.86];
+
+    for (let i = 0; i < 4; i++) {
+      const dp = easeOutBack(invLerp(fHitT[i], fHitT[i] + 0.52, t), 1.15);
+      if (dp <= 0.001) continue;
+      ctx.save();
+      ctx.translate(fxList[i], fyList[i] + (1 - dp) * -120);
+      ctx.rotate(fRot[i]);
+      ctx.scale(dp, dp);
+      // Crisp hard-edge Charcoal offset cut-paper drop shadow
+      drawBassDigit(finaleDigits[i], 12, 13, 224, C.black);
+      // Main monumental Cream / Charcoal alternating cut-paper numerals!
+      drawBassDigit(finaleDigits[i], 0, 0, 224, C.cream, i === 1 ? C.mustard : null);
+      ctx.restore();
+    }
+
+    // Crisp Eyebrow above "2027"
+    const eyeP = easeOutExpo(invLerp(0.95, 1.65, t));
+    if (eyeP > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = eyeP;
+      poly([[-650, -284], [-255, -296], [-262, -258], [-650, -246]], C.black);
+      drawTrackedText('THE 2027 CAPER  ·  FINALE', -632, -271, 14, F_MONO, C.mustard, 3, 'left', '700');
+      drawTrackedText('午夜香槟大盗  ·  致敬索尔·巴斯', -646, -214, 21, F_CN, C.black, 6, 'left', '900');
+      ctx.restore();
+    }
+
+    // Right 38% Charcoal Column: Iconic Minimalist High-Stem Martini Glass Silhouette poised squarely on the golden line!
+    const glassP = easeOutExpo(invLerp(0.42, 1.35, t));
+    if (glassP > 0.001) {
+      ctx.save();
+      ctx.translate(468, lerp(280, -68, glassP));
+      // Subtle poised circular Vermilion graphic halo disc behind the rim (flat crisp circle, zero blur!)
+      ctx.beginPath();
+      ctx.arc(0, -84, 108 * glassP, 0, Math.PI * 2);
+      ctx.fillStyle = C.orange;
+      ctx.fill();
+
+      drawMartiniGlass({
+        x: 0, y: 12, scale: 1.14, rot: 0.0,
+        glassColor: C.cream,
+        liquidColor: C.black,
+        oliveColor: C.mustard,
+        pickColor: C.mustard,
+        variant: 'coupe'
+      });
+
+      // Single Gem-like Mustard Atomic Star sparkling once cleanly at 1.5s then resting poised!
+      const stIn = easeOutBack(invLerp(1.25, 1.85, t), 1.45);
+      const glim = t > 1.5 ? (1 + 0.16 * Math.exp(-3.5 * (t - 1.5)) * Math.sin((t - 1.5) * 6)) : 1;
+      drawStar4(74, -184, 26 * stIn * glim, 38 * stIn * glim, 0.08, C.mustard, 0.21);
+      drawStar4(-88, -148, 12 * stIn, 16 * stIn, -0.1, C.cream, 0.24);
+      ctx.restore();
+    }
+
+    // GRAND HOLIDAY GREETING LOCK-UP (Inside Horizontal Charcoal Band — 100% Crisp & Aristocratic!)
+    const greetP = easeOutExpo(invLerp(1.22, 1.98, t));
+    if (greetP > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = greetP;
+      ctx.translate(0, lerp(30, 0, greetP));
+
+      drawTrackedText('MERRY CHRISTMAS & HAPPY NEW YEAR', -646, 206, 36, F_DISPLAY, C.cream, 7, 'left', '900');
+      drawTrackedText('圣诞快乐  ·  二零二七新年大吉', -646, 250, 22, F_CN, C.mustard, 10, 'left', '700');
+
+      // Right-aligned Criterion-style colophon mark
+      drawTrackedText('FIN', 686, 214, 34, F_DISPLAY, C.orange, 6, 'right', '900');
+      drawTrackedText('FILM 06 / 2027', 686, 248, 12, F_MONO, C.creamDk, 3, 'right', '700');
+      ctx.restore();
+    }
+
+    // Lower Colophon Editorial Line on Orange/Charcoal lower margin
+    const colP = easeOutExpo(invLerp(1.55, 2.25, t));
+    if (colP > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = colP * 0.9;
+      drawTrackedText('A MID-CENTURY JAZZ CUTOUT SHORT  ·  ALL GRAPHICS & SCORE PROCEDURAL', -646, 342, 12, F_MONO, C.black, 3, 'left', '700');
+      drawTrackedText('00:48 // END OF REEL', 686, 342, 12, F_MONO, C.creamDk, 3, 'right', '700');
+      ctx.restore();
+    }
+
+    // LAYER 3: Subtle Vintage 35mm Print Registration Corner Marks (Crisp Flat Framing)
+    ctx.strokeStyle = 'rgba(245, 238, 220, 0.45)';
+    ctx.lineWidth = 2;
+    const rx = 740, ry = 398, rl = 26;
+    ctx.beginPath();
+    ctx.moveTo(-rx, -ry + rl); ctx.lineTo(-rx, -ry); ctx.lineTo(-rx + rl, -ry);
+    ctx.moveTo( rx, -ry + rl); ctx.lineTo( rx, -ry); ctx.lineTo( rx - rl, -ry);
+    ctx.moveTo(-rx,  ry - rl); ctx.lineTo(-rx,  ry); ctx.lineTo(-rx + rl,  ry);
+    ctx.moveTo( rx,  ry - rl); ctx.lineTo( rx,  ry); ctx.lineTo( rx - rl,  ry);
+    ctx.stroke();
+
+    // Gentle dignified curtain fade only in final 0.55s? Keep crisp & vivid at t=45.0 (t=3.0s) and hold elegantly!
+    // No abrupt black flash — holds crisp Criterion poster right to 48.0s!
+  }
+
+  // =========================================================================
+  // 13. MASTER 100% DETERMINISTIC RENDERER: renderAt(sec)
+  // =========================================================================
+  function renderAt(sec) {
+    const s = clamp(Number(sec) || 0, 0, DURATION);
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Move origin to viewport center and apply responsive virtual scale
+    ctx.translate(viewW * 0.5, viewH * 0.5);
+    ctx.scale(stageScale, stageScale);
+
+    if (s < 7.0) {
+      drawAct1(s);
+    } else if (s < 14.0) {
+      drawAct2(s);
+    } else if (s < 21.0) {
+      drawAct3(s);
+    } else if (s < 28.0) {
+      drawAct4(s);
+    } else if (s < 35.0) {
+      drawAct5(s);
+    } else if (s < 42.0) {
+      drawAct6(s);
+    } else {
+      drawAct7(s);
+    }
+
+    // Static tactile 1960s poster paper grain overlay (zero frame jitter!)
+    if (grainPattern) {
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(0, 0, viewW, viewH);
+      ctx.restore();
+    }
+
+    ctx.restore();
+    updateHUD(s);
+  }
+
+  // =========================================================================
+  // 14. PURE WEB AUDIO API 1960s SWING JAZZ SCORE (MANCINI × BLUE NOTE)
+  // =========================================================================
+  // Tempo = 120 BPM (0.5s / quarter note, 96 total beats across 48.0s!)
+  // Every Act transition, cat leap, martini clink, midnight lock & cork pop is millisecond-synced!
+  const JazzScore = (() => {
+    let ac = null;
+    let masterGain = null;
+    let noiseBuffer = null;
+    let enabled = false;
+    let scheduledKeys = new Set();
+    let lastSec = -1;
+
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    function init() {
+      if (ac) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      ac = new AudioCtx();
+      masterGain = ac.createGain();
+      masterGain.gain.value = 0.62;
+
+      // Warm subtle mid-century master compression
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 3.5;
+      masterGain.connect(comp);
+      comp.connect(ac.destination);
+
+      // Deterministic noise buffer for brushed jazz ride & snare
+      const len = Math.floor(ac.sampleRate * 1.0);
+      noiseBuffer = ac.createBuffer(1, len, ac.sampleRate);
+      const ch = noiseBuffer.getChannelData(0);
+      const rng = mulberry32(196306);
+      for (let i = 0; i < len; i++) ch[i] = rng() * 2 - 1;
+    }
+
+    function ensureRunning() {
+      init();
+      if (ac && ac.state === 'suspended') ac.resume();
+    }
+
+    // 1. Warm Plucked Walking Upright Double Bass
+    function playBass(when, midi, dur = 0.42, vel = 0.55) {
+      if (!ac) return;
+      const freq = midiToFreq(midi);
+      const osc = ac.createOscillator();
+      const sub = ac.createOscillator();
+      const filt = ac.createBiquadFilter();
+      const gain = ac.createGain();
+
+      osc.type = 'triangle';
+      sub.type = 'sine';
+      // Subtle authentic double-bass string pluck pitch drop
+      osc.frequency.setValueAtTime(freq * 1.028, when);
+      osc.frequency.exponentialRampToValueAtTime(freq, when + 0.045);
+      sub.frequency.setValueAtTime(freq, when);
+
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(520, when);
+      filt.frequency.exponentialRampToValueAtTime(195, when + dur);
+
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vel * 0.52, when + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+      osc.connect(filt);
+      sub.connect(filt);
+      filt.connect(gain);
+      gain.connect(masterGain);
+
+      osc.start(when); sub.start(when);
+      osc.stop(when + dur + 0.03); sub.stop(when + dur + 0.03);
+    }
+
+    // 2. Crisp Brushed Jazz Ride Cymbal ("Spang-a-lang")
+    function playRide(when, accent = false, vel = 0.16) {
+      if (!ac || !noiseBuffer) return;
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuffer;
+
+      const hp = ac.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = accent ? 6800 : 8600;
+
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = accent ? 9400 : 10800;
+      bp.Q.value = 1.6;
+
+      const gain = ac.createGain();
+      const dur = accent ? 0.19 : 0.085;
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vel * (accent ? 1.15 : 0.72), when + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+      src.connect(hp); hp.connect(bp); bp.connect(gain); gain.connect(masterGain);
+      src.start(when, 0.05, dur + 0.02);
+    }
+
+    // 3. Soft Brushed Snare Chick / Rim Accent on Beats 2 & 4
+    function playBrushSnare(when, vel = 0.14) {
+      if (!ac || !noiseBuffer) return;
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuffer;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 3200;
+      bp.Q.value = 1.2;
+      const gain = ac.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vel, when + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.075);
+      src.connect(bp); bp.connect(gain); gain.connect(masterGain);
+      src.start(when, 0.2, 0.09);
+    }
+
+    // 4. Cool Jazz Vibraphone (Henry Mancini / Milt Jackson shimmer!)
+    function playVibe(when, midi, dur = 0.85, vel = 0.24) {
+      if (!ac) return;
+      const f = midiToFreq(midi);
+      const osc = ac.createOscillator();
+      const harm = ac.createOscillator();
+      const trem = ac.createOscillator();
+      const tremGain = ac.createGain();
+      const gain = ac.createGain();
+      const hGain = ac.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      harm.type = 'sine';
+      harm.frequency.value = f * 4.0; // authentic vibraphone mallet 4th harmonic
+
+      // Classic 5.2 Hz vibraphone motor tremolo
+      trem.type = 'sine';
+      trem.frequency.value = 5.2;
+      tremGain.gain.value = 0.14 * vel;
+      trem.connect(tremGain);
+      tremGain.connect(gain.gain);
+
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.linearRampToValueAtTime(vel, when + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+      hGain.gain.setValueAtTime(vel * 0.28, when);
+      hGain.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
+
+      osc.connect(gain);
+      harm.connect(hGain); hGain.connect(gain);
+      gain.connect(masterGain);
+
+      osc.start(when); harm.start(when); trem.start(when);
+      osc.stop(when + dur + 0.04); harm.stop(when + 0.08); trem.stop(when + dur + 0.04);
+    }
+
+    function playVibeChord(when, midis, dur = 1.1, vel = 0.16) {
+      midis.forEach((m, i) => playVibe(when + i * 0.018, m, dur, vel));
+    }
+
+    // 5. Foley: Crystal Martini Glass Clink (Act III at 16.50s)
+    function playClink(when) {
+      if (!ac) return;
+      const partials = [2480, 4120, 6290];
+      partials.forEach((freq, idx) => {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const v = 0.20 / (idx + 1);
+        const d = 0.65 - idx * 0.14;
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.linearRampToValueAtTime(v, when + 0.002);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + d);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(when); osc.stop(when + d + 0.02);
+      });
+    }
+
+    // 6. Foley: Champagne Cork POP + Effervescent Fizz (Act V at 29.50s)
+    function playCorkPop(when) {
+      if (!ac) return;
+      // Classic resonant hollow pop pitch sweep
+      const osc = ac.createOscillator();
+      const g = ac.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(165, when);
+      osc.frequency.exponentialRampToValueAtTime(690, when + 0.042);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(0.55, when + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.075);
+      osc.connect(g); g.connect(masterGain);
+      osc.start(when); osc.stop(when + 0.09);
+
+      // Effervescent bubble shimmer fizz
+      if (noiseBuffer) {
+        const src = ac.createBufferSource();
+        src.buffer = noiseBuffer;
+        const hp = ac.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 4600;
+        const ng = ac.createGain();
+        ng.gain.setValueAtTime(0.0001, when + 0.02);
+        ng.gain.linearRampToValueAtTime(0.18, when + 0.06);
+        ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.72);
+        src.connect(hp); hp.connect(ng); ng.connect(masterGain);
+        src.start(when + 0.02, 0.1, 0.75);
+      }
+    }
+
+    // 7. Foley: Midnight Vertigo Chime (Act IV at 25.00s)
+    function playMidnightChime(when) {
+      playVibeChord(when, [52, 64, 71, 76, 78], 2.2, 0.18);
+    }
+
+    // Walking Basslines per Act (120 BPM, 0.5s per quarter note!)
+    // Mancini sneaky E-minor jazz blues -> Swinging Gmaj lounge -> Vertigo Em(maj7) -> Champagne C6 celebration -> Em9 Finale
+    const BASS_ACT1_2 = [40, 43, 45, 46, 47, 45, 43, 42, 40, 43, 47, 50, 49, 47, 45, 42]; // sneaky Pink Panther Em walk!
+    const BASS_ACT3   = [43, 47, 50, 52, 45, 49, 52, 55, 50, 48, 47, 45, 43, 45, 47, 42]; // swinging cocktail G6 / A7 / D9
+    const BASS_ACT4   = [40, 40, 46, 47, 40, 43, 46, 42];                                 // hypnotic Vertigo Em-Bb-B ostinato
+    const BASS_ACT5_6 = [48, 52, 55, 57, 45, 48, 52, 55, 50, 53, 57, 55, 43, 47, 50, 47]; // exuberant C6 / Am7 / Dm9 / G13
+
+    // Syncopated Henry Mancini Vibraphone Hooks (beat index -> [midi, dur, vel])
+    const VIBE_HOOKS = new Map([
+      // Act I sneaky Mancini motif (D# -> E, F# -> G)
+      [1,  [63, 0.20, 0.20]], [1.66, [64, 0.55, 0.24]],
+      [3,  [66, 0.20, 0.20]], [3.66, [67, 0.55, 0.25]],
+      [6,  [72, 0.25, 0.22]], [6.66, [71, 0.45, 0.22]], [8, [67, 0.50, 0.22]], [9.66, [64, 0.75, 0.24]],
+      [12, [[64, 67, 71, 74], 0.95, 0.16]], // Em9 accent before Act II
+      // Act II rooftop prowl + cat leap glissandos!
+      [15, [67, 0.22, 0.20]], [15.66, [71, 0.35, 0.22]], [17, [74, 0.45, 0.20]],
+      [18.5, [67, 0.18, 0.22]], [19, [71, 0.18, 0.22]], [19.5, [76, 0.55, 0.25]], // Leap 1!
+      [21.5, [71, 0.18, 0.22]], [22, [74, 0.18, 0.22]], [22.5, [79, 0.65, 0.26]], // Hero Leap 2!
+      [26, [[64, 67, 71, 78], 0.85, 0.16]],
+      // Act III cocktail lounge chords + Clink at beat 33 (16.50s!)
+      [28, [[62, 67, 71, 76], 0.95, 0.15]],
+      [30.66, [[64, 67, 71, 74], 0.65, 0.15]],
+      [33.66, [79, 0.35, 0.22]], [34.66, [76, 0.35, 0.22]], [36, [[62, 67, 71, 78], 1.1, 0.16]],
+      [39, [74, 0.28, 0.20]], [39.66, [71, 0.50, 0.20]],
+      // Act IV Vertigo hypnotic mystery motif (Em(maj7) arpeggio)
+      [42, [64, 0.55, 0.20]], [43, [67, 0.55, 0.20]], [44, [71, 0.55, 0.20]], [45, [75, 0.75, 0.22]],
+      [46, [76, 0.55, 0.22]], [47, [75, 0.55, 0.20]], [48, [71, 0.55, 0.20]], [49, [67, 0.45, 0.20]],
+      // Act V Champagne celebration!
+      [56, [[60, 64, 67, 71], 0.75, 0.15]],
+      [59.5, [[64, 69, 72, 76], 1.10, 0.19]], // Joyful chord right after Cork Pop!
+      [62, [79, 0.25, 0.22]], [62.66, [76, 0.30, 0.22]], [64, [74, 0.25, 0.22]], [64.66, [72, 0.55, 0.24]],
+      [67, [[62, 65, 69, 72], 0.85, 0.16]],
+      // Act VI Credit cards upbeat swing stabs
+      [70, [[60, 64, 67, 74], 0.75, 0.18]], // Card A
+      [72.66, [76, 0.30, 0.22]], [73.66, [79, 0.40, 0.22]],
+      [75, [[62, 67, 71, 76], 0.75, 0.18]], // Card B
+      [77.66, [74, 0.30, 0.22]], [78.66, [71, 0.40, 0.22]],
+      [79.5, [[64, 67, 71, 74], 0.80, 0.18]], // Card C
+      [82, [71, 0.22, 0.22]], [82.66, [74, 0.22, 0.22]], [83.33, [76, 0.30, 0.24]],
+      // Act VII Grand Finale 4-hit "2-0-2-7" cadence + luscious sustained Em9!
+      [84, [[64, 67, 71], 0.32, 0.20]],
+      [84.5, [[66, 69, 72], 0.32, 0.20]],
+      [85, [[67, 71, 74], 0.32, 0.22]],
+      [85.75, [[64, 67, 71, 74, 78], 3.80, 0.21]] // Luscious Mancini Em9 finale chord!
+    ]);
+
+    function resetSchedule() {
+      scheduledKeys.clear();
+      lastSec = -1;
+    }
+
+    function scheduleWindow(curSec) {
+      if (!enabled || !ac || ac.state !== 'running') return;
+      if (curSec < lastSec - 0.15) resetSchedule();
+      lastSec = curSec;
+
+      const lookahead = 0.16;
+      const now = ac.currentTime;
+      const beatNow = curSec * 2.0; // 120 BPM => 2 beats per second
+      const beatEnd = (curSec + lookahead) * 2.0;
+
+      // 1. Quarter-note Walking Upright Bass + Swung Ride Cymbal + Brushed Snare
+      const bStart = Math.floor(beatNow);
+      const bEnd   = Math.ceil(beatEnd);
+
+      for (let b = bStart; b <= bEnd; b++) {
+        if (b < 0 || b >= 96) continue;
+        const beatSec = b * 0.5;
+        if (beatSec < curSec - 0.02 || beatSec > curSec + lookahead) continue;
+
+        const key = 'B' + b;
+        if (scheduledKeys.has(key)) continue;
+        scheduledKeys.add(key);
+
+        const when = now + Math.max(0.002, beatSec - curSec);
+
+        // Finale hold after beat 86 (43.0s): let the final Em9 chord ring in dignified silence!
+        if (b >= 87) continue;
+
+        // Walking Upright Bass note selection per Act
+        if (b === 86) {
+          playBass(when, 40, 3.2, 0.62); // Deep resonant final E2 upright bass!
+        } else {
+          let note = 40;
+          if (b < 28) note = BASS_ACT1_2[b % BASS_ACT1_2.length];
+          else if (b < 42) note = BASS_ACT3[(b - 28) % BASS_ACT3.length];
+          else if (b < 56) note = BASS_ACT4[(b - 42) % BASS_ACT4.length];
+          else note = BASS_ACT5_6[(b - 56) % BASS_ACT5_6.length];
+          const bassVel = (b >= 42 && b < 56) ? 0.45 : 0.56;
+          playBass(when, note, 0.44, bassVel);
+        }
+
+        // Swung Jazz Ride Cymbal ("ding — ding-a — ding — ding-a")
+        if (b < 86) {
+          const isBackbeat = (b % 2 === 1);
+          playRide(when, !isBackbeat, isBackbeat ? 0.15 : 0.18);
+          if (isBackbeat) {
+            // Classic 2:1 jazz swing skip note (+0.333s after backbeat)
+            playRide(when + 0.333, false, 0.11);
+            playBrushSnare(when, (b >= 70 && b < 84) ? 0.18 : 0.12);
+          }
+        }
+      }
+
+      // 2. Syncopated Vibraphone Hooks
+      for (const [bKey, val] of VIBE_HOOKS.entries()) {
+        const eventSec = bKey * 0.5;
+        if (eventSec < curSec - 0.02 || eventSec > curSec + lookahead) continue;
+        const key = 'V' + bKey;
+        if (scheduledKeys.has(key)) continue;
+        scheduledKeys.add(key);
+        const when = now + Math.max(0.002, eventSec - curSec);
+        if (Array.isArray(val[0])) {
+          playVibeChord(when, val[0], val[1], val[2]);
+        } else {
+          playVibe(when, val[0], val[1], val[2]);
+        }
+      }
+
+      // 3. Synchronized Foley & Special Dramatic Accents
+      const specials = [
+        { key: 'CLINK', sec: 16.50, fn: playClink },
+        { key: 'CHIME', sec: 25.00, fn: playMidnightChime },
+        { key: 'POP',   sec: 29.50, fn: playCorkPop },
+        { key: 'CLAP',  sec: 35.42, fn: w => playBrushSnare(w, 0.28) }
+      ];
+      for (let i = 0; i < specials.length; i++) {
+        const sp = specials[i];
+        if (sp.sec < curSec - 0.02 || sp.sec > curSec + lookahead) continue;
+        if (scheduledKeys.has(sp.key)) continue;
+        scheduledKeys.add(sp.key);
+        sp.fn(now + Math.max(0.002, sp.sec - curSec));
+      }
+    }
+
+    function setEnabled(flag) {
+      enabled = !!flag;
+      if (enabled) {
+        ensureRunning();
+        resetSchedule();
+      }
+      updateSoundUI();
+    }
+
+    return {
+      isEnabled: () => enabled,
+      setEnabled,
+      toggle: () => setEnabled(!enabled),
+      resetSchedule,
+      scheduleWindow
+    };
+  })();
+
+  // =========================================================================
+  // 15. PLAYBACK ENGINE, HUD & UNIFIED GLOBAL CONTROLS
+  // =========================================================================
+  const hud = document.getElementById('hud');
+  const hudAct = document.getElementById('hud-act');
+  const hudTime = document.getElementById('hud-time');
+  const timelineFill = document.getElementById('timeline-fill');
+  const timelineTrack = document.getElementById('timeline-track');
+  const timelineWrap = document.getElementById('timeline-wrap');
+  const btnPlay = document.getElementById('btn-play');
+  const btnSound = document.getElementById('btn-sound');
+  const btnReplay = document.getElementById('btn-replay');
+  const soundHint = document.getElementById('sound-hint');
+
+  // Populate act tick markers on the 3px bottom timeline
+  for (let i = 1; i < ACTS.length; i++) {
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = ((ACTS[i].t / DURATION) * 100).toFixed(3) + '%';
+    timelineTrack.appendChild(tick);
+  }
+
+  let currentTime = 0.0;
+  let playing = true;
+  let lastRafTs = null;
+  let rafId = null;
+
+  function fmtTime(sec) {
+    const s = Math.floor(clamp(sec, 0, DURATION));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function getActFor(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return ACTS[i];
+    }
+    return ACTS[0];
+  }
+
+  function updateHUD(sec) {
+    const act = getActFor(sec);
+    hudAct.textContent = `ACT ${act.num} · ${act.name}`;
+    hudTime.textContent = `${fmtTime(sec)} / ${fmtTime(DURATION)}`;
+    timelineFill.style.width = ((clamp(sec, 0, DURATION) / DURATION) * 100).toFixed(3) + '%';
+    btnPlay.textContent = playing ? 'PAUSE' : 'PLAY';
+    hud.classList.toggle('paused', !playing);
+    hud.classList.toggle('dimmed', playing);
+  }
+
+  function updateSoundUI() {
+    const on = JazzScore.isEnabled();
+    btnSound.textContent = on ? 'SCORE ON' : 'SCORE OFF';
+    btnSound.classList.toggle('active', on);
+    if (on) soundHint.classList.add('hidden');
+  }
+
+  function tick(ts) {
+    if (!playing) {
+      lastRafTs = null;
+      rafId = null;
+      return;
+    }
+    if (lastRafTs === null) lastRafTs = ts;
+    const dt = Math.min((ts - lastRafTs) / 1000, 0.1);
+    lastRafTs = ts;
+
+    currentTime += dt;
+    if (currentTime >= DURATION) {
+      currentTime = DURATION;
+      playing = false;
+      renderAt(currentTime);
+      lastRafTs = null;
+      rafId = null;
+      return;
+    }
+
+    JazzScore.scheduleWindow(currentTime);
+    renderAt(currentTime);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function startPlayback() {
+    if (currentTime >= DURATION - 0.02) {
+      currentTime = 0.0;
+      JazzScore.resetSchedule();
+    }
+    playing = true;
+    lastRafTs = null;
+    updateHUD(currentTime);
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+
+  function pausePlayback() {
+    playing = false;
+    lastRafTs = null;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    updateHUD(currentTime);
+  }
+
+  // Expose Mandatory Unified Contract Functions
+  window.__seek = function(sec) {
+    pausePlayback();
+    currentTime = clamp(Number(sec) || 0, 0, DURATION);
+    JazzScore.resetSchedule();
+    renderAt(currentTime);
+  };
+
+  window.__play = function() {
+    startPlayback();
+  };
+
+  window.__pause = function() {
+    pausePlayback();
+  };
+
+  // Interactive Controls
+  btnPlay.addEventListener('click', e => {
+    e.stopPropagation();
+    if (playing) pausePlayback(); else startPlayback();
+  });
+
+  btnSound.addEventListener('click', e => {
+    e.stopPropagation();
+    JazzScore.toggle();
+  });
+
+  btnReplay.addEventListener('click', e => {
+    e.stopPropagation();
+    currentTime = 0.0;
+    JazzScore.resetSchedule();
+    startPlayback();
+  });
+
+  soundHint.addEventListener('click', e => {
+    e.stopPropagation();
+    JazzScore.setEnabled(true);
+    if (!playing) startPlayback();
+  });
+
+  // Click on stage activates audio if muted, or toggles play/pause once audio is active
+  canvas.addEventListener('click', () => {
+    if (!JazzScore.isEnabled()) {
+      JazzScore.setEnabled(true);
+      if (!playing) startPlayback();
+    } else {
+      if (playing) pausePlayback(); else startPlayback();
+    }
+  });
+
+  // Timeline scrubbing (deterministic instant seek)
+  let scrubbing = false;
+  function scrubFromEvent(e) {
+    const rect = timelineWrap.getBoundingClientRect();
+    const frac = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+    currentTime = frac * DURATION;
+    JazzScore.resetSchedule();
+    renderAt(currentTime);
+  }
+  timelineWrap.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    scrubbing = true;
+    timelineWrap.setPointerCapture(e.pointerId);
+    scrubFromEvent(e);
+  });
+  timelineWrap.addEventListener('pointermove', e => {
+    if (scrubbing) scrubFromEvent(e);
+  });
+  timelineWrap.addEventListener('pointerup', e => {
+    if (scrubbing) {
+      scrubbing = false;
+      timelineWrap.releasePointerCapture(e.pointerId);
+    }
+  });
+
+  // Keyboard shortcuts: Space (Play/Pause), M (Toggle Score), R (Replay), Left/Right (Seek 2s)
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (playing) pausePlayback(); else startPlayback();
+    } else if (e.key === 'm' || e.key === 'M') {
+      JazzScore.toggle();
+    } else if (e.key === 'r' || e.key === 'R') {
+      currentTime = 0.0;
+      JazzScore.resetSchedule();
+      startPlayback();
+    } else if (e.code === 'ArrowRight') {
+      window.__seek(currentTime + 2.0);
+    } else if (e.code === 'ArrowLeft') {
+      window.__seek(currentTime - 2.0);
+    }
+  });
+
+  // =========================================================================
+  // 16. URL QUERY PARAMETERS INITIALIZATION (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  const params = new URLSearchParams(window.location.search);
+  const cleanMode = params.get('clean') === '1';
+  if (cleanMode) {
+    document.body.classList.add('clean-mode');
+  }
+
+  const tParam = params.get('t');
+  if (tParam !== null && tParam !== '' && !Number.isNaN(Number(tParam))) {
+    // Freeze deterministically at requested timestamp & immediately remove sound hint overlay (zero fade ghost)
+    soundHint.classList.add('hidden');
+    soundHint.style.display = 'none';
+    window.__seek(Number(tParam));
+  } else {
+    // Default or ?autoplay=1: start playing smoothly from 0.0s
+    currentTime = 0.0;
+    renderAt(0.0);
+    startPlayback();
+  }
+})();
+</script>
+</body>
+</html>

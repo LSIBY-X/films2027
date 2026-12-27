@@ -1,0 +1,3463 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SECTOR 2027 // 岁末跃迁协议 — ORBITAL TRANSITION PROTOCOL</title>
+<style>
+  :root {
+    --titanium: #eceef0;
+    --basalt: #0e1318;
+    --orange: #ff4d00;
+    --cyan: #00a8b5;
+    --grey: #8a95a0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--basalt);
+    font-family: "Consolas", "Cascadia Mono", "Courier New", monospace;
+    color: var(--titanium);
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* Minimal Top-Right Score Prompt — Zero rounded pills, zero cards, zero emoji */
+  #score-hint {
+    position: fixed;
+    top: 34px;
+    right: 26px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    font-family: "Consolas", "Cascadia Mono", monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    background: rgba(14, 19, 24, 0.86);
+    color: #eceef0;
+    border-left: 2px solid #ff4d00;
+    cursor: pointer;
+    transition: opacity 0.25s ease;
+  }
+  #score-hint .dot {
+    width: 5px;
+    height: 5px;
+    background: #ff4d00;
+    display: inline-block;
+  }
+  #score-hint.hidden {
+    display: none !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Ultra-slim Industrial Broadcast Control Bar (Bottom Edge) */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    transition: opacity 0.35s ease;
+  }
+  #hud.dimmed {
+    opacity: 0.32;
+  }
+  #hud:hover, #hud.active {
+    opacity: 1;
+  }
+  #timeline-wrap {
+    position: relative;
+    width: 100%;
+    height: 11px;
+    display: flex;
+    align-items: flex-end;
+    cursor: pointer;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(138, 149, 160, 0.35);
+    transition: height 0.15s ease;
+  }
+  #timeline-wrap:hover #timeline-track {
+    height: 5px;
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #ff4d00;
+  }
+  .act-tick {
+    position: absolute;
+    top: -3px;
+    bottom: 0;
+    width: 1px;
+    background: rgba(236, 238, 240, 0.72);
+    pointer-events: none;
+  }
+  #hud-bar {
+    height: 30px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(14, 19, 24, 0.88);
+    border-top: 1px solid rgba(138, 149, 160, 0.22);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: #eceef0;
+  }
+  #hud-bar.light-theme {
+    background: rgba(236, 238, 240, 0.90);
+    border-top: 1px solid rgba(14, 19, 24, 0.16);
+    color: #0e1318;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .hud-btn {
+    background: none;
+    border: none;
+    color: #eceef0;
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 3px 6px;
+    border-left: 2px solid transparent;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  #hud-bar.light-theme .hud-btn {
+    color: #0e1318;
+  }
+  .hud-btn:hover,
+  #hud-bar.light-theme .hud-btn:hover {
+    border-left-color: #ff4d00;
+    color: #ff4d00;
+  }
+  .hud-btn.on {
+    border-left-color: #00a8b5;
+  }
+  #hud-act {
+    color: inherit;
+    opacity: 0.92;
+    font-family: "Consolas", "Microsoft YaHei", monospace;
+    white-space: nowrap;
+  }
+  #hud-act .act-tag {
+    color: #ff4d00;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  #hud-time {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.82;
+  }
+
+  body.clean-mode #hud,
+  body.clean-mode #score-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="score-hint" title="Click anywhere or press M to toggle Web Audio score">
+  <span class="dot"></span>
+  <span>CLICK / [M] ENABLE SCORE</span>
+</div>
+
+<div id="hud" class="active">
+  <div id="timeline-wrap" title="Click or drag to seek">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+    </div>
+  </div>
+  <div id="hud-bar">
+    <div class="hud-group">
+      <button id="btn-play" class="hud-btn">[PAUSE]</button>
+      <div id="hud-act"><span class="act-tag">ACT 01</span>冷启动 · 钛白标定</div>
+    </div>
+    <div class="hud-group">
+      <span id="hud-time">00:00.0 / 00:48.0</span>
+      <button id="btn-audio" class="hud-btn">[SCORE: OFF]</button>
+      <button id="btn-replay" class="hud-btn">[REPLAY]</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 0. CONSTANTS, PALETTE & CONTRACT METADATA
+  // =========================================================================
+  const DURATION = 48.0;
+  window.FILM_DURATION = DURATION;
+
+  const COL = {
+    titanium: '#eceef0',
+    titaniumMid: '#dfe3e7',
+    titaniumDark: '#c6cdd4',
+    pureWhite: '#f7f9fa',
+    basalt: '#0e1318',
+    basaltMid: '#161e26',
+    basaltLine: '#25313d',
+    orange: '#ff4d00',
+    cyan: '#00a8b5',
+    grey: '#8a95a0',
+    greyDark: '#4f5a65'
+  };
+
+  const FONT = {
+    display: '"Bahnschrift", "Arial Narrow", "Helvetica Neue", "Microsoft YaHei", sans-serif',
+    displayHeavy: '"Bahnschrift", "Arial Black", "Helvetica Neue", "Microsoft YaHei", sans-serif',
+    cjk: '"Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Heiti SC", sans-serif',
+    mono: '"Consolas", "Cascadia Mono", "Courier New", monospace'
+  };
+
+  const ACTS = [
+    { t: 0.0,  end: 7.0,  code: 'ACT 01', name: '冷启动 · 钛白标定',        en: 'COLD BOOT // TITANIUM CALIBRATION', lightHud: true  },
+    { t: 7.0,  end: 14.0, code: 'ACT 02', name: 'WipEout 矢量图标矩阵',   en: 'TDR VECTOR MATRIX // 26 -> 27',     lightHud: false },
+    { t: 14.0, end: 21.0, code: 'ACT 03', name: '死亡搁浅式等距地形扫描', en: 'ISOMETRIC WINTER TOPOGRAPHY',       lightHud: false },
+    { t: 21.0, end: 28.0, code: 'ACT 04', name: '明日方舟式机能分屏',     en: 'PRTS ASYMMETRIC TACTICAL SPLIT',    lightHud: true  },
+    { t: 28.0, end: 35.0, code: 'ACT 05', name: '子夜轨道跃迁',           en: 'MIDNIGHT HOHMANN TRANSFER',         lightHud: false },
+    { t: 35.0, end: 42.0, code: 'ACT 06', name: '高速标识快剪',           en: 'HIGH-SPEED BRAND VI MONTAGE',       lightHud: false },
+    { t: 42.0, end: 48.0, code: 'ACT 07', name: '协议达成 · 钛白终帧',    en: 'PROTOCOL COMPLETE // FINALE',       lightHud: true  }
+  ];
+
+  window.__meta = {
+    id: '04_wipeout_2027',
+    title: 'SECTOR 2027 // 岁末跃迁协议',
+    subtitle: 'ORBITAL TRANSITION PROTOCOL',
+    style: 'The Designers Republic《WipEout》×《明日方舟》×《死亡搁浅》高机能工业视觉',
+    duration: DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: `${a.code} ${a.name}` }))
+  };
+
+  // =========================================================================
+  // 1. DETERMINISTIC MATH & EASING LIBRARY (ZERO Math.random!)
+  // =========================================================================
+  const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+  const easeOutExpo = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeInExpo = t => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, 10 * t - 10));
+  const easeOutQuint = t => 1 - Math.pow(1 - clamp(t), 5);
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeInOutQuart = t => {
+    const x = clamp(t);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeInOutCubic = t => {
+    const x = clamp(t);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  // Deterministic pseudo-random strictly from integer seed (for barcode patterns only)
+  function detHash(n) {
+    let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+    return ((x ^ (x >>> 16)) >>> 0) / 4294967295;
+  }
+
+  // =========================================================================
+  // 2. CANVAS & RESPONSIVE STAGE GEOMETRY
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let viewW = 1440;
+  let viewH = 900;
+  let dpr = 1;
+
+  function resizeCanvas() {
+    viewW = window.innerWidth || 1440;
+    viewH = window.innerHeight || 900;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+  }
+
+  // Virtual 1600x900 safe design frame centered inside actual viewport
+  // Background fields and edge registration extend full-bleed to (0,0)-(W,H)
+  function getStage() {
+    const W = viewW;
+    const H = viewH;
+    const hudReserve = document.body.classList.contains('clean-mode') ? 0 : 30;
+    const availH = H - hudReserve;
+    const S = Math.min(W / 1600, availH / 900);
+    const sw = 1600 * S;
+    const sh = 900 * S;
+    const ox = (W - sw) * 0.5;
+    const oy = (availH - sh) * 0.5;
+    return { W, H, availH, S, sw, sh, ox, oy };
+  }
+
+  // =========================================================================
+  // 3. VECTOR DRAWING PRIMITIVES (HARD-EDGE INDUSTRIAL VI)
+  // =========================================================================
+  function chamferRectPath(c, x, y, w, h, cut, corners = [1, 1, 1, 1]) {
+    // corners: [TL, TR, BR, BL]
+    const safeCut = Math.min(Math.max(0, cut), Math.max(0, w * 0.5), Math.max(0, h * 0.5));
+    const tl = corners[0] ? safeCut : 0;
+    const tr = corners[1] ? safeCut : 0;
+    const br = corners[2] ? safeCut : 0;
+    const bl = corners[3] ? safeCut : 0;
+    c.beginPath();
+    c.moveTo(x + tl, y);
+    c.lineTo(x + w - tr, y);
+    if (tr) c.lineTo(x + w, y + tr);
+    c.lineTo(x + w, y + h - br);
+    if (br) c.lineTo(x + w - br, y + h);
+    c.lineTo(x + bl, y + h);
+    if (bl) c.lineTo(x, y + h - bl);
+    c.lineTo(x, y + tl);
+    c.closePath();
+  }
+
+  function drawCrosshair(c, x, y, size, color, lw = 1) {
+    c.strokeStyle = color;
+    c.lineWidth = lw;
+    c.beginPath();
+    c.moveTo(x - size, y);
+    c.lineTo(x + size, y);
+    c.moveTo(x, y - size);
+    c.lineTo(x, y + size);
+    c.stroke();
+  }
+
+  function drawBracket(c, x, y, w, h, len, color, lw = 1.5) {
+    c.strokeStyle = color;
+    c.lineWidth = lw;
+    c.beginPath();
+    // TL
+    c.moveTo(x, y + len); c.lineTo(x, y); c.lineTo(x + len, y);
+    // TR
+    c.moveTo(x + w - len, y); c.lineTo(x + w, y); c.lineTo(x + w, y + len);
+    // BR
+    c.moveTo(x + w, y + h - len); c.lineTo(x + w, y + h); c.lineTo(x + w - len, y + h);
+    // BL
+    c.moveTo(x + len, y + h); c.lineTo(x, y + h); c.lineTo(x, y + h - len);
+    c.stroke();
+  }
+
+  function drawBarcodeH(c, x, y, w, h, seed, color, accentColor = null, progress = 1) {
+    if (progress <= 0) return;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w * clamp(progress), h);
+    c.clip();
+    let cx = x;
+    let idx = 0;
+    while (cx < x + w - 1) {
+      const r1 = detHash(seed * 97 + idx * 13);
+      const r2 = detHash(seed * 53 + idx * 29);
+      const barW = r1 > 0.78 ? 5 : r1 > 0.45 ? 3 : 1.5;
+      const gapW = r2 > 0.72 ? 4 : r2 > 0.35 ? 2.5 : 1.5;
+      const isAccent = accentColor && (idx % 17 === 4 || idx % 23 === 11);
+      c.fillStyle = isAccent ? accentColor : color;
+      c.fillRect(cx, y, Math.min(barW, x + w - cx), h);
+      cx += barW + gapW;
+      idx++;
+    }
+    c.restore();
+  }
+
+  function drawBarcodeV(c, x, y, w, h, seed, color, accentColor = null, progress = 1) {
+    if (progress <= 0) return;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h * clamp(progress));
+    c.clip();
+    let cy = y;
+    let idx = 0;
+    while (cy < y + h - 1) {
+      const r1 = detHash(seed * 131 + idx * 17);
+      const r2 = detHash(seed * 79 + idx * 31);
+      const barH = r1 > 0.84 ? 10 : r1 > 0.62 ? 5.5 : r1 > 0.32 ? 2.8 : 1.4;
+      const gapH = r2 > 0.80 ? 7.5 : r2 > 0.48 ? 3.8 : 1.8;
+      const isAccent = accentColor && (idx % 19 === 7 || idx % 29 === 14);
+      const isShort = r2 > 0.90;
+      c.fillStyle = isAccent ? accentColor : color;
+      c.fillRect(x, cy, isShort ? w * 0.72 : w, Math.min(barH, y + h - cy));
+      cy += barH + gapH;
+      idx++;
+    }
+    c.restore();
+  }
+
+  function drawHazardStripes(c, x, y, w, h, stripeW, color) {
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    c.clip();
+    c.fillStyle = color;
+    const span = w + h + stripeW * 4;
+    for (let dx = -h; dx < span; dx += stripeW * 2) {
+      c.beginPath();
+      c.moveTo(x + dx, y + h);
+      c.lineTo(x + dx + stripeW, y + h);
+      c.lineTo(x + dx + stripeW + h, y);
+      c.lineTo(x + dx + h, y);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
+
+  function drawChevron(c, x, y, w, h, thickness, color) {
+    // Sharp right-pointing WipEout arrow chevron centered vertically at y
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x, y - h * 0.5);
+    c.lineTo(x + thickness, y - h * 0.5);
+    c.lineTo(x + w, y);
+    c.lineTo(x + thickness, y + h * 0.5);
+    c.lineTo(x, y + h * 0.5);
+    c.lineTo(x + w - thickness, y);
+    c.closePath();
+    c.fill();
+  }
+
+  function drawClippedText(c, text, x, y, progress, dir = 'up', pad = 16) {
+    if (progress <= 0.001) return;
+    const p = clamp(progress);
+    const metrics = c.measureText(text);
+    const asc = metrics.actualBoundingBoxAscent || 80;
+    const desc = metrics.actualBoundingBoxDescent || 24;
+    const tw = Math.max(metrics.width + pad * 2, 1000);
+    const th = asc + desc + pad * 2;
+    let cx = x - pad;
+    if (c.textAlign === 'center') cx = x - tw * 0.5;
+    else if (c.textAlign === 'right') cx = x - tw + pad;
+    const cy = y - asc - pad;
+
+    c.save();
+    c.beginPath();
+    if (dir === 'right') {
+      c.rect(cx, cy, tw * p, th);
+    } else {
+      c.rect(cx, cy, tw, th);
+    }
+    c.clip();
+    const dy = dir === 'up' ? (1 - p) * (asc + desc + 14) : dir === 'down' ? -(1 - p) * (asc + desc + 14) : 0;
+    const dx = dir === 'slide' ? (1 - p) * 90 : 0;
+    c.fillText(text, x + dx, y + dy);
+    c.restore();
+  }
+
+  // Full-bleed technical perimeter rail (subtle architectural framing)
+  function drawPerimeterTelemetry(c, st, darkBg, actCode, rightLabel, progress = 1) {
+    const fg = darkBg ? 'rgba(236, 238, 240, 0.42)' : 'rgba(14, 19, 24, 0.42)';
+    const line = darkBg ? 'rgba(138, 149, 160, 0.22)' : 'rgba(14, 19, 24, 0.14)';
+    const W = st.W;
+    const H = st.availH;
+    const m = Math.max(22, 26 * st.S);
+
+    c.save();
+    c.strokeStyle = line;
+    c.lineWidth = 1;
+    // Top hairline datum
+    c.beginPath();
+    c.moveTo(m, m);
+    c.lineTo(m + (W - m * 2) * clamp(progress), m);
+    c.stroke();
+
+    // Fine metric ticks along top edge
+    const step = 40 * st.S;
+    for (let x = m; x <= m + (W - m * 2) * clamp(progress); x += step) {
+      const idx = Math.round((x - m) / step);
+      const tickH = idx % 5 === 0 ? 7 : 3;
+      c.beginPath();
+      c.moveTo(x, m);
+      c.lineTo(x, m + tickH);
+      c.stroke();
+    }
+
+    c.fillStyle = fg;
+    c.font = `400 ${Math.max(9, Math.round(10 * st.S))}px ${FONT.mono}`;
+    c.textBaseline = 'bottom';
+    c.textAlign = 'left';
+    c.fillText(`SEC-2027 // ${actCode}`, m, m - 5);
+
+    c.textAlign = 'right';
+    c.fillText(rightLabel, W - m, m - 5);
+    c.restore();
+  }
+
+  // =========================================================================
+  // 4. ACT I (0.0 – 7.0s): 《冷启动 · 钛白标定》
+  //    COLD BOOT // TITANIUM CALIBRATION
+  // =========================================================================
+  function renderAct1(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+    const cx = ox + 800 * S;
+    const cy = oy + 450 * S;
+
+    // Layer 1: Immaculate Titanium White architectural field
+    c.fillStyle = COL.titanium;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle recessed architectural drafting zone
+    const frameX = ox + 86 * S;
+    const frameY = oy + 76 * S;
+    const frameW = 1428 * S;
+    const frameH = 748 * S;
+
+    const pGrid = easeOutExpo(invLerp(0.15, 1.35, lt));
+    const pCross = easeOutExpo(invLerp(0.35, 1.45, lt));
+    const pEmblem = easeOutQuint(invLerp(0.85, 2.05, lt));
+    const pTitle = easeOutQuint(invLerp(1.25, 2.35, lt));
+    const pMeta = easeOutCubic(invLerp(1.75, 2.70, lt));
+
+    // Faint structural 12-column Swiss grid lines
+    c.save();
+    c.strokeStyle = 'rgba(138, 149, 160, 0.22)';
+    c.lineWidth = 1;
+    const cols = 12;
+    for (let i = 0; i <= cols; i++) {
+      const gx = frameX + (frameW / cols) * i;
+      c.beginPath();
+      c.moveTo(gx, frameY);
+      c.lineTo(gx, frameY + frameH * pGrid);
+      c.stroke();
+    }
+    const rows = 6;
+    for (let j = 0; j <= rows; j++) {
+      const gy = frameY + (frameH / rows) * j;
+      c.beginPath();
+      c.moveTo(frameX, gy);
+      c.lineTo(frameX + frameW * pGrid, gy);
+      c.stroke();
+    }
+
+    // Subtle monumental background ghost numeral "01" (flat architectural ink)
+    c.save();
+    c.fillStyle = '#e2e6ea';
+    c.font = `700 ${Math.round(460 * S)}px ${FONT.displayHeavy}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'alphabetic';
+    drawClippedText(c, '01', ox + 1525 * S, oy + 790 * S, easeOutExpo(invLerp(0.4, 1.8, lt)), 'up', 30);
+    c.restore();
+
+    // Hairline precision crosshairs expanding from exact center
+    const hHalf = (W * 0.5) * pCross;
+    const vHalf = (availH * 0.5) * pCross;
+    c.strokeStyle = 'rgba(14, 19, 24, 0.30)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(cx - hHalf, cy); c.lineTo(cx + hHalf, cy);
+    c.moveTo(cx, cy - vHalf); c.lineTo(cx, cy + vHalf);
+    c.stroke();
+
+    // Precision caliper graduation ticks along center crosshairs
+    if (pCross > 0.2) {
+      c.strokeStyle = 'rgba(14, 19, 24, 0.45)';
+      for (let d = 60; d <= 680; d += 40) {
+        const dist = d * S;
+        if (dist > hHalf) break;
+        const th = (d % 200 === 0) ? 10 * S : 4 * S;
+        c.beginPath();
+        c.moveTo(cx - dist, cy - th); c.lineTo(cx - dist, cy + th);
+        c.moveTo(cx + dist, cy - th); c.lineTo(cx + dist, cy + th);
+        c.stroke();
+      }
+      for (let d = 60; d <= 360; d += 40) {
+        const dist = d * S;
+        if (dist > vHalf) break;
+        const tw = (d % 200 === 0) ? 10 * S : 4 * S;
+        c.beginPath();
+        c.moveTo(cx - tw, cy - dist); c.lineTo(cx + tw, cy - dist);
+        c.moveTo(cx - tw, cy + dist); c.lineTo(cx + tw, cy + dist);
+        c.stroke();
+      }
+    }
+
+    // Center geometric registration rings (razor-sharp hairlines + cyan vernier arc)
+    const ringR = Math.max(0.5, 265 * S);
+    c.save();
+    c.translate(cx - 270 * S, cy);
+    if (pCross > 0.005) {
+      c.strokeStyle = 'rgba(14, 19, 24, 0.20)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(0, 0, Math.max(0.5, ringR), -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pCross);
+      c.stroke();
+    }
+
+    // Outer vernier tick arcs
+    const pVernier = easeOutCubic(invLerp(0.9, 2.3, lt));
+    const vernierDrift = invLerp(2.3, 6.4, lt) * 0.14;
+    if (pVernier > 0.005) {
+      c.strokeStyle = COL.cyan;
+      c.lineWidth = 2 * S;
+      c.beginPath();
+      c.arc(0, 0, Math.max(0.5, ringR + 12 * S), -Math.PI * 0.78 + vernierDrift, -Math.PI * 0.78 + vernierDrift + Math.PI * 0.42 * pVernier);
+      c.stroke();
+      c.beginPath();
+      c.arc(0, 0, Math.max(0.5, ringR + 12 * S), Math.PI * 0.22 + vernierDrift, Math.PI * 0.22 + vernierDrift + Math.PI * 0.32 * pVernier);
+      c.stroke();
+    }
+
+    // Subtle degree ticks around calibration circle
+    c.strokeStyle = 'rgba(14, 19, 24, 0.35)';
+    c.lineWidth = 1;
+    for (let deg = 0; deg < 360; deg += 15) {
+      if (deg / 360 > pCross) break;
+      const rad = (deg * Math.PI) / 180;
+      const inner = ringR - (deg % 45 === 0 ? 11 : 5) * S;
+      c.beginPath();
+      c.moveTo(Math.cos(rad) * inner, Math.sin(rad) * inner);
+      c.lineTo(Math.cos(rad) * ringR, Math.sin(rad) * ringR);
+      c.stroke();
+    }
+    c.restore();
+
+    // Layer 2: Hero International Safety Orange Chamfered Emblem "SEC-2027"
+    const embX = ox + 215 * S;
+    const embY = oy + 268 * S;
+    const embW = 460 * S;
+    const embH = 364 * S;
+
+    c.save();
+    // Clip reveal from center outward horizontally
+    c.beginPath();
+    c.rect(embX - 20 * S, embY - 20 * S, (embW + 40 * S) * pEmblem, embH + 40 * S);
+    c.clip();
+
+    // Deep basalt structural backing plate offset cleanly
+    chamferRectPath(c, embX + 12 * S, embY + 12 * S, embW, embH, 42 * S, [0, 1, 0, 1]);
+    c.fillStyle = COL.basalt;
+    c.fill();
+
+    // Main International Safety Orange chamfered badge
+    chamferRectPath(c, embX, embY, embW, embH, 42 * S, [0, 1, 0, 1]);
+    c.fillStyle = COL.orange;
+    c.fill();
+
+    // Inner precision cutout graphic (WipEout-style geometric monogram wedge)
+    c.fillStyle = COL.basalt;
+    c.beginPath();
+    c.moveTo(embX + 36 * S, embY + 42 * S);
+    c.lineTo(embX + 168 * S, embY + 42 * S);
+    c.lineTo(embX + 206 * S, embY + 80 * S);
+    c.lineTo(embX + 114 * S, embY + 80 * S);
+    c.lineTo(embX + 74 * S, embY + 120 * S);
+    c.lineTo(embX + 36 * S, embY + 120 * S);
+    c.closePath();
+    c.fill();
+
+    // White high-contrast notch bar inside orange emblem
+    c.fillStyle = COL.titanium;
+    c.fillRect(embX + 224 * S, embY + 42 * S, 132 * S, 10 * S);
+    c.fillRect(embX + 224 * S, embY + 62 * S, 84 * S, 4 * S);
+
+    // Small cyan technical lock square
+    c.fillStyle = COL.cyan;
+    c.fillRect(embX + 372 * S, embY + 42 * S, 14 * S, 14 * S);
+
+    // Hero emblem label "SEC-2027"
+    c.fillStyle = COL.pureWhite;
+    c.font = `700 ${Math.round(86 * S)}px ${FONT.displayHeavy}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText('SEC-2027', embX + 34 * S, embY + 236 * S);
+
+    // Crisp bottom rule + micro-spec inside emblem
+    c.fillStyle = COL.basalt;
+    c.fillRect(embX + 34 * S, embY + 262 * S, embW - 68 * S, 2 * S);
+    c.font = `700 ${Math.round(13 * S)}px ${FONT.mono}`;
+    c.fillText('ORBITAL TRANSITION // INIT.01', embX + 34 * S, embY + 292 * S);
+    c.fillStyle = 'rgba(14,19,24,0.72)';
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.fillText('DATUM: 2026.12.31-23:59 -> 2027.01.01', embX + 34 * S, embY + 318 * S);
+
+    // Emblem corner crosshairs
+    drawCrosshair(c, embX + embW - 28 * S, embY + embH - 28 * S, 8 * S, COL.basalt, 1.5);
+    c.restore();
+
+    // Right Editorial Typography Column (Zero overlap with emblem!)
+    const tx = ox + 755 * S;
+    const ty = oy + 298 * S;
+
+    // Top cyan index tag
+    if (pTitle > 0.02) {
+      c.save();
+      c.fillStyle = COL.cyan;
+      c.fillRect(tx, ty - 42 * S, 44 * S * pTitle, 4 * S);
+      c.fillStyle = COL.greyDark;
+      c.font = `700 ${Math.round(13 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      drawClippedText(c, 'ORBITAL TRANSITION PROTOCOL // FILM 04', tx + 58 * S, ty - 34 * S, pTitle, 'right');
+
+      // Monumental Chinese Title
+      c.fillStyle = COL.basalt;
+      c.font = `900 ${Math.round(84 * S)}px ${FONT.cjk}`;
+      drawClippedText(c, '岁末跃迁协议', tx - 4 * S, ty + 62 * S, pTitle, 'up', 22);
+
+      // Subtitle hairline & English descriptor
+      c.fillStyle = COL.basalt;
+      c.fillRect(tx, ty + 96 * S, 690 * S * pTitle, 2 * S);
+      c.fillStyle = COL.orange;
+      c.fillRect(tx, ty + 96 * S, 96 * S * pTitle, 3 * S);
+
+      c.fillStyle = COL.basalt;
+      c.font = `700 ${Math.round(22 * S)}px ${FONT.display}`;
+      drawClippedText(c, 'COLD BOOT  /  TITANIUM CALIBRATION SEQUENCE', tx, ty + 136 * S, easeOutCubic(invLerp(1.45, 2.45, lt)), 'up');
+      c.restore();
+    }
+
+    // Precision Micro-Typography Telemetry & Barcode Block
+    if (pMeta > 0.01) {
+      const my = ty + 188 * S;
+      c.save();
+      c.fillStyle = COL.greyDark;
+      c.font = `400 ${Math.round(12 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+
+      const col2 = tx + 240 * S;
+      const col3 = tx + 470 * S;
+
+      c.fillStyle = COL.grey;
+      c.fillText('CALIBRATION MATRIX', tx, my);
+      c.fillText('THERMAL / ATMOS', col2, my);
+      c.fillText('TRANSIT VECTOR', col3, my);
+
+      c.fillStyle = COL.basalt;
+      c.font = `700 ${Math.round(14 * S)}px ${FONT.mono}`;
+      c.fillText('NOMINAL // 0.000mm', tx, my + 20 * S);
+      c.fillText('-04.2°C // CLEAR', col2, my + 20 * S);
+      c.fillText('+001.000 YEAR', col3, my + 20 * S);
+
+      // Precision horizontal barcode + scanning cursor
+      const barY = my + 68 * S;
+      drawBarcodeH(c, tx, barY, 390 * S, 36 * S, 2027, COL.basalt, COL.orange, pMeta);
+
+      // Open industrial vernier caliper gauge next to barcode (zero box/card!)
+      const scX = tx + 420 * S;
+      const scW = 260 * S;
+      const sweepP = easeInOutCubic(invLerp(1.8, 6.2, lt));
+      const lockFrac = 0.24 + 0.76 * sweepP;
+      // Top & bottom hairline rails with end stops
+      c.strokeStyle = COL.basalt;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(scX, barY + 2 * S); c.lineTo(scX + scW, barY + 2 * S);
+      c.moveTo(scX, barY + 14 * S); c.lineTo(scX + scW, barY + 14 * S);
+      c.moveTo(scX, barY); c.lineTo(scX, barY + 16 * S);
+      c.moveTo(scX + scW, barY); c.lineTo(scX + scW, barY + 16 * S);
+      for (let ti = 1; ti < 10; ti++) {
+        const txTick = scX + (scW / 10) * ti;
+        c.moveTo(txTick, barY + 14 * S);
+        c.lineTo(txTick, barY + (ti === 5 ? 20 : 17) * S);
+      }
+      c.stroke();
+      // Cyan vernier fill bar + orange index cursor
+      c.fillStyle = COL.cyan;
+      c.fillRect(scX + 2 * S, barY + 5 * S, (scW - 4 * S) * lockFrac, 6 * S);
+      c.fillStyle = COL.orange;
+      c.fillRect(scX + (scW - 4 * S) * lockFrac, barY, 3 * S, 18 * S);
+      c.fillStyle = COL.basalt;
+      c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+      c.fillText(`SYNC LOCK // ${Math.round(lockFrac * 100).toString().padStart(3, '0')}%`, scX, barY + 25 * S);
+
+      // Serial code below barcode
+      c.fillStyle = COL.greyDark;
+      c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+      c.fillText('ID: TDR-ARK-DS // 04-20261231-20270101 // CHECKSUM OK', tx, barY + 46 * S);
+      c.restore();
+    }
+
+    // Layer 3: Corner registration targets & full-bleed perimeter datum
+    drawBracket(c, frameX, frameY, frameW, frameH, 24 * S, COL.basalt, 1.5);
+    drawCrosshair(c, ox + 148 * S, oy + 762 * S, 10 * S, COL.orange, 1.5);
+    drawCrosshair(c, ox + 1452 * S, oy + 138 * S, 10 * S, COL.cyan, 1.5);
+
+    // Subtle bottom-left exhibition coordinates
+    c.fillStyle = COL.greyDark;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText('A-01 // TITANIUM FIELD #ECEEF0', frameX + 24 * S, frameY + frameH - 16 * S);
+    c.textAlign = 'right';
+    c.fillText('SCALE 1:1 // HARD-EDGE VECTOR', frameX + frameW - 24 * S, frameY + frameH - 16 * S);
+
+    drawPerimeterTelemetry(c, st, false, 'ACT 01 // COLD BOOT', 'CALIBRATION: NOMINAL', pGrid);
+    c.restore();
+
+    // Transition Out (6.40 – 7.00s): 45-deg Diagonal Basalt Chamfer Guillotine Wipe
+    if (lt > 6.40) {
+      const tp = easeInExpo(invLerp(6.40, 7.00, lt));
+      const slant = H * 0.36;
+      const leadX = lerp(W + slant + 40, -slant - 40, tp);
+      c.save();
+      c.fillStyle = COL.basalt;
+      c.beginPath();
+      c.moveTo(leadX, 0);
+      c.lineTo(W + slant, 0);
+      c.lineTo(W + slant, H);
+      c.lineTo(leadX - slant, H);
+      c.closePath();
+      c.fill();
+
+      // Razor-sharp safety-orange leading edge blade
+      c.fillStyle = COL.orange;
+      c.beginPath();
+      c.moveTo(leadX, 0);
+      c.lineTo(leadX + 14 * S, 0);
+      c.lineTo(leadX - slant + 14 * S, H);
+      c.lineTo(leadX - slant, H);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  }
+
+  // =========================================================================
+  // 5. ACT II (7.0 – 14.0s): 《WipEout 矢量图标矩阵》
+  //    THE DESIGNERS REPUBLIC VECTOR MATRIX // 26 -> 27
+  // =========================================================================
+  function renderAct2(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+
+    // Layer 1: Deep Basalt Carbon field + sheared speed grid
+    c.fillStyle = COL.basalt;
+    c.fillRect(0, 0, W, H);
+
+    const pGrid = easeOutExpo(invLerp(0.0, 0.9, lt));
+    const pChev = easeOutQuint(invLerp(0.15, 1.35, lt));
+    const pTrack = easeOutExpo(invLerp(0.35, 1.75, lt));
+    const p26 = easeOutQuint(invLerp(0.55, 1.55, lt));
+    const pArrow = easeOutExpo(invLerp(0.95, 1.75, lt));
+    const p27 = easeOutQuint(invLerp(1.20, 2.15, lt));
+    const pIcons = easeOutCubic(invLerp(1.65, 2.65, lt));
+
+    // Angled architectural background grid (-14 deg TDR speed shear)
+    c.save();
+    c.strokeStyle = 'rgba(37, 49, 61, 0.55)';
+    c.lineWidth = 1;
+    const shear = -0.24;
+    for (let x = -200 * S; x < W + 400 * S; x += 96 * S) {
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x + H * shear, H * pGrid);
+      c.stroke();
+    }
+    for (let y = oy + 80 * S; y < oy + 860 * S; y += 90 * S) {
+      c.beginPath();
+      c.moveTo(0, y);
+      c.lineTo(W * pGrid, y);
+      c.stroke();
+    }
+
+    // Structural dark steel chamfered corner zones (generous width for full vector array + spec)
+    chamferRectPath(c, ox + 56 * S, oy + 78 * S, 588 * S, 138 * S, 26 * S, [0, 1, 0, 1]);
+    c.fillStyle = COL.basaltMid;
+    c.fill();
+    c.strokeStyle = COL.basaltLine;
+    c.lineWidth = 1.2;
+    c.stroke();
+
+    // Hazard stripe racing curb at top-right
+    drawHazardStripes(c, ox + 1140 * S, oy + 86 * S, 400 * S * pGrid, 16 * S, 12 * S, COL.orange);
+    c.fillStyle = COL.grey;
+    c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'top';
+    c.fillText('AG-SYSTEMS // VECTOR CLASS 2027', ox + 1540 * S, oy + 110 * S);
+    c.fillStyle = COL.cyan;
+    c.fillText('VELOCITY LOCK: MACH 2.027', ox + 1540 * S, oy + 128 * S);
+
+    // Layer 2A: The Designers Republic Ultra-Sharp Chevron Matrix (Top-Left)
+    const chevBaseX = ox + 82 * S;
+    const chevY = oy + 147 * S;
+    for (let i = 0; i < 7; i++) {
+      const cp = easeOutExpo(invLerp(0.12 + i * 0.07, 0.65 + i * 0.07, lt));
+      if (cp <= 0) continue;
+      const cx = chevBaseX + i * 44 * S - (1 - cp) * 70 * S;
+      const col = i === 6 ? COL.orange : i === 5 ? COL.cyan : i >= 3 ? COL.titanium : 'rgba(138, 149, 160, 0.45)';
+      drawChevron(c, cx, chevY, 44 * S, 58 * S, 16 * S, col);
+    }
+
+    // Precision technical badge next to chevrons
+    c.fillStyle = COL.titanium;
+    c.font = `700 ${Math.round(14 * S)}px ${FONT.display}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText('VECTOR ARRAY // 07', ox + 422 * S, chevY - 22 * S);
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.fillText('SECTOR SHIFT: 26 -> 27', ox + 422 * S, chevY + 4 * S);
+    c.fillStyle = COL.orange;
+    c.fillRect(ox + 422 * S, chevY + 20 * S, 76 * S * pChev, 3 * S);
+
+    // Layer 2B: Chamfered Anti-Gravity Track Wireframe (Lower-Mid Sweeping Vector Ribbon)
+    const trackPts = [
+      { x: 60,  y: 675, w: 32 },
+      { x: 260, y: 650, w: 36 },
+      { x: 470, y: 580, w: 42 },
+      { x: 700, y: 552, w: 46 },
+      { x: 950, y: 615, w: 42 },
+      { x: 1210, y: 660, w: 38 },
+      { x: 1540, y: 565, w: 34 }
+    ];
+
+    // Sample smooth piecewise-linear chamfered racing wireframe (deliberately angular WipEout CAD geometry!)
+    c.save();
+    c.beginPath();
+    c.rect(ox, oy + 470 * S, 1600 * S * pTrack, 320 * S);
+    c.clip();
+
+    // Elevation stanchion vertical drops to datum line y=718
+    const datumY = oy + 716 * S;
+    c.strokeStyle = 'rgba(0, 168, 181, 0.28)';
+    c.lineWidth = 1;
+    for (let i = 0; i < trackPts.length; i++) {
+      const pt = trackPts[i];
+      const px = ox + pt.x * S;
+      const py = oy + pt.y * S;
+      c.beginPath();
+      c.moveTo(px, py + pt.w * 0.5 * S);
+      c.lineTo(px, datumY);
+      c.stroke();
+      // Stanchion base tick
+      c.fillStyle = COL.cyan;
+      c.fillRect(px - 3 * S, datumY - 2 * S, 6 * S, 4 * S);
+    }
+
+    // Track floor polygon fill (deep charcoal translucent-free flat steel)
+    c.fillStyle = '#131c24';
+    c.beginPath();
+    for (let i = 0; i < trackPts.length; i++) {
+      const px = ox + trackPts[i].x * S;
+      const py = oy + (trackPts[i].y - trackPts[i].w * 0.5) * S;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    for (let i = trackPts.length - 1; i >= 0; i--) {
+      const px = ox + trackPts[i].x * S;
+      const py = oy + (trackPts[i].y + trackPts[i].w * 0.5) * S;
+      c.lineTo(px, py);
+    }
+    c.closePath();
+    c.fill();
+
+    // Cross-ribs along chamfered track
+    c.strokeStyle = 'rgba(138, 149, 160, 0.35)';
+    c.lineWidth = 1;
+    for (let seg = 0; seg < trackPts.length - 1; seg++) {
+      const a = trackPts[seg], b = trackPts[seg + 1];
+      const subs = 5;
+      for (let k = 0; k < subs; k++) {
+        const f = k / subs;
+        const px = ox + lerp(a.x, b.x, f) * S;
+        const py = oy + lerp(a.y, b.y, f) * S;
+        const hw = lerp(a.w, b.w, f) * 0.5 * S;
+        c.beginPath();
+        c.moveTo(px - 6 * S, py - hw);
+        c.lineTo(px + 6 * S, py + hw);
+        c.stroke();
+      }
+    }
+
+    // Outer & Inner Rail strokes
+    c.strokeStyle = COL.cyan;
+    c.lineWidth = 2 * S;
+    c.beginPath();
+    trackPts.forEach((p, i) => {
+      const px = ox + p.x * S, py = oy + (p.y - p.w * 0.5) * S;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    });
+    c.stroke();
+
+    c.strokeStyle = COL.titanium;
+    c.lineWidth = 1.5 * S;
+    c.beginPath();
+    trackPts.forEach((p, i) => {
+      const px = ox + p.x * S, py = oy + (p.y + p.w * 0.5) * S;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    });
+    c.stroke();
+
+    // Centerline racing apex (dashed)
+    c.strokeStyle = 'rgba(255, 77, 0, 0.65)';
+    c.lineWidth = 1.2 * S;
+    c.setLineDash([12 * S, 8 * S]);
+    c.beginPath();
+    trackPts.forEach((p, i) => {
+      const px = ox + p.x * S, py = oy + p.y * S;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    });
+    c.stroke();
+    c.setLineDash([]);
+
+    // Active craft telemetry cursor gliding along track smoothly
+    const craftT = easeInOutCubic(invLerp(1.8, 6.2, lt));
+    const totalSegs = trackPts.length - 1;
+    const segF = craftT * totalSegs;
+    const sIdx = Math.min(Math.floor(segF), totalSegs - 1);
+    const localF = segF - sIdx;
+    const craftX = ox + lerp(trackPts[sIdx].x, trackPts[sIdx + 1].x, localF) * S;
+    const craftY = oy + lerp(trackPts[sIdx].y, trackPts[sIdx + 1].y, localF) * S;
+
+    // Craft diamond marker + crisp tag
+    c.fillStyle = COL.orange;
+    c.beginPath();
+    c.moveTo(craftX + 14 * S, craftY);
+    c.lineTo(craftX, craftY - 7 * S);
+    c.lineTo(craftX - 10 * S, craftY);
+    c.lineTo(craftX, craftY + 7 * S);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = COL.pureWhite;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(craftX, craftY - 12 * S);
+    c.lineTo(craftX, craftY - 40 * S);
+    c.lineTo(craftX + 18 * S, craftY - 40 * S);
+    c.stroke();
+    c.fillStyle = COL.pureWhite;
+    c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(`CRAFT-04 // GATE 0${sIdx + 1}`, craftX + 24 * S, craftY - 40 * S);
+
+    // Track gate labels
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+    c.textAlign = 'center';
+    c.fillText('GATE-01', ox + 260 * S, datumY + 14 * S);
+    c.fillText('APEX-26', ox + 700 * S, datumY + 14 * S);
+    c.fillText('TRANSIT-27', ox + 1210 * S, datumY + 14 * S);
+    c.restore();
+
+    // Layer 2C: MONUMENTAL ITALIC SANS NUMERALS "26 -> 27"
+    const numY = oy + 462 * S;
+
+    // "26" — Hollow high-precision italic industrial outline
+    if (p26 > 0.01) {
+      c.save();
+      const slide26 = -(1 - p26) * 260 * S;
+      c.translate(ox + 345 * S + slide26, numY);
+      c.transform(1, 0, -0.22, 1, 0, 0); // crisp -12.4 deg italic shear
+      c.font = `700 ${Math.round(280 * S)}px ${FONT.displayHeavy}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      // Structural hairline fill + sharp double stroke
+      c.fillStyle = 'rgba(138, 149, 160, 0.12)';
+      c.fillText('26', 0, 0);
+      c.strokeStyle = COL.grey;
+      c.lineWidth = 3 * S;
+      c.strokeText('26', 0, 0);
+      // Inner crisp cutaway hairline across 26
+      c.strokeStyle = COL.basalt;
+      c.lineWidth = 4 * S;
+      c.beginPath();
+      c.moveTo(-160 * S, -96 * S);
+      c.lineTo(170 * S, -96 * S);
+      c.stroke();
+      c.strokeStyle = 'rgba(0, 168, 181, 0.55)';
+      c.lineWidth = 1 * S;
+      c.beginPath();
+      c.moveTo(-140 * S, -96 * S);
+      c.lineTo(150 * S, -96 * S);
+      c.stroke();
+      c.restore();
+
+      // Label under 26
+      c.fillStyle = COL.grey;
+      c.font = `400 ${Math.round(12 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.fillText('PREV.SECTOR // ARCHIVED', ox + 185 * S + slide26, numY + 26 * S);
+    }
+
+    // Center Aerodynamic Safety-Orange Vector Speed Arrow "->"
+    if (pArrow > 0.01) {
+      const arrX = ox + 625 * S - (1 - pArrow) * 140 * S;
+      const arrY = oy + 362 * S;
+      c.save();
+      c.beginPath();
+      c.rect(ox + 580 * S, arrY - 80 * S, 360 * S * pArrow, 160 * S);
+      c.clip();
+
+      // Twin high-speed tail bars + notched spearhead
+      c.fillStyle = COL.orange;
+      c.beginPath();
+      c.moveTo(arrX + 18 * S, arrY - 18 * S);
+      c.lineTo(arrX + 195 * S, arrY - 18 * S);
+      c.lineTo(arrX + 160 * S, arrY - 56 * S);
+      c.lineTo(arrX + 216 * S, arrY - 56 * S);
+      c.lineTo(arrX + 286 * S, arrY);
+      c.lineTo(arrX + 216 * S, arrY + 56 * S);
+      c.lineTo(arrX + 160 * S, arrY + 56 * S);
+      c.lineTo(arrX + 195 * S, arrY + 18 * S);
+      c.lineTo(arrX + 6 * S, arrY + 18 * S);
+      c.closePath();
+      c.fill();
+
+      // Cyan parallel precision telemetry line above arrow
+      c.fillStyle = COL.cyan;
+      c.fillRect(arrX + 24 * S, arrY - 34 * S, 118 * S, 4 * S);
+      c.fillStyle = COL.titanium;
+      c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'bottom';
+      c.fillText('JUMP // +1.00', arrX + 24 * S, arrY - 40 * S);
+      c.restore();
+    }
+
+    // "27" — Solid dazzling Titanium White monumental italic numeral with orange architectural accent
+    if (p27 > 0.01) {
+      c.save();
+      const slide27 = (1 - p27) * 320 * S;
+      c.translate(ox + 1165 * S + slide27, numY);
+      c.transform(1, 0, -0.22, 1, 0, 0);
+      c.font = `700 ${Math.round(305 * S)}px ${FONT.displayHeavy}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+
+      // Crisp structural offset shadow block in deep cyan-slate (hard edge!)
+      c.fillStyle = '#1b2833';
+      c.fillText('27', 12 * S, 10 * S);
+
+      // Solid titanium white hero numeral
+      c.fillStyle = COL.pureWhite;
+      c.fillText('27', 0, 0);
+
+      // Surgical safety-orange horizontal lock notch on right edge
+      c.fillStyle = COL.orange;
+      c.fillRect(142 * S, -218 * S, 34 * S, 54 * S);
+      c.fillStyle = COL.cyan;
+      c.fillRect(142 * S, -154 * S, 34 * S, 10 * S);
+      c.restore();
+
+      // Precision Chinese & spec label under 27
+      c.fillStyle = COL.orange;
+      c.font = `700 ${Math.round(13 * S)}px ${FONT.mono}`;
+      c.textAlign = 'right';
+      c.fillText('ACTIVE TARGET // 新年矢量锁定', ox + 1390 * S + slide27, numY + 26 * S);
+    }
+
+    // Layer 2D: Bottom TDR Industrial Brand Icon Matrix (5 bespoke vector emblems)
+    if (pIcons > 0.01) {
+      const stripY = oy + 768 * S;
+      const stripH = 74 * S;
+      c.save();
+      c.strokeStyle = COL.basaltLine;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(ox + 56 * S, stripY);
+      c.lineTo(ox + 1544 * S, stripY);
+      c.stroke();
+
+      const brands = [
+        { code: 'AG-01', sub: 'ANTI-GRAV SYS', draw: (x, y) => {
+          c.fillStyle = COL.titanium;
+          c.beginPath();
+          c.moveTo(x, y + 20 * S); c.lineTo(x + 18 * S, y - 16 * S);
+          c.lineTo(x + 36 * S, y + 20 * S); c.lineTo(x + 25 * S, y + 20 * S);
+          c.lineTo(x + 18 * S, y + 4 * S); c.lineTo(x + 11 * S, y + 20 * S);
+          c.closePath(); c.fill();
+          c.fillStyle = COL.orange;
+          c.fillRect(x + 14 * S, y + 12 * S, 8 * S, 8 * S);
+        }},
+        { code: 'FEISAR', sub: 'ORBITAL CORPS', draw: (x, y) => {
+          c.strokeStyle = COL.cyan; c.lineWidth = 2.5 * S;
+          c.beginPath(); c.arc(x + 18 * S, y + 2 * S, Math.max(0.5, 15 * S), 0, Math.PI * 2); c.stroke();
+          c.fillStyle = COL.titanium;
+          c.fillRect(x + 2 * S, y - 1 * S, 32 * S, 6 * S);
+        }},
+        { code: 'TDR-27', sub: 'VECTOR SPEC', draw: (x, y) => {
+          drawChevron(c, x + 2 * S, y + 2 * S, 20 * S, 26 * S, 8 * S, COL.orange);
+          drawChevron(c, x + 16 * S, y + 2 * S, 20 * S, 26 * S, 8 * S, COL.titanium);
+        }},
+        { code: 'PRTS-X', sub: 'TELEMETRY LINK', draw: (x, y) => {
+          c.fillStyle = COL.titanium;
+          for (let r = 0; r < 3; r++) {
+            for (let k = 0; k < 3; k++) {
+              if ((r + k) % 2 === 0) {
+                c.fillRect(x + 4 * S + k * 10 * S, y - 12 * S + r * 10 * S, 7 * S, 7 * S);
+              }
+            }
+          }
+          c.fillStyle = COL.cyan;
+          c.fillRect(x + 14 * S, y - 2 * S, 7 * S, 7 * S);
+        }},
+        { code: 'SEC-04', sub: 'EPOCH 2027.01', draw: (x, y) => {
+          chamferRectPath(c, x + 2 * S, y - 13 * S, 32 * S, 30 * S, 8 * S, [1, 0, 1, 0]);
+          c.strokeStyle = COL.titanium; c.lineWidth = 2 * S; c.stroke();
+          c.fillStyle = COL.orange;
+          c.fillRect(x + 11 * S, y - 4 * S, 14 * S, 12 * S);
+        }}
+      ];
+
+      const colW = 296 * S;
+      brands.forEach((b, idx) => {
+        const bp = easeOutQuint(invLerp(1.65 + idx * 0.10, 2.20 + idx * 0.10, lt));
+        if (bp <= 0) return;
+        const bx = ox + 70 * S + idx * colW;
+        const by = stripY + stripH * 0.52 + (1 - bp) * 24 * S;
+        c.save();
+        b.draw(bx, by);
+        c.fillStyle = COL.titanium;
+        c.font = `700 ${Math.round(15 * S)}px ${FONT.display}`;
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        c.fillText(b.code, bx + 50 * S, by + 1 * S);
+        c.fillStyle = COL.grey;
+        c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+        c.fillText(b.sub, bx + 50 * S, by + 17 * S);
+        c.restore();
+      });
+      c.restore();
+    }
+
+    // Layer 3: Viewfinder brackets & Perimeter rail
+    drawBracket(c, ox + 42 * S, oy + 64 * S, 1516 * S, 790 * S, 20 * S, 'rgba(236, 238, 240, 0.35)', 1.2);
+    drawPerimeterTelemetry(c, st, true, 'ACT 02 // TDR VECTOR MATRIX', 'CLASS: PHANTOM // 26->27', pGrid);
+    c.restore();
+
+    // Transition Out (13.45 – 14.0s): Horizontal Dual-Shutter Scan Wipe + Cyan Hairline Flash
+    if (lt > 6.45) {
+      const tp = easeInExpo(invLerp(6.45, 7.00, lt));
+      const shutterH = (H * 0.5) * tp;
+      c.fillStyle = COL.basalt;
+      c.fillRect(0, 0, W, shutterH);
+      c.fillRect(0, H - shutterH, W, shutterH);
+      c.fillStyle = COL.cyan;
+      c.fillRect(0, shutterH - 2, W, 2);
+      c.fillRect(0, H - shutterH, W, 2);
+    }
+  }
+
+  // =========================================================================
+  // 6. ACT III (14.0 – 21.0s): 《死亡搁浅式等距地形扫描》
+  //    DEATH STRANDING ISOMETRIC WINTER TOPOGRAPHY
+  // =========================================================================
+  // Pure analytical deterministic alpine ridge heightfield u,v in [-1, 1]
+  function winterElevation(u, v) {
+    // Primary diagonal mountain ridge spine + secondary peak + glacial pass
+    const d1 = (u - 0.14) * 1.15 + (v + 0.08) * 0.62;
+    const ridge1 = Math.exp(-d1 * d1 * 3.4) * (1.0 - 0.32 * Math.abs(u - 0.12));
+
+    const peakMain = 0.92 * Math.exp(-((u - 0.10) * (u - 0.10) * 6.8 + (v + 0.04) * (v + 0.04) * 7.5));
+    const peakWest = 0.62 * Math.exp(-((u + 0.52) * (u + 0.52) * 8.5 + (v - 0.22) * (v - 0.22) * 8.0));
+    const peakEast = 0.54 * Math.exp(-((u - 0.58) * (u - 0.58) * 9.0 + (v + 0.36) * (v + 0.36) * 9.0));
+
+    // Crisp angular faceted ridge harmonics (Death Stranding alpine crags)
+    const crag = 0.11 * Math.abs(Math.sin(u * 6.4 + v * 3.1)) * Math.exp(-(u * u + v * v) * 0.85);
+    const edgeFalloff = clamp(1.0 - Math.pow(Math.max(Math.abs(u), Math.abs(v)), 4) * 0.85, 0.08, 1);
+
+    return (ridge1 * 0.48 + peakMain + peakWest + peakEast + crag) * edgeFalloff;
+  }
+
+  function renderAct3(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+
+    // Layer 1: Deep Basalt Carbon field + subtle tactical coordinate grid
+    c.fillStyle = COL.basalt;
+    c.fillRect(0, 0, W, H);
+
+    const pOpen = easeOutExpo(invLerp(0.0, 0.95, lt));
+    const pMesh = easeOutQuint(invLerp(0.15, 1.85, lt));
+    const pRings = easeOutExpo(invLerp(0.95, 2.20, lt));
+    const pPlot = easeOutCubic(invLerp(1.30, 2.40, lt));
+
+    // Subtle background coordinate crosshair dots
+    c.fillStyle = 'rgba(138, 149, 160, 0.22)';
+    for (let gx = ox + 80 * S; gx <= ox + 1520 * S; gx += 120 * S) {
+      for (let gy = oy + 100 * S; gy <= oy + 820 * S; gy += 120 * S) {
+        c.fillRect(gx - 1, gy - 1, 2, 2);
+      }
+    }
+
+    // Isometric orthographic projection helper
+    // u in [-1, 1] (West->East), v in [-1, 1] (Back->Front), h in [0, 1.6]
+    const isoOriginX = ox + 790 * S;
+    const isoOriginY = oy + 545 * S;
+    const isoScaleX = 560 * S;
+    const isoScaleY = 230 * S;
+    const isoHeight = 250 * S;
+
+    function projectIso(u, v, h) {
+      // Rotated axonometric projection for dramatic sweeping alpine silhouette
+      const rx = u * 0.88 - v * 0.52;
+      const ry = u * 0.36 + v * 0.84;
+      return {
+        x: isoOriginX + rx * isoScaleX,
+        y: isoOriginY + ry * isoScaleY - h * isoHeight
+      };
+    }
+
+    // Layer 2A: Ground datum bounding diamond & coordinate ticks (h = 0)
+    c.save();
+    c.strokeStyle = 'rgba(0, 168, 181, 0.30)';
+    c.lineWidth = 1;
+    const c00 = projectIso(-1, -1, 0);
+    const c10 = projectIso(1, -1, 0);
+    const c11 = projectIso(1, 1, 0);
+    const c01 = projectIso(-1, 1, 0);
+    c.beginPath();
+    c.moveTo(c00.x, c00.y); c.lineTo(c10.x, c10.y);
+    c.lineTo(c11.x, c11.y); c.lineTo(c01.x, c01.y);
+    c.closePath();
+    c.stroke();
+
+    // Geodesic Cyan Survey Rings on datum plane (under terrain)
+    if (pRings > 0.01) {
+      const drawIsoCircle = (cu, cv, radU, color, lw, dashed = false) => {
+        c.save();
+        c.strokeStyle = color;
+        c.lineWidth = lw;
+        if (dashed) c.setLineDash([6 * S, 5 * S]);
+        c.beginPath();
+        const segs = 72;
+        const maxSegs = Math.floor(segs * pRings);
+        for (let k = 0; k <= maxSegs; k++) {
+          const ang = (k / segs) * Math.PI * 2;
+          const pu = cu + Math.cos(ang) * radU;
+          const pv = cv + Math.sin(ang) * radU;
+          const pt = projectIso(pu, pv, 0.01);
+          if (k === 0) c.moveTo(pt.x, pt.y); else c.lineTo(pt.x, pt.y);
+        }
+        c.stroke();
+        c.restore();
+      };
+      drawIsoCircle(0.10, -0.04, 0.84, 'rgba(0, 168, 181, 0.54)', 1.3 * S, true);
+      drawIsoCircle(0.10, -0.04, 0.58, 'rgba(0, 168, 181, 0.78)', 1.6 * S, false);
+      drawIsoCircle(-0.52, 0.22, 0.36, 'rgba(0, 168, 181, 0.58)', 1.3 * S, false);
+    }
+
+    // Layer 2B: 3D Isometric Alpine Wireframe Mesh (Back-to-Front Painter's Occlusion!)
+    const rows = 28;
+    const cols = 48;
+    const visibleRows = Math.max(1, Math.floor(rows * pMesh));
+
+    // Three deterministic International Safety Orange elevation sweep positions v in [-0.9, 0.9]
+    // Sweeping gracefully forward across the mountain range; at t=18 (lt=4.0), perfectly balanced across front/peak/rear!
+    const sweepBase = lerp(-0.52, 0.46, easeInOutCubic(invLerp(0.8, 6.2, lt)));
+    const orangeVs = [
+      clamp(sweepBase - 0.46, -0.92, 0.92),
+      clamp(sweepBase,        -0.92, 0.92),
+      clamp(sweepBase + 0.44, -0.92, 0.92)
+    ];
+
+    // Draw back-to-front rows (v from -1 to +1) so front ridges cleanly occlude back ridges!
+    for (let r = 0; r < visibleRows; r++) {
+      const v = -1 + (r / (rows - 1)) * 2;
+      const rowPts = [];
+      let peakInRow = 0;
+      for (let k = 0; k <= cols; k++) {
+        const u = -1 + (k / cols) * 2;
+        const h = winterElevation(u, v) * easeOutCubic(clamp(pMesh * 1.4 - r * 0.015));
+        if (h > peakInRow) peakInRow = h;
+        rowPts.push(projectIso(u, v, h));
+      }
+
+      // Occlusion fill polygon down to ground base
+      const pLeftBase = projectIso(-1, v, 0);
+      const pRightBase = projectIso(1, v, 0);
+      c.fillStyle = COL.basalt;
+      c.beginPath();
+      c.moveTo(pLeftBase.x, pLeftBase.y);
+      for (let k = 0; k < rowPts.length; k++) c.lineTo(rowPts[k].x, rowPts[k].y);
+      c.lineTo(pRightBase.x, pRightBase.y);
+      c.closePath();
+      c.fill();
+
+      // Subtle vertical meridian ribs connecting previous row to this row on every 4th column
+      if (r > 0) {
+        const prevV = -1 + ((r - 1) / (rows - 1)) * 2;
+        c.strokeStyle = 'rgba(138, 149, 160, 0.16)';
+        c.lineWidth = 0.8;
+        c.beginPath();
+        for (let k = 0; k <= cols; k += 4) {
+          const u = -1 + (k / cols) * 2;
+          const hPrev = winterElevation(u, prevV) * easeOutCubic(clamp(pMesh * 1.4 - (r - 1) * 0.015));
+          const p0 = projectIso(u, prevV, hPrev);
+          const p1 = rowPts[k];
+          c.moveTo(p0.x, p0.y);
+          c.lineTo(p1.x, p1.y);
+        }
+        c.stroke();
+      }
+
+      // Crisp white/cool-grey topographic ridge hairline
+      const lum = clamp(0.32 + peakInRow * 0.55, 0.30, 0.94);
+      c.strokeStyle = `rgba(236, 238, 240, ${lum.toFixed(2)})`;
+      c.lineWidth = peakInRow > 0.75 ? 1.35 * S : 0.95 * S;
+      c.beginPath();
+      for (let k = 0; k < rowPts.length; k++) {
+        if (k === 0) c.moveTo(rowPts[k].x, rowPts[k].y);
+        else c.lineTo(rowPts[k].x, rowPts[k].y);
+      }
+      c.stroke();
+
+      // Interleave any of the 3 Safety Orange Elevation Profile Sweep Lines that fall in this depth band!
+      const nextV = -1 + ((r + 1) / (rows - 1)) * 2;
+      orangeVs.forEach((ov, oi) => {
+        if (ov >= v && (ov < nextV || r === visibleRows - 1)) {
+          const op = easeOutExpo(invLerp(0.75 + oi * 0.22, 1.65 + oi * 0.22, lt));
+          if (op <= 0) return;
+          c.save();
+          c.strokeStyle = COL.orange;
+          c.lineWidth = (oi === 1 ? 3.0 : 2.2) * S;
+          c.beginPath();
+          const maxK = Math.floor(cols * op);
+          for (let k = 0; k <= maxK; k++) {
+            const u = -1 + (k / cols) * 2;
+            const h = winterElevation(u, ov);
+            const pt = projectIso(u, ov, h + 0.012);
+            if (k === 0) c.moveTo(pt.x, pt.y);
+            else c.lineTo(pt.x, pt.y);
+          }
+          c.stroke();
+
+          // End-of-line precision telemetry node dot
+          const endU = -1 + (maxK / cols) * 2;
+          const endPt = projectIso(endU, ov, winterElevation(endU, ov) + 0.012);
+          c.fillStyle = COL.orange;
+          c.fillRect(endPt.x - 3.5 * S, endPt.y - 3.5 * S, 7 * S, 7 * S);
+          c.restore();
+        }
+      });
+    }
+
+    // Layer 2C: Summit Geodesic Survey Rings & Elevation Plumb Callouts (Elevated above mesh)
+    if (pRings > 0.15) {
+      const waypoints = [
+        { u: 0.10, v: -0.04, label: 'PEAK-A // 2027.0M', sub: 'WINTER SUMMIT', ringR: 0.22, col: COL.cyan },
+        { u: -0.52, v: 0.22, label: 'RIDGE-W // 1482.5M', sub: 'SECTOR PASS', ringR: 0.14, col: COL.titanium },
+        { u: 0.58, v: -0.36, label: 'NODE-E // 1340.0M', sub: 'RELAY BEACON', ringR: 0.12, col: COL.cyan }
+      ];
+
+      waypoints.forEach((wp, idx) => {
+        const wpp = easeOutQuint(invLerp(1.1 + idx * 0.25, 2.0 + idx * 0.25, lt));
+        if (wpp <= 0) return;
+        const h = winterElevation(wp.u, wp.v);
+        const topPt = projectIso(wp.u, wp.v, h);
+        const lift = idx === 1 ? 84 : idx === 2 ? 78 : 64;
+        const flagY = topPt.y - lift * S * wpp;
+
+        // Floating concentric cyan geodesic survey rings around primary summit
+        if (idx === 0) {
+          [
+            { r: wp.ringR, elev: h * 0.72, lw: 1.8 * S, alpha: 0.92 },
+            { r: wp.ringR * 1.52, elev: h * 0.46, lw: 1.2 * S, alpha: 0.58 }
+          ].forEach(ring => {
+            c.strokeStyle = `rgba(0, 168, 181, ${ring.alpha})`;
+            c.lineWidth = ring.lw;
+            c.beginPath();
+            for (let k = 0; k <= 56; k++) {
+              const ang = (k / 56) * Math.PI * 2;
+              const pt = projectIso(wp.u + Math.cos(ang) * ring.r, wp.v + Math.sin(ang) * ring.r, ring.elev);
+              if (k === 0) c.moveTo(pt.x, pt.y); else c.lineTo(pt.x, pt.y);
+            }
+            c.stroke();
+          });
+        }
+
+        // Crisp vertical plumb line + diamond pin
+        c.strokeStyle = wp.col;
+        c.lineWidth = 1.2 * S;
+        c.beginPath();
+        c.moveTo(topPt.x, topPt.y);
+        c.lineTo(topPt.x, flagY);
+        c.lineTo(topPt.x + 18 * S, flagY);
+        c.stroke();
+
+        c.fillStyle = COL.orange;
+        c.beginPath();
+        c.moveTo(topPt.x, topPt.y - 5 * S);
+        c.lineTo(topPt.x + 5 * S, topPt.y);
+        c.lineTo(topPt.x, topPt.y + 5 * S);
+        c.lineTo(topPt.x - 5 * S, topPt.y);
+        c.closePath();
+        c.fill();
+
+        // Telemetry label (positioned cleanly above peak)
+        c.fillStyle = COL.pureWhite;
+        c.font = `700 ${Math.round(12 * S)}px ${FONT.mono}`;
+        c.textAlign = 'left';
+        c.textBaseline = 'bottom';
+        c.fillText(wp.label, topPt.x + 24 * S, flagY + 2 * S);
+        c.fillStyle = COL.cyan;
+        c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+        c.textBaseline = 'top';
+        c.fillText(wp.sub, topPt.x + 24 * S, flagY + 4 * S);
+      });
+    }
+
+    // Layer 3: Precision Editorial Header (Top-Left), Odradek Compass (Top-Right), 2D Elevation Profile Plot (Bottom-Left)
+    // Top-Left Title
+    const titleP = easeOutExpo(invLerp(0.35, 1.35, lt));
+    c.save();
+    c.fillStyle = COL.cyan;
+    c.fillRect(ox + 68 * S, oy + 82 * S, 48 * S * titleP, 3 * S);
+    c.fillStyle = COL.grey;
+    c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    drawClippedText(c, 'TOPOGRAPHIC TELEMETRY // BRIDGES-27', ox + 128 * S, oy + 87 * S, titleP, 'right');
+
+    c.fillStyle = COL.pureWhite;
+    c.font = `900 ${Math.round(46 * S)}px ${FONT.cjk}`;
+    drawClippedText(c, '等距地形测绘', ox + 66 * S, oy + 144 * S, titleP, 'up', 16);
+
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(12 * S)}px ${FONT.mono}`;
+    c.fillText('LAT 35°40\'N  //  LON 139°45\'E  //  3× ELEVATION SWEEP', ox + 68 * S, oy + 172 * S);
+    c.restore();
+
+    // Top-Right Odradek-inspired 5-blade Tactical Scanner Compass (Hard-edge vector)
+    const odrX = ox + 1438 * S;
+    const odrY = oy + 148 * S;
+    const odrP = easeOutQuint(invLerp(0.55, 1.65, lt));
+    const odrRot = -0.3 + invLerp(1.65, 6.5, lt) * 0.35;
+    c.save();
+    c.translate(odrX, odrY);
+    if (odrP > 0.01) {
+      c.strokeStyle = 'rgba(0, 168, 181, 0.45)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(0, 0, Math.max(0.5, 56 * S * odrP), 0, Math.PI * 2);
+      c.stroke();
+      c.rotate(odrRot);
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        c.save();
+        c.rotate(a);
+        c.fillStyle = i === 0 ? COL.orange : COL.titanium;
+        c.beginPath();
+        c.moveTo(14 * S * odrP, -3.5 * S);
+        c.lineTo(48 * S * odrP, -1.5 * S);
+        c.lineTo(54 * S * odrP, 0);
+        c.lineTo(48 * S * odrP, 1.5 * S);
+        c.lineTo(14 * S * odrP, 3.5 * S);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+    }
+    c.fillStyle = COL.cyan;
+    c.beginPath();
+    c.arc(0, 0, Math.max(0.5, 5 * S), 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+    c.textAlign = 'right';
+    c.fillText('SCANNER // ACTIVE', ox + 1514 * S, oy + 228 * S);
+    c.fillStyle = COL.orange;
+    c.fillText(`SWEEP V: ${sweepBase >= 0 ? '+' : ''}${sweepBase.toFixed(2)}`, ox + 1514 * S, oy + 244 * S);
+
+    // Bottom-Left Open-Axis 2D Elevation Cross-Section Drafting Plot (Zero box/card!)
+    if (pPlot > 0.01) {
+      const px = ox + 68 * S;
+      const py = oy + 798 * S;
+      const pw = 360 * S;
+      const ph = 92 * S;
+      c.save();
+      // Open L-axes only
+      c.strokeStyle = 'rgba(236, 238, 240, 0.55)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(px, py - ph);
+      c.lineTo(px, py);
+      c.lineTo(px + pw * pPlot, py);
+      c.stroke();
+
+      // Active middle orange sweep cross-section curve
+      const midV = orangeVs[1];
+      c.strokeStyle = COL.orange;
+      c.lineWidth = 2 * S;
+      c.beginPath();
+      const steps = 60;
+      for (let k = 0; k <= Math.floor(steps * pPlot); k++) {
+        const u = -1 + (k / steps) * 2;
+        const h = winterElevation(u, midV);
+        const gx = px + (k / steps) * pw;
+        const gy = py - h * (ph * 0.62);
+        if (k === 0) c.moveTo(gx, gy); else c.lineTo(gx, gy);
+      }
+      c.stroke();
+
+      // Secondary ghost profile in cyan
+      c.strokeStyle = 'rgba(0, 168, 181, 0.65)';
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let k = 0; k <= Math.floor(steps * pPlot); k++) {
+        const u = -1 + (k / steps) * 2;
+        const h = winterElevation(u, orangeVs[0]);
+        const gx = px + (k / steps) * pw;
+        const gy = py - h * (ph * 0.62);
+        if (k === 0) c.moveTo(gx, gy); else c.lineTo(gx, gy);
+      }
+      c.stroke();
+
+      c.fillStyle = COL.grey;
+      c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillText('PROFILE SECTION // 01-03 ELEVATION', px, py + 8 * S);
+      c.textAlign = 'right';
+      c.fillStyle = COL.cyan;
+      c.fillText('MAX 2027M', px + pw, py - ph);
+      c.fillStyle = COL.grey;
+      c.fillText('0M', px + pw, py + 8 * S);
+      c.restore();
+    }
+
+    // Bottom-Right Minimal Metric Legend
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'alphabetic';
+    c.fillText('CONTOUR INTERVAL: 50.0M  //  DATUM: WINTER 2026->2027', ox + 1532 * S, oy + 812 * S);
+
+    drawPerimeterTelemetry(c, st, true, 'ACT 03 // TOPOGRAPHIC SCAN', 'ELEV MAX: 2027.0M', pOpen);
+    c.restore();
+
+    // Transition Out (20.45 – 21.0s): Asymmetric Vertical Split Guillotine (Left 37% Basalt, Right 63% Titanium)
+    if (lt > 6.45) {
+      const tp = easeInExpo(invLerp(6.45, 7.00, lt));
+      const splitX = W * 0.37;
+      // Right titanium curtain rises from bottom
+      const rightH = H * tp;
+      c.fillStyle = COL.titanium;
+      c.fillRect(splitX, H - rightH, W - splitX, rightH);
+      // Left basalt lock drops from top
+      c.fillStyle = COL.basalt;
+      c.fillRect(0, 0, splitX, H * tp);
+      // Safety orange seam tension line
+      c.fillStyle = COL.orange;
+      c.fillRect(splitX - 1.5, 0, 3, H * tp);
+    }
+  }
+
+  // =========================================================================
+  // 7. ACT IV (21.0 – 28.0s): 《明日方舟式机能分屏》
+  //    ARKNIGHTS ASYMMETRIC BLACK/WHITE SPLIT // PRTS // NEW-YEAR
+  //    (Fast 0.70s lock-in so t=22.0 audit frame is 100% crisp & poised!)
+  // =========================================================================
+  function renderAct4(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+    const splitX = Math.round(W * 0.37);
+
+    const pSplit = easeOutExpo(invLerp(0.0, 0.55, lt));
+    const pBar = easeOutQuint(invLerp(0.08, 0.72, lt));
+    const pRings = easeOutExpo(invLerp(0.10, 0.85, lt));
+    const pText = easeOutQuint(invLerp(0.18, 0.82, lt));
+
+    // Layer 1: Asymmetric Industrial Black & White Split-Screen
+    // Left Monolith (37%): Deep Basalt Carbon
+    c.fillStyle = COL.basalt;
+    c.fillRect(0, 0, splitX, H);
+
+    // Right Expanse (63%): Immaculate Titanium White
+    c.fillStyle = COL.titanium;
+    c.fillRect(splitX, 0, W - splitX, H);
+
+    // Subtle architectural grid on Right Titanium side
+    c.save();
+    c.strokeStyle = 'rgba(14, 19, 24, 0.08)';
+    c.lineWidth = 1;
+    const rightW = W - splitX;
+    for (let i = 1; i < 6; i++) {
+      const gx = splitX + (rightW / 6) * i;
+      c.beginPath(); c.moveTo(gx, 0); c.lineTo(gx, availH); c.stroke();
+    }
+    for (let j = 1; j < 5; j++) {
+      const gy = (availH / 5) * j;
+      c.beginPath(); c.moveTo(splitX, gy); c.lineTo(W, gy); c.stroke();
+    }
+    c.restore();
+
+    // =======================================================================
+    // LEFT COLUMN (BASALT): Giant Vertical Barcode + "PRTS // NEW-YEAR"
+    // =======================================================================
+    const leftPad = Math.max(36, 48 * S);
+    const barX = leftPad;
+    const barY = oy + 76 * S;
+    const barW = Math.min(148 * S, splitX * 0.34);
+    const barH = 748 * S;
+
+    // Hairline framing around vertical barcode
+    c.strokeStyle = 'rgba(236, 238, 240, 0.28)';
+    c.lineWidth = 1;
+    c.strokeRect(barX - 8 * S, barY - 8 * S, barW + 16 * S, barH + 16 * S);
+
+    // Giant Vertical Barcode (crisp titanium white + international safety orange accent bars)
+    drawBarcodeV(c, barX, barY, barW, barH, 4027, COL.titanium, COL.orange, pBar);
+
+    // Adjacent Vertical Monumental Typography Column inside Left Monolith
+    const colTextX = barX + barW + 46 * S;
+    const colAvail = splitX - colTextX - 24 * S;
+
+    // Top-right technical stamp inside left column
+    c.save();
+    c.fillStyle = COL.orange;
+    c.fillRect(colTextX, barY, Math.min(colAvail, 150 * S) * pSplit, 4 * S);
+    c.fillStyle = COL.titanium;
+    c.font = `700 ${Math.round(13 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText('SYS // ARKNIGHTS-VI', colTextX, barY + 14 * S);
+    c.fillStyle = COL.cyan;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.fillText('AUTH: 2027-CLEAR', colTextX, barY + 34 * S);
+
+    // Giant Vertical Rotated "PRTS // NEW-YEAR" typography (generous clearance above cyan matrix!)
+    c.save();
+    const rotX = colTextX + Math.min(colAvail * 0.42, 74 * S);
+    const rotY = oy + 408 * S;
+    c.translate(rotX, rotY);
+    c.rotate(-Math.PI * 0.5);
+    c.fillStyle = COL.pureWhite;
+    c.font = `700 ${Math.round(56 * S)}px ${FONT.displayHeavy}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    drawClippedText(c, 'PRTS // NEW-YEAR', 0, 0, pText, 'right', 20);
+    c.restore();
+
+    // Precision Cyan 4x4 Data Matrix Badge + Bottom Serial Block
+    const matY = oy + 728 * S;
+    const cell = 8 * S;
+    for (let r = 0; r < 4; r++) {
+      for (let k = 0; k < 4; k++) {
+        const h = detHash(r * 19 + k * 7 + 2027);
+        c.fillStyle = (r === 1 && k === 2) ? COL.orange : h > 0.42 ? COL.cyan : 'rgba(138,149,160,0.22)';
+        c.fillRect(colTextX + k * (cell + 3 * S), matY + r * (cell + 3 * S), cell, cell);
+      }
+    }
+
+    // Bottom chamfered tag "04 / VII"
+    chamferRectPath(c, colTextX, oy + 786 * S, Math.min(colAvail, 140 * S), 36 * S, 10 * S, [0, 1, 0, 0]);
+    c.fillStyle = COL.orange;
+    c.fill();
+    c.fillStyle = COL.basalt;
+    c.font = `700 ${Math.round(16 * S)}px ${FONT.displayHeavy}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText('04 // VII', colTextX + 14 * S, oy + 805 * S);
+    c.restore();
+
+    // =======================================================================
+    // RIGHT COLUMN (TITANIUM): Geometric Star-Orbit Rings + "跨越寒冬 · 抵达新纪"
+    // =======================================================================
+    const rCenterX = splitX + rightW * 0.54;
+    const rCenterY = oy + 345 * S;
+    const orbitDrift = invLerp(0.8, 6.4, lt) * 0.42;
+
+    c.save();
+    // Concentric Geometric Star-Orbit Rings
+    const r1 = Math.max(0.5, 198 * S);
+    const r2 = Math.max(0.5, 152 * S);
+    const r3 = Math.max(0.5, 96 * S);
+
+    if (pRings > 0.01) {
+      c.strokeStyle = 'rgba(14, 19, 24, 0.22)';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.arc(rCenterX, rCenterY, Math.max(0.5, r1), -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pRings);
+      c.stroke();
+
+      c.strokeStyle = COL.basalt;
+      c.lineWidth = 1.6 * S;
+      c.beginPath();
+      c.arc(rCenterX, rCenterY, Math.max(0.5, r2), Math.PI * 0.1, Math.PI * 0.1 + Math.PI * 1.55 * pRings);
+      c.stroke();
+
+      // Eccentric tilted geometric star-track ellipse
+      c.save();
+      c.translate(rCenterX, rCenterY);
+      c.rotate(-0.34);
+      c.strokeStyle = 'rgba(0, 168, 181, 0.72)';
+      c.lineWidth = 1.4 * S;
+      c.beginPath();
+      c.ellipse(0, 0, Math.max(0.5, 265 * S * pRings), Math.max(0.5, 78 * S * pRings), 0, 0, Math.PI * 2);
+      c.stroke();
+
+      // Orbiting cyan diamond star along tilted star-track
+      const starAng = -0.65 + orbitDrift * 1.6;
+      const sx = Math.cos(starAng) * 265 * S * pRings;
+      const sy = Math.sin(starAng) * 78 * S * pRings;
+      c.fillStyle = COL.cyan;
+      c.beginPath();
+      c.moveTo(sx, sy - 7 * S);
+      c.lineTo(sx + 7 * S, sy);
+      c.lineTo(sx, sy + 7 * S);
+      c.lineTo(sx - 7 * S, sy);
+      c.closePath();
+      c.fill();
+      c.restore();
+
+      // Precision Safety Orange Quadrant Arc (Winter -> New Epoch Sector)
+      c.strokeStyle = COL.orange;
+      c.lineWidth = 5 * S;
+      c.beginPath();
+      c.arc(rCenterX, rCenterY, Math.max(0.5, r2 + 12 * S), -Math.PI * 0.65 + orbitDrift * 0.25, -Math.PI * 0.65 + orbitDrift * 0.25 + Math.PI * 0.52 * pRings);
+      c.stroke();
+
+      // Inner dark geometric astrolabe cross & solid ring
+      c.strokeStyle = COL.basalt;
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(rCenterX, rCenterY, Math.max(0.5, r3 * pRings), 0, Math.PI * 2);
+      c.stroke();
+      drawCrosshair(c, rCenterX, rCenterY, 228 * S * pRings, 'rgba(14, 19, 24, 0.18)', 1);
+
+      // Precision degree ticks on outer ring
+      c.strokeStyle = 'rgba(14, 19, 24, 0.45)';
+      for (let deg = 0; deg < 360; deg += 15) {
+        if (deg / 360 > pRings) break;
+        const rad = (deg * Math.PI) / 180;
+        const len = deg % 45 === 0 ? 11 * S : 5 * S;
+        c.beginPath();
+        c.moveTo(rCenterX + Math.cos(rad) * (r1 - len), rCenterY + Math.sin(rad) * (r1 - len));
+        c.lineTo(rCenterX + Math.cos(rad) * r1, rCenterY + Math.sin(rad) * r1);
+        c.stroke();
+      }
+
+      // Center dark octagonal emblem core
+      const coreS = 22 * S * pRings;
+      chamferRectPath(c, rCenterX - coreS, rCenterY - coreS, coreS * 2, coreS * 2, 7 * S * pRings);
+      c.fillStyle = COL.basalt;
+      c.fill();
+      c.fillStyle = COL.orange;
+      c.fillRect(rCenterX - 4 * S * pRings, rCenterY - 4 * S * pRings, 8 * S * pRings, 8 * S * pRings);
+    }
+
+    // Subtle live orbital angle telemetry next to ring
+    const degVal = (128.4 + orbitDrift * 112).toFixed(1).padStart(5, '0');
+    c.fillStyle = COL.greyDark;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'top';
+    c.fillText(`ORBITAL AZIMUTH // ${degVal}°`, rCenterX + 160 * S, rCenterY - 190 * S);
+    c.fillStyle = COL.cyan;
+    c.fillText('EPOCH TRAJECTORY: NOMINAL', rCenterX + 160 * S, rCenterY - 172 * S);
+
+    // Restrained Monumental Chinese Manifesto (Cleanly anchored below orbital geometry — ZERO overlap!)
+    const manX = splitX + Math.max(54, 76 * S);
+    const manY = oy + 668 * S;
+    const manW = W - manX - Math.max(44, 60 * S);
+
+    // Top structural datum line
+    c.fillStyle = COL.basalt;
+    c.fillRect(manX, manY - 92 * S, manW * pText, 1.5 * S);
+    c.fillStyle = COL.orange;
+    c.fillRect(manX, manY - 92 * S, 76 * S * pText, 4 * S);
+
+    c.fillStyle = COL.greyDark;
+    c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    drawClippedText(c, 'MANIFESTO // TERMINAL 2027-01', manX, manY - 102 * S, pText, 'right');
+
+    // Hero Chinese Declaration: "跨越寒冬 · 抵达新纪"
+    c.fillStyle = COL.basalt;
+    const cjkSize = Math.min(Math.round(68 * S), Math.floor(manW / 10.6));
+    c.font = `900 ${cjkSize}px ${FONT.cjk}`;
+    drawClippedText(c, '跨越寒冬 · 抵达新纪', manX, manY - 12 * S, pText, 'up', 20);
+
+    // Crisp English Sub-declaration
+    c.fillStyle = COL.greyDark;
+    c.font = `700 ${Math.round(17 * S)}px ${FONT.display}`;
+    drawClippedText(c, 'CROSSING THE WINTER   //   ARRIVING AT THE NEW EPOCH', manX + 2 * S, manY + 26 * S, easeOutCubic(invLerp(0.32, 0.95, lt)), 'up');
+
+    // Bottom right restrained technical metadata row
+    const footY = oy + 792 * S;
+    c.fillStyle = 'rgba(14, 19, 24, 0.16)';
+    c.fillRect(manX, footY - 18 * S, manW, 1);
+
+    c.fillStyle = COL.greyDark;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.fillText('TERMINAL: PRTS-27', manX, footY + 4 * S);
+    c.fillText('SIGNAL: LOCKED', manX + manW * 0.36, footY + 4 * S);
+    c.fillStyle = COL.orange;
+    c.textAlign = 'right';
+    c.fillText('VECTOR: +001 YEAR', manX + manW, footY + 4 * S);
+    c.restore();
+
+    // Layer 3: Vertical Seam Tension Line & Straddling Badge
+    c.save();
+    c.fillStyle = COL.orange;
+    c.fillRect(splitX - 1.5, 0, 3, availH * pSplit);
+
+    // Straddling precision seam coordinate tag
+    chamferRectPath(c, splitX - 38 * S, oy + 96 * S, 76 * S, 24 * S, 6 * S);
+    c.fillStyle = COL.basalt;
+    c.fill();
+    c.strokeStyle = COL.orange;
+    c.lineWidth = 1.2;
+    c.stroke();
+    c.fillStyle = COL.pureWhite;
+    c.font = `700 ${Math.round(10 * S)}px ${FONT.mono}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('37 : 63', splitX, oy + 109 * S);
+
+    // Perimeter datum rail on right white side + right margin vernier index
+    const mTop = Math.max(22, 26 * S);
+    c.strokeStyle = 'rgba(14, 19, 24, 0.14)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(splitX + 18 * S, mTop);
+    c.lineTo(W - mTop, mTop);
+    c.stroke();
+
+    c.fillStyle = 'rgba(14, 19, 24, 0.48)';
+    c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'bottom';
+    c.fillText('ACT 04 // PRTS TACTICAL SPLIT', W - mTop, mTop - 5);
+
+    // Subtle architectural right-edge vernier ticks
+    c.strokeStyle = 'rgba(14, 19, 24, 0.22)';
+    for (let k = 0; k <= 8; k++) {
+      const tyTick = oy + 140 * S + k * 72 * S;
+      const len = k % 4 === 0 ? 14 * S : 6 * S;
+      c.beginPath();
+      c.moveTo(W - mTop - len, tyTick);
+      c.lineTo(W - mTop, tyTick);
+      c.stroke();
+    }
+    c.restore();
+
+    // Transition Out (27.45 – 28.0s): Mechanical Circular Iris Closing into Deep Basalt
+    if (lt > 6.45) {
+      const tp = easeInExpo(invLerp(6.45, 7.00, lt));
+      const maxR = Math.hypot(W, H) * 0.78;
+      const holeR = Math.max(0, maxR * (1 - tp));
+      c.save();
+      c.fillStyle = COL.basalt;
+      if (holeR <= 0.5) {
+        c.fillRect(0, 0, W, H);
+      } else {
+        c.beginPath();
+        c.rect(0, 0, W, H);
+        c.arc(W * 0.5, availH * 0.5, Math.max(0.5, holeR), 0, Math.PI * 2, true);
+        c.fill('evenodd');
+        if (holeR > 2) {
+          c.strokeStyle = COL.cyan;
+          c.lineWidth = 2;
+          c.beginPath();
+          c.arc(W * 0.5, availH * 0.5, Math.max(0.5, holeR), 0, Math.PI * 2);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+  }
+
+  // =========================================================================
+  // 8. ACT V (28.0 – 35.0s): 《子夜轨道跃迁》
+  //    MIDNIGHT HOHMANN TRANSFER (2026 ORBIT -> 2027 ORBIT + CALIBRATION PULSE)
+  // =========================================================================
+  function renderAct5(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+    const cx = ox + 790 * S;
+    const cy = oy + 462 * S;
+
+    // Layer 1: Deep Space Basalt Carbon + Full Polar Astrodynamics Coordinate Grid
+    c.fillStyle = COL.basalt;
+    c.fillRect(0, 0, W, H);
+
+    const pGrid = easeOutExpo(invLerp(0.0, 1.0, lt));
+    const pOrbits = easeOutQuint(invLerp(0.15, 1.40, lt));
+    // Satellite travels Hohmann Transfer Ellipse from lt=0.45s (28.45s) to rendezvous at lt=3.55s (31.55s)!
+    // At t=32.0 (lt=4.0, 0.45s post-lock) AND t=33.0 (lt=5.0), the full-screen geometric calibration pulse
+    // & rendezvous lock shine crisply in peak dramatic glory!
+    const pTransfer = easeInOutCubic(invLerp(0.45, 3.55, lt));
+    const pPulse = invLerp(3.55, 6.40, lt); // >0 after rendezvous (t >= 31.55s)
+
+    const R1 = 152 * S; // Inner Orbit: 2026
+    const R2 = 316 * S; // Outer Orbit: 2027
+
+    // Exact Hohmann Transfer Ellipse Parameters:
+    // Periapsis at (-R1, 0), Apoapsis at (+R2, 0)
+    const ellA = (R1 + R2) * 0.5;
+    const ellC = (R2 - R1) * 0.5; // center shifted right by ellC
+    const ellB = Math.sqrt(R1 * R2);
+
+    // Polar azimuth radial grid lines (every 30 deg)
+    c.save();
+    c.strokeStyle = 'rgba(37, 49, 61, 0.55)';
+    c.lineWidth = 1;
+    const maxGridR = 640 * S * pGrid;
+    for (let deg = 0; deg < 360; deg += 30) {
+      const rad = (deg * Math.PI) / 180;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(rad) * 56 * S, cy + Math.sin(rad) * 56 * S);
+      c.lineTo(cx + Math.cos(rad) * maxGridR, cy + Math.sin(rad) * maxGridR);
+      c.stroke();
+
+      // Azimuth degree annotations on outer ring (skip 000° where Rendezvous callout sits)
+      if (pGrid > 0.65 && deg % 60 === 0 && deg !== 0) {
+        const lx = cx + Math.cos(rad) * (R2 + 46 * S);
+        const ly = cy + Math.sin(rad) * (R2 + 46 * S);
+        c.fillStyle = 'rgba(138, 149, 160, 0.55)';
+        c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(`${deg.toString().padStart(3, '0')}°`, lx, ly);
+      }
+    }
+
+    // Subtle outer polar reference circles
+    if (pGrid > 0.01) {
+      [234, 395, 485].forEach(rad => {
+        c.strokeStyle = 'rgba(37, 49, 61, 0.42)';
+        c.beginPath();
+        c.arc(cx, cy, Math.max(0.5, rad * S * pGrid), 0, Math.PI * 2);
+        c.stroke();
+      });
+    }
+
+    // Central Geometric Epoch Core (Crisp architectural hatched disc, ZERO blurry glow)
+    const coreR = 44 * S * pOrbits;
+    if (coreR > 0.5) {
+      c.fillStyle = COL.basaltMid;
+      c.beginPath();
+      c.arc(cx, cy, Math.max(0.5, coreR), 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = COL.titanium;
+      c.lineWidth = 1.6 * S;
+      c.stroke();
+      // Hatched inner precision parallels (defended against negative radius at t=28.0!)
+      const innerCoreR = coreR - 4 * S;
+      if (innerCoreR > 0.5) {
+        c.save();
+        c.beginPath();
+        c.arc(cx, cy, Math.max(0.5, innerCoreR), 0, Math.PI * 2);
+        c.clip();
+        c.strokeStyle = 'rgba(0, 168, 181, 0.42)';
+        c.lineWidth = 1;
+        for (let dy = -coreR; dy <= coreR; dy += 8 * S) {
+          c.beginPath();
+          c.moveTo(cx - coreR, cy + dy);
+          c.lineTo(cx + coreR, cy + dy);
+          c.stroke();
+        }
+        c.restore();
+      }
+    }
+    drawCrosshair(c, cx, cy, 14 * S, COL.orange, 1.5);
+
+    // Layer 2A: Inner Orbit — 2026 (Cool Grey segmented precision ring)
+    if (pOrbits > 0.005) {
+      c.strokeStyle = COL.grey;
+      c.lineWidth = 1.6 * S;
+      c.setLineDash([10 * S, 6 * S]);
+      c.beginPath();
+      c.arc(cx, cy, Math.max(0.5, R1), Math.PI, Math.PI + Math.PI * 2 * pOrbits);
+      c.stroke();
+      c.setLineDash([]);
+
+      // Layer 2B: Outer Orbit — 2027 (Crisp Titanium White double-rail + cyan precision ticks)
+      c.strokeStyle = COL.pureWhite;
+      c.lineWidth = 2.2 * S;
+      c.beginPath();
+      c.arc(cx, cy, Math.max(0.5, R2), 0, Math.PI * 2 * pOrbits);
+      c.stroke();
+
+      c.strokeStyle = 'rgba(236, 238, 240, 0.22)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(cx, cy, Math.max(0.5, R2 + 8 * S), 0, Math.PI * 2 * pOrbits);
+      c.stroke();
+    }
+
+    // Precision cyan graduation ticks on 2027 outer orbit
+    c.strokeStyle = COL.cyan;
+    c.lineWidth = 1.2 * S;
+    for (let deg = 0; deg < 360; deg += 10) {
+      if (deg / 360 > pOrbits) break;
+      const rad = (deg * Math.PI) / 180;
+      const len = deg % 30 === 0 ? 10 * S : 4 * S;
+      c.beginPath();
+      c.moveTo(cx + Math.cos(rad) * (R2 - len), cy + Math.sin(rad) * (R2 - len));
+      c.lineTo(cx + Math.cos(rad) * R2, cy + Math.sin(rad) * R2);
+      c.stroke();
+    }
+
+    // Layer 2C: Hohmann Transfer Ellipse (Predicted full dotted path + Active Orange Burn Arc)
+    const ellCenterX = cx + ellC;
+    c.strokeStyle = 'rgba(255, 77, 0, 0.28)';
+    c.lineWidth = 1.2 * S;
+    c.setLineDash([5 * S, 6 * S]);
+    c.beginPath();
+    c.ellipse(ellCenterX, cy, Math.max(0.5, ellA), Math.max(0.5, ellB), 0, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+
+    // Active Safety-Orange Transfer Trajectory Arc (Upper semi-ellipse: angle PI -> 2*PI)
+    // Angle theta goes from Math.PI (left periapsis) clockwise through 1.5*Math.PI (top) to 2*Math.PI (right apoapsis!)
+    const startTheta = Math.PI;
+    const endTheta = Math.PI + Math.PI * pTransfer;
+
+    if (pTransfer > 0.002) {
+      c.strokeStyle = COL.orange;
+      c.lineWidth = 3.8 * S;
+      c.beginPath();
+      const segs = 90;
+      for (let k = 0; k <= segs; k++) {
+        const th = lerp(startTheta, endTheta, k / segs);
+        const px = ellCenterX + Math.cos(th) * ellA;
+        const py = cy + Math.sin(th) * ellB;
+        if (k === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+
+      // Secondary parallel cyan velocity-envelope arc slightly outside transfer trajectory
+      c.strokeStyle = COL.cyan;
+      c.lineWidth = 1.4 * S;
+      c.beginPath();
+      for (let k = 0; k <= segs; k++) {
+        const th = lerp(startTheta, endTheta, k / segs);
+        const px = ellCenterX + Math.cos(th) * (ellA + 12 * S);
+        const py = cy + Math.sin(th) * (ellB + 12 * S);
+        if (k === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.stroke();
+    }
+
+    // Periapsis Ignition Node (2026 Orbit, Left)
+    const p1x = cx - R1;
+    const p1y = cy;
+    c.fillStyle = COL.titanium;
+    c.fillRect(p1x - 4 * S, p1y - 4 * S, 8 * S, 8 * S);
+    c.strokeStyle = COL.cyan;
+    c.lineWidth = 1.4 * S;
+    // Delta-V1 tangent arrow pointing up at periapsis
+    c.beginPath();
+    c.moveTo(p1x, p1y);
+    c.lineTo(p1x, p1y - 62 * S * pOrbits);
+    c.moveTo(p1x - 5 * S, p1y - 52 * S * pOrbits);
+    c.lineTo(p1x, p1y - 62 * S * pOrbits);
+    c.lineTo(p1x + 5 * S, p1y - 52 * S * pOrbits);
+    c.stroke();
+
+    c.fillStyle = COL.grey;
+    c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    c.fillText('ΔV₁ BURN // 2026', p1x - 16 * S, p1y - 24 * S);
+    c.fillStyle = COL.cyan;
+    c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+    c.fillText('PERIAPSIS 23:59:55', p1x - 16 * S, p1y - 6 * S);
+
+    // Apoapsis Rendezvous Target Node (2027 Orbit, Right)
+    const p2x = cx + R2;
+    const p2y = cy;
+    c.strokeStyle = pPulse > 0 ? COL.orange : COL.pureWhite;
+    c.lineWidth = 1.6 * S;
+    c.strokeRect(p2x - 9 * S, p2y - 9 * S, 18 * S, 18 * S);
+    drawCrosshair(c, p2x, p2y, 18 * S, pPulse > 0 ? COL.orange : COL.cyan, 1.2);
+
+    // Delta-V2 tangent circularization arrow pointing down at apoapsis
+    c.strokeStyle = COL.orange;
+    c.lineWidth = 1.6 * S;
+    c.beginPath();
+    c.moveTo(p2x, p2y);
+    c.lineTo(p2x, p2y + 68 * S * pOrbits);
+    c.moveTo(p2x - 5 * S, p2y + 58 * S * pOrbits);
+    c.lineTo(p2x, p2y + 68 * S * pOrbits);
+    c.lineTo(p2x + 5 * S, p2y + 58 * S * pOrbits);
+    c.stroke();
+
+    c.fillStyle = COL.pureWhite;
+    c.font = `700 ${Math.round(12 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.fillText('RENDEZVOUS // 2027.01', p2x + 24 * S, p2y - 10 * S);
+    c.fillStyle = COL.orange;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.fillText('ΔV₂ CIRCULARIZE [00:00:00]', p2x + 24 * S, p2y + 10 * S);
+
+    // Active Satellite Craft Point + Dynamic Velocity Tangent Vector
+    const satX = ellCenterX + Math.cos(endTheta) * ellA;
+    const satY = cy + Math.sin(endTheta) * ellB;
+
+    // Exact tangent direction on ellipse: (-a sin th, b cos th)
+    const txRaw = -ellA * Math.sin(endTheta);
+    const tyRaw = ellB * Math.cos(endTheta);
+    const tMag = Math.hypot(txRaw, tyRaw) || 1;
+    const txU = txRaw / tMag;
+    const tyU = tyRaw / tMag;
+
+    // Velocity vector arrow attached to satellite
+    const vLen = 74 * S;
+    c.strokeStyle = COL.cyan;
+    c.lineWidth = 2 * S;
+    c.beginPath();
+    c.moveTo(satX, satY);
+    c.lineTo(satX + txU * vLen, satY + tyU * vLen);
+    c.stroke();
+    // Arrowhead
+    c.fillStyle = COL.cyan;
+    c.beginPath();
+    c.moveTo(satX + txU * (vLen + 8 * S), satY + tyU * (vLen + 8 * S));
+    c.lineTo(satX + txU * (vLen - 4 * S) - tyU * 4.5 * S, satY + tyU * (vLen - 4 * S) + txU * 4.5 * S);
+    c.lineTo(satX + txU * (vLen - 4 * S) + tyU * 4.5 * S, satY + tyU * (vLen - 4 * S) - txU * 4.5 * S);
+    c.closePath();
+    c.fill();
+
+    // Radial radius vector line from Epoch Core to Satellite
+    c.strokeStyle = 'rgba(236, 238, 240, 0.35)';
+    c.lineWidth = 1;
+    c.setLineDash([4 * S, 4 * S]);
+    c.beginPath();
+    c.moveTo(cx, cy);
+    c.lineTo(satX, satY);
+    c.stroke();
+    c.setLineDash([]);
+
+    // Satellite Razor-Sharp Safety-Orange Diamond Reticle
+    c.fillStyle = COL.orange;
+    c.beginPath();
+    c.moveTo(satX, satY - 10 * S);
+    c.lineTo(satX + 10 * S, satY);
+    c.lineTo(satX, satY + 10 * S);
+    c.lineTo(satX - 10 * S, satY);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = COL.pureWhite;
+    c.lineWidth = 1.6 * S;
+    c.beginPath();
+    c.arc(satX, satY, Math.max(0.5, 17 * S), 0, Math.PI * 2);
+    c.stroke();
+
+    // =======================================================================
+    // FULL-SCREEN GEOMETRIC CALIBRATION PULSE AT RENDEZVOUS (t >= 31.55s!)
+    // ZERO blurry glow — razor-sharp expanding vector rings & alignment hairlines!
+    // =======================================================================
+    if (pPulse > 0.001) {
+      const pe1 = easeOutExpo(clamp(pPulse * 1.15));
+      const pe2 = easeOutQuint(clamp((pPulse - 0.08) * 1.15));
+      const fade1 = clamp(1.15 - pPulse * 0.72, 0.18, 1);
+
+      c.save();
+      // Expanding hard-edge safety-orange primary calibration ring
+      c.strokeStyle = `rgba(255, 77, 0, ${fade1.toFixed(2)})`;
+      c.lineWidth = 2.6 * S;
+      c.beginPath();
+      c.arc(p2x, p2y, Math.max(0.5, 24 * S + 760 * S * pe1), 0, Math.PI * 2);
+      c.stroke();
+
+      // Secondary precision cyan octagonal calibration frame expanding from rendezvous
+      if (pe2 > 0) {
+        const octR = 20 * S + 480 * S * pe2;
+        c.strokeStyle = `rgba(0, 168, 181, ${(fade1 * 0.85).toFixed(2)})`;
+        c.lineWidth = 1.6 * S;
+        c.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const ang = (i * Math.PI) / 4 + Math.PI / 8;
+          const oxp = p2x + Math.cos(ang) * octR;
+          const oyp = p2y + Math.sin(ang) * octR;
+          if (i === 0) c.moveTo(oxp, oyp); else c.lineTo(oxp, oyp);
+        }
+        c.closePath();
+        c.stroke();
+      }
+
+      // Full-screen surgical alignment hairlines snapping through rendezvous point (p2x, p2y)
+      const lineAlpha = clamp(1.0 - pPulse * 0.45, 0.35, 1);
+      c.strokeStyle = `rgba(255, 77, 0, ${(lineAlpha * 0.75).toFixed(2)})`;
+      c.lineWidth = 1.2 * S;
+      c.beginPath();
+      c.moveTo(0, p2y); c.lineTo(W, p2y);
+      c.moveTo(p2x, 0); c.lineTo(p2x, availH);
+      c.stroke();
+
+      // Inner locked geometric brackets snapping around rendezvous
+      const brkS = lerp(120, 44, easeOutExpo(clamp(pPulse * 2.2))) * S;
+      drawBracket(c, p2x - brkS, p2y - brkS, brkS * 2, brkS * 2, 16 * S, COL.pureWhite, 2 * S);
+
+      // Architectural "ORBIT LOCKED // 2027.01.01 00:00:00" lock banner (Bottom-Right)
+      const lockP = easeOutExpo(invLerp(3.58, 4.10, lt));
+      const bx = ox + 1110 * S;
+      const by = oy + 720 * S;
+      c.save();
+      c.beginPath();
+      c.rect(bx, by, 430 * S * lockP, 86 * S);
+      c.clip();
+      chamferRectPath(c, bx, by, 430 * S, 82 * S, 18 * S, [1, 0, 1, 0]);
+      c.fillStyle = COL.orange;
+      c.fill();
+      c.fillStyle = COL.basalt;
+      c.font = `700 ${Math.round(24 * S)}px ${FONT.displayHeavy}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillText('ORBIT LOCKED // 2027', bx + 24 * S, by + 40 * S);
+      c.fillStyle = COL.pureWhite;
+      c.font = `700 ${Math.round(12 * S)}px ${FONT.mono}`;
+      c.fillText('EPOCH 2027.01.01 00:00:00.000 UTC', bx + 24 * S, by + 64 * S);
+      c.restore();
+      c.restore();
+    }
+
+    // Layer 3: Top-Left Astrodynamics Header & Live Orbital Telemetry Readout
+    const titleP = easeOutExpo(invLerp(0.15, 1.15, lt));
+    c.fillStyle = COL.orange;
+    c.fillRect(ox + 68 * S, oy + 82 * S, 48 * S * titleP, 3 * S);
+    c.fillStyle = COL.grey;
+    c.font = `700 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    drawClippedText(c, 'ASTRODYNAMICS // HOHMANN TRANSFER', ox + 128 * S, oy + 87 * S, titleP, 'right');
+
+    c.fillStyle = COL.pureWhite;
+    c.font = `900 ${Math.round(48 * S)}px ${FONT.cjk}`;
+    drawClippedText(c, '子夜轨道跃迁', ox + 66 * S, oy + 146 * S, titleP, 'up', 16);
+
+    // Live deterministic orbital telemetry column (Bottom-Left)
+    const radiusAU = lerp(1.000, 1.618, pTransfer).toFixed(3);
+    const dvVal = lerp(0.000, 2.027, pTransfer).toFixed(3);
+    const countdownSec = Math.max(0, 3.55 - lt);
+    const cdText = countdownSec > 0.01 ? `T-00:0${countdownSec.toFixed(2)}` : 'T+00:00.00 // LOCK';
+
+    // Top-Right Astrodynamics Spec Readout (balances top-left title cleanly)
+    c.save();
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'alphabetic';
+    c.fillText('TRANSFER ELLIPSE // ECC 0.350', ox + 1532 * S, oy + 92 * S);
+    c.fillStyle = COL.cyan;
+    c.fillText('SEMI-MAJOR AXIS: 1.309 AU', ox + 1532 * S, oy + 112 * S);
+    c.fillStyle = pPulse > 0 ? COL.orange : COL.grey;
+    c.fillText(pPulse > 0 ? 'PHASE LOCK: 100.0% VERIFIED' : 'PHASE LOCK: ACQUIRING', ox + 1532 * S, oy + 132 * S);
+    c.restore();
+
+    const lx = ox + 68 * S;
+    const ly = oy + 684 * S;
+    c.fillStyle = COL.grey;
+    c.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+    c.fillText('ORBITAL RADIUS', lx, ly);
+    c.fillText('DELTA-V APPLIED', lx, ly + 46 * S);
+    c.fillText('MIDNIGHT CLOCK', lx, ly + 92 * S);
+
+    c.fillStyle = COL.pureWhite;
+    c.font = `700 ${Math.round(20 * S)}px ${FONT.mono}`;
+    c.fillText(`${radiusAU} AU`, lx, ly + 22 * S);
+    c.fillStyle = COL.cyan;
+    c.fillText(`+${dvVal} KM/S`, lx, ly + 68 * S);
+    c.fillStyle = countdownSec <= 0.01 ? COL.orange : COL.pureWhite;
+    c.fillText(cdText, lx, ly + 114 * S);
+
+    // Orbit labels tucked cleanly on left/top without crowding
+    c.fillStyle = COL.grey;
+    c.font = `700 ${Math.round(12 * S)}px ${FONT.mono}`;
+    c.textAlign = 'center';
+    c.fillText('ORBIT A // 2026', cx, cy + R1 + 20 * S);
+    c.fillStyle = COL.pureWhite;
+    c.fillText('ORBIT B // 2027', cx, cy + R2 + 24 * S);
+
+    drawPerimeterTelemetry(c, st, true, 'ACT 05 // HOHMANN TRANSFER', pPulse > 0 ? 'STATUS: ORBIT LOCKED' : 'TRANSFER: IN PROGRESS', pGrid);
+    c.restore();
+
+    // Transition Out (34.88 – 35.0s): Crisp 2-frame High-Speed Orange Registration Shutter Cut
+    if (lt > 6.86) {
+      const tp = invLerp(6.86, 7.00, lt);
+      c.fillStyle = tp < 0.55 ? COL.orange : COL.basalt;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+
+  // =========================================================================
+  // 9. ACT VI (35.0 – 42.0s): 《高速标识快剪》
+  //    4 HIGH-FASHION INDUSTRIAL BRAND VI PLATES (1.75s EACH!)
+  //    Plate 0: 冬至  |  Plate 1: 平安夜  |  Plate 2: 岁除  |  Plate 3: 元日
+  // =========================================================================
+  function renderAct6(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+    const plateDur = 1.75;
+    const pIdx = Math.min(3, Math.floor(lt / plateDur));
+    const pt = lt - pIdx * plateDur; // [0, 1.75]
+
+    const pIn = easeOutExpo(invLerp(0.0, 0.28, pt));
+    const pSub = easeOutQuint(invLerp(0.10, 0.42, pt));
+    const pDrift = invLerp(0.28, 1.60, pt);
+
+    const cx = ox + 510 * S;
+    const cy = oy + 455 * S;
+
+    if (pIdx === 0) {
+      // =====================================================================
+      // PLATE 1 (35.00 – 36.75s): 冬至 // WINTER SOLSTICE (Dark Basalt + Cyan)
+      // =====================================================================
+      c.fillStyle = COL.basalt;
+      c.fillRect(0, 0, W, H);
+
+      // Architectural background diagonal band
+      c.fillStyle = COL.basaltMid;
+      c.beginPath();
+      c.moveTo(ox + 920 * S, 0);
+      c.lineTo(W, 0);
+      c.lineTo(W, H);
+      c.lineTo(ox + 760 * S, H);
+      c.closePath();
+      c.fill();
+
+      // Hero VI Symbol: 23.4 deg Axial-Tilt Solstice Sundial Emblem
+      const R = Math.max(0.5, 225 * S * pIn);
+      if (pIn > 0.005) {
+        c.save();
+        c.translate(cx, cy);
+        c.rotate((-23.4 * Math.PI) / 180 + pDrift * 0.04);
+
+        // Upper hemisphere: solid titanium white
+        c.fillStyle = COL.pureWhite;
+        c.beginPath();
+        c.arc(0, 0, Math.max(0.5, R), Math.PI, Math.PI * 2);
+        c.closePath();
+        c.fill();
+
+        // Lower hemisphere: precision parallel cyan & slate night bars
+        c.save();
+        c.beginPath();
+        c.arc(0, 0, Math.max(0.5, R), 0, Math.PI);
+        c.closePath();
+        c.clip();
+        for (let y = 10 * S; y < R; y += 18 * S) {
+          c.fillStyle = y < R * 0.42 ? COL.cyan : COL.greyDark;
+          c.fillRect(-R, y, R * 2, 8 * S);
+        }
+        c.restore();
+
+        // Piercing meridian axis rod
+        c.fillStyle = COL.cyan;
+        c.fillRect(-2 * S, -R - 64 * S, 4 * S, (R + 64 * S) * 2);
+        c.fillStyle = COL.orange;
+        c.fillRect(-10 * S, -10 * S, 20 * S, 20 * S);
+        c.restore();
+      }
+
+      // Right Editorial VI Typography
+      const tx = ox + 870 * S;
+      c.fillStyle = COL.cyan;
+      c.font = `700 ${Math.round(14 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillText('SIGNAGE 01 / 04  //  AXIAL TILT 23.4°', tx, oy + 286 * S);
+
+      c.fillStyle = COL.pureWhite;
+      c.font = `900 ${Math.round(168 * S)}px ${FONT.cjk}`;
+      drawClippedText(c, '冬至', tx - 8 * S, oy + 468 * S, pIn, 'up', 26);
+
+      c.fillStyle = COL.cyan;
+      c.fillRect(tx, oy + 506 * S, 540 * S * pSub, 3 * S);
+      c.fillStyle = COL.titanium;
+      c.font = `700 ${Math.round(30 * S)}px ${FONT.display}`;
+      drawClippedText(c, 'WINTER SOLSTICE // MINIMUM LIGHT', tx, oy + 556 * S, pSub, 'up');
+      drawBarcodeH(c, tx, oy + 596 * S, 320 * S, 34 * S, 3501, COL.titanium, COL.cyan, pSub);
+
+      drawPerimeterTelemetry(c, st, true, 'ACT 06 // VI MONTAGE [01/04]', 'PLATE: SOLSTICE', 1);
+
+    } else if (pIdx === 1) {
+      // =====================================================================
+      // PLATE 2 (36.75 – 38.50s): 平安夜 // SILENT EVE (Titanium White + Orange)
+      // =====================================================================
+      c.fillStyle = COL.titanium;
+      c.fillRect(0, 0, W, H);
+
+      // Subtle architectural left margin block
+      c.fillStyle = COL.titaniumMid;
+      c.fillRect(0, 0, ox + 110 * S, H);
+
+      // Hero VI Symbol: Swiss-Industrial 8-Point Beacon Star + Silence Calibration Bars
+      c.save();
+      c.translate(cx, cy);
+      c.rotate(pDrift * 0.08);
+      const armL = 235 * S * pIn;
+      const armW = 24 * S;
+
+      // 4 intersecting chamfered basalt monolith arms
+      for (let i = 0; i < 4; i++) {
+        c.save();
+        c.rotate((i * Math.PI) / 4);
+        c.fillStyle = i % 2 === 0 ? COL.basalt : COL.greyDark;
+        const len = i % 2 === 0 ? armL : armL * 0.72;
+        const w = i % 2 === 0 ? armW : armW * 0.65;
+        c.fillRect(-len, -w * 0.5, len * 2, w);
+        c.restore();
+      }
+      // Hollow titanium octagon aperture + safety-orange beacon core
+      chamferRectPath(c, -64 * S, -64 * S, 128 * S, 128 * S, 24 * S);
+      c.fillStyle = COL.titanium;
+      c.fill();
+      chamferRectPath(c, -36 * S, -36 * S, 72 * S, 72 * S, 14 * S);
+      c.fillStyle = COL.orange;
+      c.fill();
+      c.fillStyle = COL.pureWhite;
+      c.fillRect(-10 * S, -10 * S, 20 * S, 20 * S);
+      c.restore();
+
+      // Right Editorial VI Typography
+      const tx = ox + 845 * S;
+      c.fillStyle = COL.orange;
+      c.font = `700 ${Math.round(14 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillText('SIGNAGE 02 / 04  //  ACOUSTIC FLOOR 0.0 dB', tx, oy + 286 * S);
+
+      c.fillStyle = COL.basalt;
+      c.font = `900 ${Math.round(142 * S)}px ${FONT.cjk}`;
+      drawClippedText(c, '平安夜', tx - 6 * S, oy + 458 * S, pIn, 'up', 26);
+
+      c.fillStyle = COL.basalt;
+      c.fillRect(tx, oy + 506 * S, 570 * S * pSub, 3 * S);
+      c.fillStyle = COL.orange;
+      c.fillRect(tx, oy + 506 * S, 110 * S * pSub, 5 * S);
+      c.fillStyle = COL.basalt;
+      c.font = `700 ${Math.round(30 * S)}px ${FONT.display}`;
+      drawClippedText(c, 'SILENT EVE // ZERO-NOISE BEACON', tx, oy + 556 * S, pSub, 'up');
+
+      // Precision acoustic flatline ticks
+      for (let i = 0; i < 24; i++) {
+        const h = (i % 6 === 0 ? 28 : 10) * S;
+        c.fillStyle = i === 12 ? COL.orange : COL.basalt;
+        c.fillRect(tx + i * 16 * S, oy + 610 * S - h * 0.5, 4 * S, h);
+      }
+
+      drawPerimeterTelemetry(c, st, false, 'ACT 06 // VI MONTAGE [02/04]', 'PLATE: SILENT EVE', 1);
+
+    } else if (pIdx === 2) {
+      // =====================================================================
+      // PLATE 3 (38.50 – 40.25s): 岁除 // THRESHOLD (FULL-BLEED SAFETY ORANGE!)
+      // =====================================================================
+      c.fillStyle = COL.orange;
+      c.fillRect(0, 0, W, H);
+
+      // Hero VI Symbol: Brutalist Twin-Gate Shear Monoliths parting to reveal White Meridian Slit
+      const gap = (24 + pDrift * 28) * S;
+      const bw = 180 * S * pIn;
+      const bh = 420 * S * pIn;
+
+      c.save();
+      c.translate(cx, cy);
+      // Left black chamfered gate block
+      chamferRectPath(c, -gap - bw, -bh * 0.5, bw, bh, 46 * S, [1, 0, 0, 1]);
+      c.fillStyle = COL.basalt;
+      c.fill();
+      // Right black chamfered gate block
+      chamferRectPath(c, gap, -bh * 0.5, bw, bh, 46 * S, [0, 1, 1, 0]);
+      c.fillStyle = COL.basalt;
+      c.fill();
+      // Pure Titanium White vertical meridian threshold beam in the center slit
+      c.fillStyle = COL.pureWhite;
+      c.fillRect(-gap * 0.42, -bh * 0.62, gap * 0.84, bh * 1.24);
+      // High-contrast stencil numerals inside gates
+      c.fillStyle = COL.pureWhite;
+      c.font = `700 ${Math.round(52 * S)}px ${FONT.displayHeavy}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('12', -gap - bw * 0.5, 0);
+      c.fillText('31', gap + bw * 0.5, 0);
+      c.restore();
+
+      // Right Editorial VI Typography (Black & Pure White on International Safety Orange!)
+      const tx = ox + 865 * S;
+      c.fillStyle = COL.basalt;
+      c.font = `700 ${Math.round(14 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillText('SIGNAGE 03 / 04  //  FINAL GATE 23:59', tx, oy + 286 * S);
+
+      c.fillStyle = COL.basalt;
+      c.font = `900 ${Math.round(168 * S)}px ${FONT.cjk}`;
+      drawClippedText(c, '岁除', tx - 8 * S, oy + 468 * S, pIn, 'up', 26);
+
+      c.fillStyle = COL.pureWhite;
+      c.fillRect(tx, oy + 506 * S, 540 * S * pSub, 4 * S);
+      c.fillStyle = COL.pureWhite;
+      c.font = `700 ${Math.round(30 * S)}px ${FONT.display}`;
+      drawClippedText(c, 'YEAR-END THRESHOLD // GATE OPEN', tx, oy + 556 * S, pSub, 'up');
+      drawHazardStripes(c, tx, oy + 596 * S, 360 * S * pSub, 24 * S, 14 * S, COL.basalt);
+
+      drawPerimeterTelemetry(c, st, false, 'ACT 06 // VI MONTAGE [03/04]', 'PLATE: THRESHOLD', 1);
+
+    } else {
+      // =====================================================================
+      // PLATE 4 (40.25 – 42.00s): 元日 // EPOCH ONE (Deep Basalt + Orange Dawn)
+      // =====================================================================
+      c.fillStyle = COL.basalt;
+      c.fillRect(0, 0, W, H);
+
+      // Hero VI Symbol: Rising Geometric Safety-Orange Horizon Disc + 3 Cyan Orbital Arcs
+      const riseOffset = (1 - pIn) * 90 * S - pDrift * 12 * S;
+      const horizonY = cy + 36 * S;
+      const sunR = 178 * S;
+
+      // Clipped rising semi-disc above datum bar
+      c.save();
+      c.beginPath();
+      c.rect(cx - 260 * S, oy + 120 * S, 520 * S, horizonY - (oy + 120 * S));
+      c.clip();
+      c.fillStyle = COL.orange;
+      c.beginPath();
+      c.arc(cx, horizonY + riseOffset, Math.max(0.5, sunR), 0, Math.PI * 2);
+      c.fill();
+      // Crisp horizontal precision slice lines near top of rising disc (architectural shutter look)
+      c.fillStyle = COL.basalt;
+      c.fillRect(cx - sunR, horizonY - 128 * S + riseOffset, sunR * 2, 5 * S);
+      c.fillRect(cx - sunR, horizonY - 102 * S + riseOffset, sunR * 2, 3 * S);
+      c.restore();
+
+      // Razor-sharp Titanium White Horizon Datum Bar
+      c.fillStyle = COL.pureWhite;
+      c.fillRect(cx - 245 * S * pIn, horizonY, 490 * S * pIn, 6 * S);
+
+      // 3 Ascending Precision Cyan Orbital Reflection Arcs below datum
+      if (pSub > 0.01) {
+        [62, 108, 154].forEach((rr, idx) => {
+          c.strokeStyle = idx === 0 ? COL.cyan : 'rgba(0, 168, 181, 0.55)';
+          c.lineWidth = (2.4 - idx * 0.5) * S;
+          c.beginPath();
+          c.arc(cx, horizonY + 12 * S, Math.max(0.5, rr * S * pSub), 0.12 * Math.PI, 0.88 * Math.PI);
+          c.stroke();
+        });
+      }
+
+      // Right Editorial VI Typography
+      const tx = ox + 865 * S;
+      c.fillStyle = COL.orange;
+      c.font = `700 ${Math.round(14 * S)}px ${FONT.mono}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillText('SIGNAGE 04 / 04  //  EPOCH 2027.01.01', tx, oy + 286 * S);
+
+      c.fillStyle = COL.pureWhite;
+      c.font = `900 ${Math.round(168 * S)}px ${FONT.cjk}`;
+      drawClippedText(c, '元日', tx - 8 * S, oy + 468 * S, pIn, 'up', 26);
+
+      c.fillStyle = COL.orange;
+      c.fillRect(tx, oy + 506 * S, 540 * S * pSub, 3 * S);
+      c.fillStyle = COL.cyan;
+      c.font = `700 ${Math.round(30 * S)}px ${FONT.display}`;
+      drawClippedText(c, 'FIRST LIGHT // NEW EPOCH INITIALIZED', tx, oy + 556 * S, pSub, 'up');
+      drawBarcodeH(c, tx, oy + 596 * S, 340 * S, 34 * S, 4207, COL.pureWhite, COL.orange, pSub);
+
+      drawPerimeterTelemetry(c, st, true, 'ACT 06 // VI MONTAGE [04/04]', 'PLATE: EPOCH ONE', 1);
+    }
+
+    // Crisp mechanical shutter wipe at end of each plate (last 0.14s)
+    if (pt > plateDur - 0.14) {
+      const wp = easeInExpo(invLerp(plateDur - 0.14, plateDur, pt));
+      const wipeColor = pIdx === 3 ? COL.titanium : (pIdx === 1 ? COL.orange : COL.basalt);
+      c.fillStyle = wipeColor;
+      c.fillRect(0, 0, W * wp, H);
+      c.fillStyle = COL.pureWhite;
+      c.fillRect(W * wp - 3, 0, 3, H);
+    }
+  }
+
+  // =========================================================================
+  // 10. ACT VII (42.0 – 48.0s): 《协议达成 · 钛白终帧》
+  //     PROTOCOL COMPLETE // TITANIUM MONUMENT FINALE
+  //     (Generous breathing space Ma; locked museum-grade frame by t=43.5s!)
+  // =========================================================================
+  function renderAct7(c, st, lt) {
+    const { W, H, availH, S, ox, oy } = st;
+    const cx = ox + 800 * S;
+    const emblemY = oy + 318 * S;
+
+    // Layer 1: Immaculate High-Key Industrial Titanium White
+    c.fillStyle = COL.titanium;
+    c.fillRect(0, 0, W, H);
+
+    const pFrame = easeOutExpo(invLerp(0.0, 0.95, lt));
+    const pEmblem = easeOutQuint(invLerp(0.25, 1.35, lt));
+    const pTitle = easeOutQuint(invLerp(0.55, 1.48, lt));
+    const pSub = easeOutCubic(invLerp(0.85, 1.65, lt));
+    // Subtle crystalline alignment settle from 1.4s -> 2.4s, then serene noble stillness!
+    const pSettle = easeOutCubic(invLerp(1.35, 2.40, lt));
+
+    // Delicate museum-poster inset chamfered border frame (generous negative space!)
+    const padX = Math.max(40, 56 * S);
+    const padY = Math.max(36, 46 * S);
+    const fw = W - padX * 2;
+    const fh = availH - padY * 2;
+
+    c.save();
+    chamferRectPath(c, padX, padY, fw, fh, 26 * S);
+    c.strokeStyle = 'rgba(14, 19, 24, 0.18)';
+    c.lineWidth = 1;
+    c.stroke();
+
+    // Cardinal midpoint hairlines & crosshairs (ultra-clean print registration)
+    drawCrosshair(c, cx, padY, 9 * S, COL.basalt, 1.2);
+    drawCrosshair(c, cx, padY + fh, 9 * S, COL.basalt, 1.2);
+    drawCrosshair(c, padX, availH * 0.5, 9 * S, COL.basalt, 1.2);
+    drawCrosshair(c, padX + fw, availH * 0.5, 9 * S, COL.basalt, 1.2);
+
+    // Subtle vertical center datum axis (faint hairlines only above & below hero composition)
+    c.strokeStyle = 'rgba(138, 149, 160, 0.28)';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(cx, padY + 14 * S);
+    c.lineTo(cx, emblemY - 146 * S);
+    c.stroke();
+
+    // Layer 2: Central Black-and-Orange Dual-Tone Geometric Monument Badge
+    c.save();
+    c.translate(cx, emblemY);
+
+    // Outer precision orbital calibration ring with subtle settling vernier arc
+    const outerR = Math.max(0.5, 128 * S);
+    if (pFrame > 0.005) {
+      c.strokeStyle = 'rgba(14, 19, 24, 0.20)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.arc(0, 0, Math.max(0.5, outerR), -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pFrame);
+      c.stroke();
+    }
+
+    // Delicate settling precision cyan arc & orange cardinal index
+    const settleAng = (1 - pSettle) * -0.22;
+    c.strokeStyle = COL.cyan;
+    c.lineWidth = 2 * S;
+    c.beginPath();
+    c.arc(0, 0, Math.max(0.5, outerR + 9 * S), -Math.PI * 0.75 + settleAng, -Math.PI * 0.25 + settleAng);
+    c.stroke();
+    c.beginPath();
+    c.arc(0, 0, Math.max(0.5, outerR + 9 * S), Math.PI * 0.25 + settleAng, Math.PI * 0.75 + settleAng);
+    c.stroke();
+
+    // Octagonal chamfered framing plate
+    const plateS = 96 * S * pEmblem;
+    chamferRectPath(c, -plateS, -plateS, plateS * 2, plateS * 2, 28 * S * pEmblem);
+    c.strokeStyle = COL.basalt;
+    c.lineWidth = 2 * S;
+    c.stroke();
+
+    // Sculptural Black-and-Orange Architectural Monogram inside octagon
+    if (pEmblem > 0.05) {
+      const s = pEmblem;
+      // Left-Top Deep Basalt Carbon Architectural Chevron-Arch
+      c.fillStyle = COL.basalt;
+      c.beginPath();
+      c.moveTo(-66 * S * s, 54 * S * s);
+      c.lineTo(-66 * S * s, -22 * S * s);
+      c.lineTo(-18 * S * s, -70 * S * s);
+      c.lineTo(54 * S * s, -70 * S * s);
+      c.lineTo(18 * S * s, -34 * S * s);
+      c.lineTo(-10 * S * s, -34 * S * s);
+      c.lineTo(-30 * S * s, -14 * S * s);
+      c.lineTo(-30 * S * s, 54 * S * s);
+      c.closePath();
+      c.fill();
+
+      // Right-Bottom International Safety Orange Faceted Prism / Counter-Monolith
+      c.fillStyle = COL.orange;
+      c.beginPath();
+      c.moveTo(66 * S * s, -54 * S * s);
+      c.lineTo(66 * S * s, 22 * S * s);
+      c.lineTo(18 * S * s, 70 * S * s);
+      c.lineTo(-54 * S * s, 70 * S * s);
+      c.lineTo(-18 * S * s, 34 * S * s);
+      c.lineTo(10 * S * s, 34 * S * s);
+      c.lineTo(30 * S * s, 14 * S * s);
+      c.lineTo(30 * S * s, -54 * S * s);
+      c.closePath();
+      c.fill();
+
+      // Central precision hollow diamond & signal cyan datum pinpoint
+      c.fillStyle = COL.titanium;
+      c.beginPath();
+      c.moveTo(0, -18 * S * s);
+      c.lineTo(18 * S * s, 0);
+      c.lineTo(0, 18 * S * s);
+      c.lineTo(-18 * S * s, 0);
+      c.closePath();
+      c.fill();
+
+      c.fillStyle = COL.cyan;
+      c.fillRect(-4.5 * S * s, -4.5 * S * s, 9 * S * s, 9 * S * s);
+    }
+
+    // Small registration crosshairs flanking the monument badge
+    drawCrosshair(c, -182 * S, 0, 7 * S, COL.grey, 1.2);
+    drawCrosshair(c, 182 * S, 0, 7 * S, COL.grey, 1.2);
+    c.restore();
+
+    // Layer 2B: Monumental Typography — Generous Vertical Breathing Space
+    // Big crisp "2027" display numerals
+    c.save();
+    c.fillStyle = COL.basalt;
+    c.font = `700 ${Math.round(126 * S)}px ${FONT.displayHeavy}`;
+    c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    drawClippedText(c, '2027', cx, oy + 586 * S, pTitle, 'up', 22);
+
+    // Surgical Safety-Orange Architectural Divider Rule
+    const divY = oy + 616 * S;
+    const divW = 520 * S * pTitle;
+    c.fillStyle = COL.basalt;
+    c.fillRect(cx - divW * 0.5, divY, divW, 1.5 * S);
+    c.fillStyle = COL.orange;
+    c.fillRect(cx - 56 * S * pTitle, divY - 1 * S, 112 * S * pTitle, 3.5 * S);
+
+    // Primary Finale Manifesto: "2027 // PROTOCOL COMPLETE · 新年顺遂"
+    if (pSub > 0.01) {
+      const lineY = oy + 668 * S;
+      c.save();
+      c.beginPath();
+      c.rect(ox + 160 * S, lineY - 46 * S, 1280 * S, 64 * S);
+      c.clip();
+      const dy = (1 - pSub) * 38 * S;
+
+      // Measure segments so colors (basalt / orange // / cyan ·) align with pixel perfection!
+      const fontLatin = `700 ${Math.round(28 * S)}px ${FONT.display}`;
+      const fontCjk = `900 ${Math.round(30 * S)}px ${FONT.cjk}`;
+
+      const parts = [
+        { txt: '2027 ', font: fontLatin, col: COL.basalt },
+        { txt: '//',    font: fontLatin, col: COL.orange },
+        { txt: ' PROTOCOL COMPLETE ', font: fontLatin, col: COL.basalt },
+        { txt: '· ',    font: fontCjk,   col: COL.cyan },
+        { txt: '新年顺遂', font: fontCjk, col: COL.basalt }
+      ];
+
+      let totalW = 0;
+      parts.forEach(p => {
+        c.font = p.font;
+        p.w = c.measureText(p.txt).width;
+        totalW += p.w;
+      });
+
+      let curX = cx - totalW * 0.5;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      parts.forEach(p => {
+        c.font = p.font;
+        c.fillStyle = p.col;
+        c.fillText(p.txt, curX, lineY + dy);
+        curX += p.w;
+      });
+      c.restore();
+
+      // Secondary poetic micro-caption
+      c.fillStyle = COL.greyDark;
+      c.font = `400 ${Math.round(12 * S)}px ${FONT.mono}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillText('ORBITAL TRANSITION PROTOCOL  //  SECTOR 2027 INITIALIZED  //  ALL SYSTEMS NOMINAL', cx, oy + 706 * S);
+    }
+    c.restore();
+
+    // Layer 3: Museum Colophon Footer inside Border Frame (Zero clutter, balanced micro-spec)
+    const colY = padY + fh - 22 * S;
+    c.fillStyle = COL.greyDark;
+    c.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText('FILM 04 // SECTOR 2027', padX + 28 * S, colY);
+
+    c.textAlign = 'right';
+    c.fillText('STATUS: VERIFIED // 2027.01.01', padX + fw - 28 * S, colY);
+
+    // Subtle miniature centered barcode colophon
+    drawBarcodeH(c, cx - 72 * S, colY - 12 * S, 144 * S, 14 * S, 202701, COL.basalt, COL.orange, pSub);
+
+    // Subtle top-left & top-right corner indices inside frame
+    c.fillStyle = COL.grey;
+    c.textAlign = 'left';
+    c.fillText('SEC-2027 // FINALE', padX + 28 * S, padY + 28 * S);
+    c.textAlign = 'right';
+    c.fillText('TITANIUM EDITION #ECEEF0', padX + fw - 28 * S, padY + 28 * S);
+    c.restore();
+
+    // Crisp center-out titanium reveal curtain on entry (42.0 – 42.45s)
+    if (lt < 0.45) {
+      const rp = easeOutExpo(invLerp(0.0, 0.45, lt));
+      const halfOpen = (W * 0.5) * rp;
+      c.fillStyle = COL.basalt;
+      c.fillRect(0, 0, W * 0.5 - halfOpen, H);
+      c.fillRect(W * 0.5 + halfOpen, 0, W * 0.5 - halfOpen, H);
+      c.fillStyle = COL.orange;
+      c.fillRect(W * 0.5 - halfOpen - 2, 0, 2, H);
+      c.fillRect(W * 0.5 + halfOpen, 0, 2, H);
+    }
+  }
+
+  // =========================================================================
+  // 11. DETERMINISTIC MASTER RENDER FUNCTION: renderAt(sec)
+  // =========================================================================
+  function getActForTime(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return { idx: i, act: ACTS[i] };
+    }
+    return { idx: 0, act: ACTS[0] };
+  }
+
+  function renderAt(sec) {
+    const t = clamp(sec, 0, DURATION);
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const st = getStage();
+
+    if (t < 7.0) {
+      renderAct1(ctx, st, t);
+    } else if (t < 14.0) {
+      renderAct2(ctx, st, t - 7.0);
+    } else if (t < 21.0) {
+      renderAct3(ctx, st, t - 14.0);
+    } else if (t < 28.0) {
+      renderAct4(ctx, st, t - 21.0);
+    } else if (t < 35.0) {
+      renderAct5(ctx, st, t - 28.0);
+    } else if (t < 42.0) {
+      renderAct6(ctx, st, t - 35.0);
+    } else {
+      renderAct7(ctx, st, t - 42.0);
+    }
+
+    ctx.restore();
+    updateHud(t);
+  }
+
+  // =========================================================================
+  // 12. WEB AUDIO API SCORE ENGINE — PRECISION IDM / AMBIENT ELECTRONIC
+  //     120 BPM (0.125s 16th-note grid): ALL 7 ACT CUTS LAND ON EXACT BEATS!
+  //     Act VI 1.75s plates = exact 7/8 IDM asymmetric grooves!
+  // =========================================================================
+  class OrbitalScoreEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.delay = null;
+      this.noiseBuf = null;
+      this.enabled = false;
+      this.lastStep = -1;
+      this.stepDur = 0.125; // 16th note at 120 BPM (8 steps/sec, 384 steps = 48.0s)
+    }
+
+    init() {
+      if (this.ctx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.004;
+      comp.release.value = 0.18;
+
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.72;
+
+      // Subtle crystalline dub-IDM ping-pong style filtered delay send
+      this.delay = this.ctx.createDelay(1.0);
+      this.delay.delayTime.value = 0.375; // dotted eighth at 120 BPM!
+      const fb = this.ctx.createGain();
+      fb.gain.value = 0.30;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 3400;
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.24;
+
+      this.delay.connect(lp);
+      lp.connect(fb);
+      fb.connect(this.delay);
+      lp.connect(wet);
+      wet.connect(comp);
+
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
+
+      // Deterministic noise buffer for ultra-clean micro-percussion ticks
+      const len = Math.floor(this.ctx.sampleRate * 0.06);
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (detHash(i + 771) * 2 - 1) * Math.exp(-i / (len * 0.25));
+      }
+    }
+
+    enable() {
+      this.init();
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      this.enabled = true;
+      this.lastStep = Math.floor(currentTime / this.stepDur) - 1;
+    }
+
+    disable() {
+      this.enabled = false;
+    }
+
+    resetCursor(sec) {
+      this.lastStep = Math.floor(sec / this.stepDur) - 1;
+    }
+
+    // Clean tactile sub-bass pulse
+    playSub(when, freq, dur = 0.22, gainVal = 0.32) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq * 1.85, when);
+      o.frequency.exponentialRampToValueAtTime(freq, when + 0.022);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(gainVal, when + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(when);
+      o.stop(when + dur + 0.02);
+    }
+
+    // Crystalline high-frequency IDM pulse (Ikeda / Autechre precision)
+    playCrystal(when, freq, dur = 0.055, gainVal = 0.085, sendDelay = true) {
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(gainVal, when + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      o.connect(g);
+      g.connect(this.master);
+      if (sendDelay) g.connect(this.delay);
+      o.start(when);
+      o.stop(when + dur + 0.02);
+    }
+
+    // Micro precision clockwork click (filtered crisp impulse)
+    playTick(when, hpFreq = 6800, gainVal = 0.075) {
+      if (!this.noiseBuf) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'bandpass';
+      filt.frequency.setValueAtTime(hpFreq, when);
+      filt.Q.value = 3.2;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainVal, when);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.022);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(this.master);
+      src.start(when);
+      src.stop(when + 0.03);
+    }
+
+    // Orbital pure-tone architectural chord pad
+    playChord(when, freqs, dur = 3.4, gainVal = 0.085, cutoff = 1800) {
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.setValueAtTime(cutoff * 0.45, when);
+      filt.frequency.exponentialRampToValueAtTime(cutoff, when + Math.min(0.8, dur * 0.35));
+      filt.frequency.exponentialRampToValueAtTime(cutoff * 0.35, when + dur);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(gainVal, when + 0.09);
+      g.gain.setValueAtTime(gainVal * 0.85, when + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+      filt.connect(g);
+      g.connect(this.master);
+      g.connect(this.delay);
+
+      freqs.forEach((f, idx) => {
+        const o = this.ctx.createOscillator();
+        o.type = idx === 0 ? 'sine' : 'triangle';
+        o.frequency.setValueAtTime(f, when);
+        o.connect(filt);
+        o.start(when);
+        o.stop(when + dur + 0.05);
+      });
+    }
+
+    // Sharp transition calibration sweep
+    playTransitionHit(when, rootFreq = 587.33) {
+      this.playSub(when, 48.99, 0.36, 0.38);
+      this.playCrystal(when, rootFreq * 2, 0.14, 0.11, true);
+      this.playCrystal(when + 0.06, rootFreq * 3, 0.16, 0.09, true);
+      this.playTick(when, 9200, 0.12);
+    }
+
+    scheduleStep(step, when) {
+      const t = step * this.stepDur;
+      // Exact act start steps: 0, 56 (7s), 112 (14s), 168 (21s), 224 (28s), 280 (35s), 336 (42s)
+      const localStep = step % 56;
+
+      // D Dorian / F Lydian Sci-Fi Pure-Tone Harmonic Palette
+      if (t < 7.0) {
+        // ACT I: Cold Boot — sparse crystalline calibration pings + clean titanium chord
+        if (step === 0) this.playChord(when, [146.83, 220.0, 329.63, 440.0], 6.4, 0.085, 1600);
+        if (step === 3 || step === 7 || step === 10) this.playCrystal(when, 1760 * (step === 10 ? 1.5 : 1), 0.045, 0.07);
+        if (step === 16 || step === 32 || step === 48) this.playSub(when, 55.0, 0.24, 0.22);
+        if (step % 8 === 0 && step >= 8) this.playTick(when, 7400, 0.05);
+        if (step === 24 || step === 40) this.playCrystal(when, 2637.02, 0.08, 0.065);
+      } else if (t < 14.0) {
+        // ACT II: WipEout Vector Matrix — crisp IDM breakbeat + driving sub bass
+        const ls = step - 56;
+        if (ls === 0) {
+          this.playTransitionHit(when, 440.0);
+          this.playChord(when, [110.0, 164.81, 220.0, 293.66], 3.4, 0.085, 2200);
+        }
+        if (ls === 28) this.playChord(when, [130.81, 196.0, 261.63, 329.63], 3.4, 0.085, 2400);
+        // Syncopated IDM sub pattern (16-step groove)
+        const m16 = ls % 16;
+        if (m16 === 0 || m16 === 6 || m16 === 10) {
+          this.playSub(when, m16 === 10 ? 65.41 : 55.0, 0.20, 0.34);
+        }
+        if (m16 === 4 || m16 === 12) this.playTick(when, 4200, 0.11);
+        if (m16 % 2 === 0 || m16 === 15) this.playTick(when, 8600, m16 % 4 === 2 ? 0.07 : 0.04);
+        const arp = [880, 1046.5, 1318.5, 1760, 1567.98, 1318.5, 1174.66, 1760];
+        if (m16 === 0 || m16 === 3 || m16 === 7 || m16 === 11 || m16 === 14) {
+          this.playCrystal(when, arp[ls % arp.length], 0.055, 0.075, true);
+        }
+      } else if (t < 21.0) {
+        // ACT III: Death Stranding Topography — cool spacious radar pings & deep alpine chord
+        const ls = step - 112;
+        if (ls === 0) {
+          this.playTransitionHit(when, 523.25);
+          this.playChord(when, [116.54, 174.61, 261.63, 349.23], 6.5, 0.09, 1400);
+        }
+        if (ls % 12 === 0) this.playSub(when, 58.27, 0.34, 0.26);
+        if (ls % 6 === 2) this.playCrystal(when, ls % 12 === 2 ? 2093.0 : 1567.98, 0.075, 0.068, true);
+        if (ls % 4 === 0) this.playTick(when, 6200, 0.042);
+      } else if (t < 28.0) {
+        // ACT IV: Arknights Tactical Split — crisp minimalist tech-step + noble chord
+        const ls = step - 168;
+        if (ls === 0) {
+          this.playTransitionHit(when, 587.33);
+          this.playChord(when, [130.81, 196.0, 293.66, 392.0], 3.4, 0.09, 1900);
+        }
+        if (ls === 28) this.playChord(when, [146.83, 220.0, 329.63, 440.0], 3.4, 0.09, 2100);
+        const m8 = ls % 8;
+        if (m8 === 0 || m8 === 5) this.playSub(when, m8 === 0 ? 65.41 : 73.42, 0.22, 0.28);
+        if (m8 === 2 || m8 === 6) this.playTick(when, 7800, 0.065);
+        if (m8 === 3 || m8 === 7) this.playCrystal(when, m8 === 3 ? 1318.5 : 1975.53, 0.06, 0.072, true);
+      } else if (t < 35.0) {
+        // ACT V: Midnight Hohmann Transfer — accelerating pulse building to 31.50s (step 252) RENDEZVOUS LOCK!
+        const ls = step - 224;
+        if (ls === 0) {
+          this.playTransitionHit(when, 659.25);
+          this.playChord(when, [146.83, 220.0, 293.66, 440.0], 3.5, 0.085, 2200);
+        }
+        if (ls < 28) {
+          // Approaching rendezvous (28.0 -> 31.5s)
+          const progress = ls / 28;
+          if (ls % 4 === 0) this.playSub(when, 73.42, 0.18, 0.28 + progress * 0.08);
+          if (ls % 2 === 0) this.playTick(when, 5200 + progress * 4400, 0.06 + progress * 0.04);
+          if (ls % 3 === 0) this.playCrystal(when, 1174.66 * Math.pow(1.06, (ls / 3) % 7), 0.055, 0.075, true);
+        } else if (ls === 28) {
+          // EXACT t = 31.500s RENDEZVOUS LOCK CHIME! (Triumphant Crystalline Fmaj9 chord)
+          this.playSub(when, 43.65, 0.65, 0.40);
+          this.playChord(when, [174.61, 261.63, 329.63, 392.0, 523.25], 3.2, 0.115, 3400);
+          this.playCrystal(when, 2093.0, 0.35, 0.12, true);
+          this.playCrystal(when + 0.06, 2637.02, 0.35, 0.11, true);
+          this.playCrystal(when + 0.12, 3135.96, 0.42, 0.10, true);
+        } else if (ls % 4 === 0) {
+          this.playCrystal(when, 2637.02, 0.08, 0.06, true);
+        }
+      } else if (t < 42.0) {
+        // ACT VI: High-Speed 4-Plate Montage — 14 steps (1.75s = 7/8 IDM!) per plate!
+        const ls = step - 280;
+        const pStep = ls % 14;
+        const plate = Math.floor(ls / 14);
+        const roots = [55.0, 58.27, 65.41, 73.42];
+        const pings = [1318.5, 1567.98, 1760.0, 2093.0];
+        if (pStep === 0) {
+          this.playTransitionHit(when, pings[plate] * 0.5);
+          this.playSub(when, roots[plate], 0.25, 0.36);
+        }
+        if (pStep === 4 || pStep === 8 || pStep === 11) {
+          this.playSub(when, roots[plate] * (pStep === 11 ? 1.5 : 1), 0.15, 0.28);
+        }
+        if (pStep % 2 === 0 || pStep === 13) this.playTick(when, 7200 + plate * 600, 0.085);
+        if (pStep === 2 || pStep === 6 || pStep === 10) {
+          this.playCrystal(when, pings[plate], 0.05, 0.085, true);
+        }
+      } else {
+        // ACT VII: Protocol Complete Titanium Finale — serene luminous crystalline resolution + noble silence
+        const ls = step - 336;
+        if (ls === 0) {
+          this.playSub(when, 43.65, 0.75, 0.28);
+          this.playChord(when, [174.61, 220.0, 261.63, 329.63, 392.0, 523.25], 5.6, 0.105, 2400);
+          this.playCrystal(when, 2093.0, 0.55, 0.09, true);
+          this.playCrystal(when + 0.125, 2637.02, 0.65, 0.085, true);
+        }
+        if (ls === 12) this.playCrystal(when, 3135.96, 0.55, 0.07, true);
+        if (ls === 24) this.playCrystal(when, 2093.0, 0.45, 0.05, true);
+      }
+    }
+
+    update(sec) {
+      if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+      const lookahead = 0.09;
+      const targetStep = Math.min(Math.floor((sec + lookahead) / this.stepDur), Math.floor(DURATION / this.stepDur) - 1);
+      if (targetStep <= this.lastStep) return;
+
+      const now = this.ctx.currentTime;
+      for (let s = this.lastStep + 1; s <= targetStep; s++) {
+        if (s < 0) continue;
+        const delta = s * this.stepDur - sec;
+        const when = Math.max(now + 0.005, now + delta);
+        this.scheduleStep(s, when);
+      }
+      this.lastStep = targetStep;
+    }
+  }
+
+  const score = new OrbitalScoreEngine();
+
+  // =========================================================================
+  // 13. HUD, PLAYBACK LOOP & UNIFIED EXHIBITION CONTRACT
+  // =========================================================================
+  const hud = document.getElementById('hud');
+  const hudBar = document.getElementById('hud-bar');
+  const timelineWrap = document.getElementById('timeline-wrap');
+  const timelineTrack = document.getElementById('timeline-track');
+  const timelineFill = document.getElementById('timeline-fill');
+  const hudAct = document.getElementById('hud-act');
+  const hudTime = document.getElementById('hud-time');
+  const btnPlay = document.getElementById('btn-play');
+  const btnAudio = document.getElementById('btn-audio');
+  const btnReplay = document.getElementById('btn-replay');
+  const scoreHint = document.getElementById('score-hint');
+
+  // Inject act boundary ticks on timeline bar
+  ACTS.forEach((a, i) => {
+    if (i === 0) return;
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = `${(a.t / DURATION) * 100}%`;
+    timelineTrack.appendChild(tick);
+  });
+
+  function formatTime(sec) {
+    const s = clamp(sec, 0, DURATION);
+    const mins = Math.floor(s / 60).toString().padStart(2, '0');
+    const rem = (s % 60).toFixed(1).padStart(4, '0');
+    return `${mins}:${rem}`;
+  }
+
+  let currentTime = 0;
+  let playing = false;
+  let rafId = null;
+  let lastPerf = 0;
+  let hudFadeTimer = null;
+
+  function updateHud(t) {
+    const pct = (t / DURATION) * 100;
+    timelineFill.style.width = `${pct.toFixed(3)}%`;
+    hudTime.textContent = `${formatTime(t)} / ${formatTime(DURATION)}`;
+
+    const { act } = getActForTime(t);
+    hudAct.innerHTML = `<span class="act-tag">${act.code}</span>${act.name}`;
+    hudBar.classList.toggle('light-theme', !!act.lightHud);
+    btnPlay.textContent = playing ? '[PAUSE]' : '[PLAY]';
+    btnAudio.textContent = score.enabled ? '[SCORE: ON]' : '[SCORE: OFF]';
+    btnAudio.classList.toggle('on', score.enabled);
+  }
+
+  function pokeHud() {
+    hud.classList.remove('dimmed');
+    hud.classList.add('active');
+    clearTimeout(hudFadeTimer);
+    if (playing) {
+      hudFadeTimer = setTimeout(() => {
+        hud.classList.remove('active');
+        hud.classList.add('dimmed');
+      }, 2400);
+    }
+  }
+
+  function tick(now) {
+    if (!playing) return;
+    if (!lastPerf) lastPerf = now;
+    const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
+    lastPerf = now;
+    currentTime = Math.min(DURATION, currentTime + dt);
+
+    renderAt(currentTime);
+    score.update(currentTime);
+
+    if (currentTime >= DURATION) {
+      playing = false;
+      updateHud(currentTime);
+      pokeHud();
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  // Global Technical Contract API
+  window.__seek = function(sec) {
+    const s = clamp(Number(sec) || 0, 0, DURATION);
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    lastPerf = 0;
+    currentTime = s;
+    score.resetCursor(s);
+    renderAt(currentTime);
+    pokeHud();
+  };
+
+  window.__play = function() {
+    if (currentTime >= DURATION - 0.05) {
+      currentTime = 0;
+    }
+    if (playing) return;
+    playing = true;
+    lastPerf = performance.now();
+    score.resetCursor(currentTime);
+    updateHud(currentTime);
+    pokeHud();
+    rafId = requestAnimationFrame(tick);
+  };
+
+  window.__pause = function() {
+    playing = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    lastPerf = 0;
+    updateHud(currentTime);
+    pokeHud();
+  };
+
+  function toggleAudio() {
+    if (score.enabled) {
+      score.disable();
+    } else {
+      score.enable();
+      scoreHint.classList.add('hidden');
+    }
+    updateHud(currentTime);
+  }
+
+  // Controls & Interaction
+  btnPlay.addEventListener('click', e => {
+    e.stopPropagation();
+    if (playing) window.__pause(); else window.__play();
+  });
+
+  btnAudio.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleAudio();
+  });
+
+  btnReplay.addEventListener('click', e => {
+    e.stopPropagation();
+    window.__seek(0);
+    window.__play();
+  });
+
+  scoreHint.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!score.enabled) toggleAudio();
+  });
+
+  canvas.addEventListener('click', () => {
+    if (!score.enabled) {
+      toggleAudio();
+    } else {
+      if (playing) window.__pause(); else window.__play();
+    }
+  });
+
+  // Timeline Scrubbing
+  let scrubbing = false;
+  function seekFromEvent(e) {
+    const rect = timelineWrap.getBoundingClientRect();
+    const frac = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    window.__seek(frac * DURATION);
+  }
+  timelineWrap.addEventListener('pointerdown', e => {
+    scrubbing = true;
+    timelineWrap.setPointerCapture(e.pointerId);
+    seekFromEvent(e);
+  });
+  timelineWrap.addEventListener('pointermove', e => {
+    if (scrubbing) seekFromEvent(e);
+  });
+  timelineWrap.addEventListener('pointerup', () => { scrubbing = false; });
+
+  window.addEventListener('mousemove', pokeHud);
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderAt(currentTime);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (playing) window.__pause(); else window.__play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleAudio();
+    } else if (e.key === 'ArrowRight') {
+      window.__seek(currentTime + 2.0);
+    } else if (e.key === 'ArrowLeft') {
+      window.__seek(currentTime - 2.0);
+    } else if (e.key === 'r' || e.key === 'R') {
+      window.__seek(0);
+      window.__play();
+    }
+  });
+
+  // =========================================================================
+  // 14. INITIALIZATION & QUERY PARAM HANDLING (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  const params = new URLSearchParams(window.location.search);
+  const cleanMode = params.get('clean') === '1';
+  const paramT = params.get('t');
+
+  if (cleanMode) {
+    document.body.classList.add('clean-mode');
+  }
+
+  resizeCanvas();
+
+  if (paramT !== null && paramT !== '' && !Number.isNaN(Number(paramT))) {
+    // Deterministic seeked audit frame — hide click overlay immediately and hold exact frame
+    scoreHint.classList.add('hidden');
+    window.__seek(Number(paramT));
+  } else {
+    renderAt(0);
+    window.__play();
+  }
+})();
+</script>
+</body>
+</html>

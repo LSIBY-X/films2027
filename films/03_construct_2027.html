@@ -1,0 +1,3413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2027 构成宣言 — NEW YEAR CONSTRUCTIVIST MANIFESTO</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #ede6d6;
+    color: #111111;
+    font-family: "Bahnschrift", "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+  /* Minimal Swiss top-right score cue — zero rounded cards, zero backdrop blur */
+  #score-cue {
+    position: fixed;
+    top: 14px;
+    right: 18px;
+    z-index: 20;
+    font-family: "Consolas", "Bahnschrift", monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #111111;
+    background: #ede6d6;
+    border: 1px solid #111111;
+    padding: 4px 9px 3px 9px;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 0.35s ease, background-color 0.2s ease, color 0.2s ease;
+  }
+  #score-cue:hover {
+    background: #cf241c;
+    border-color: #cf241c;
+    color: #ede6d6;
+  }
+  #score-cue.dark-mode {
+    background: #111111;
+    color: #ede6d6;
+    border-color: #ede6d6;
+  }
+  #score-cue.dark-mode:hover {
+    background: #cf241c;
+    border-color: #cf241c;
+    color: #ede6d6;
+  }
+  #score-cue.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #score-cue.instant-hidden {
+    display: none !important;
+  }
+  /* Minimal Constructivist bottom transport bar */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    transition: opacity 0.4s ease;
+    background: rgba(17, 17, 17, 0.92);
+    color: #ede6d6;
+    border-top: 1px solid rgba(237, 230, 214, 0.18);
+  }
+  #hud.dimmed {
+    opacity: 0.16;
+  }
+  #hud:hover, #hud.pinned {
+    opacity: 1;
+  }
+  body.clean-mode #hud,
+  body.clean-mode #score-cue {
+    display: none !important;
+  }
+  /* 3px precision timeline rail */
+  #timeline-wrap {
+    position: relative;
+    width: 100%;
+    height: 11px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    background: #111111;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(237, 230, 214, 0.22);
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #cf241c;
+  }
+  .act-tick {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 9px;
+    background: rgba(237, 230, 214, 0.55);
+    pointer-events: none;
+  }
+  #hud-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 26px;
+    padding: 0 16px;
+    font-family: "Consolas", "Bahnschrift", monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .hud-btn {
+    background: none;
+    border: none;
+    color: #ede6d6;
+    font-family: inherit;
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+  .hud-btn:hover {
+    color: #e0a526;
+  }
+  .hud-btn.active {
+    color: #cf241c;
+  }
+  #hud-act {
+    color: #ede6d6;
+    font-family: "Bahnschrift", "Noto Sans SC", sans-serif;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+  }
+  #hud-act .act-tag {
+    color: #cf241c;
+    font-weight: 700;
+    margin-right: 8px;
+  }
+  #hud-time {
+    color: rgba(237, 230, 214, 0.78);
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="score-cue" title="Click or press M to enable soundtrack">CLICK / [M] ENABLE SCORE</div>
+<div id="hud">
+  <div id="timeline-wrap" title="Seek timeline">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+    </div>
+  </div>
+  <div id="hud-bar">
+    <div class="hud-group">
+      <button class="hud-btn" id="btn-play">PAUSE</button>
+      <button class="hud-btn" id="btn-replay">REPLAY</button>
+      <span id="hud-act"><span class="act-tag">ACT I</span>红楔破冬</span>
+    </div>
+    <div class="hud-group">
+      <span id="hud-time">00:00 / 00:48</span>
+      <button class="hud-btn" id="btn-sound">SOUND: OFF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. GLOBAL CONTRACT & METADATA
+  // =========================================================================
+  const FILM_DURATION = 48.0;
+  window.FILM_DURATION = FILM_DURATION;
+
+  const ACTS = [
+    { t: 0,  end: 7,  roman: 'ACT I',   name: '红楔破冬',            en: 'RED WEDGE STRIKES WINTER' },
+    { t: 7,  end: 14, roman: 'ACT II',  name: '包豪斯三原色均衡',    en: 'BAUHAUS PRIMARY EQUILIBRIUM' },
+    { t: 14, end: 21, roman: 'ACT III', name: '莫霍利-纳吉光影机器', en: 'LIGHT-SPACE MODULATOR' },
+    { t: 21, end: 28, roman: 'ACT IV',  name: '瑞士网格排版交响',    en: 'SWISS GRID SYMPHONY' },
+    { t: 28, end: 35, roman: 'ACT V',   name: '纪念碑建构 2027',     en: 'MONUMENTAL CONSTRUCTION 2027' },
+    { t: 35, end: 42, roman: 'ACT VI',  name: '先锋海报阵列',        en: 'AVANT-GARDE TRIPTYCH' },
+    { t: 42, end: 48, roman: 'ACT VII', name: '2027 现代主义终极海报', en: 'MoMA ARCHIVAL PRINT · 2027' }
+  ];
+
+  window.__meta = {
+    id: '03_construct_2027',
+    title: '2027 构成宣言',
+    subtitle: 'NEW YEAR CONSTRUCTIVIST MANIFESTO',
+    style: '苏联构成主义 × 德国包豪斯 × 瑞士国际主义平面网格',
+    duration: FILM_DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: `${a.roman} · ${a.name}` }))
+  };
+
+  // Strict Manifesto Palette
+  const C = {
+    paper:     '#ede6d6',
+    paperDeep: '#e2d9c5',
+    paperRule: '#cbc1ac',
+    paperHi:   '#f5efe1',
+    red:       '#cf241c',
+    black:     '#111111',
+    yellow:    '#e0a526',
+    blue:      '#1b4988'
+  };
+
+  // Typography Stacks (100% Local Self-Contained)
+  const F_ZH = '"Noto Sans SC Black", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", "SimHei", sans-serif';
+  const F_ZH_REG = '"Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif';
+  const F_LATIN = '"Bahnschrift", "Arial Black", "Helvetica Neue", "Arial", sans-serif';
+  const F_COND = '"Bahnschrift Condensed", "Bahnschrift", "Arial Narrow", "Helvetica Neue", sans-serif';
+  const F_MONO = '"Consolas", "Bahnschrift", monospace';
+
+  // Logical Safe Design Stage (16:9 core with full-bleed viewport margins)
+  const W = 1600;
+  const H = 900;
+  const DEG = Math.PI / 180;
+
+  // =========================================================================
+  // 2. ANALYTICAL EASING & DETERMINISTIC MATH
+  // =========================================================================
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const norm = (t, t0, t1) => clamp((t - t0) / (t1 - t0), 0, 1);
+
+  const easeOutExpo = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeInExpo = t => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, 10 * t - 10));
+  const easeInOutExpo = t => {
+    if (t <= 0) return 0;
+    if (t >= 1) return 1;
+    return t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;
+  };
+  const easeOutQuint = t => 1 - Math.pow(1 - clamp(t, 0, 1), 5);
+  const easeInOutQuart = t => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeOutQuart = t => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+
+  // =========================================================================
+  // 3. CANVAS SETUP & DETERMINISTIC ARCHIVAL PAPER TEXTURE (ZERO JITTER)
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let vw = window.innerWidth;
+  let vh = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Static offscreen letterpress paper grain pattern (generated ONCE with fixed seed)
+  function createArchivalGrainPattern(darkMode) {
+    const size = 256;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    // Mulberry32 deterministic PRNG
+    let seed = darkMode ? 0x19283746 : 0x19192027;
+    const rand = () => {
+      seed |= 0;
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    octx.clearRect(0, 0, size, size);
+    // Fine ink/fiber flecks (strictly static, never animated!)
+    for (let i = 0; i < 1600; i++) {
+      const x = Math.floor(rand() * size);
+      const y = Math.floor(rand() * size);
+      const r = rand();
+      if (darkMode) {
+        octx.fillStyle = r > 0.5 ? 'rgba(237,230,214,0.032)' : 'rgba(255,255,255,0.018)';
+      } else {
+        octx.fillStyle = r > 0.45 ? 'rgba(17,17,17,0.036)' : 'rgba(128,108,78,0.048)';
+      }
+      const w = rand() > 0.85 ? 2 : 1;
+      octx.fillRect(x, y, w, 1);
+    }
+    // Subtle horizontal laid-paper watermark lines
+    octx.fillStyle = darkMode ? 'rgba(237,230,214,0.015)' : 'rgba(90,78,56,0.025)';
+    for (let y = 0; y < size; y += 8) {
+      octx.fillRect(0, y, size, 1);
+    }
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  let paperGrainLight = null;
+  let paperGrainDark = null;
+
+  function resize() {
+    vw = window.innerWidth;
+    vh = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(vw * dpr);
+    canvas.height = Math.round(vh * dpr);
+    paperGrainLight = createArchivalGrainPattern(false);
+    paperGrainDark = createArchivalGrainPattern(true);
+  }
+
+  // Viewport geometry in logical 1600x900 space
+  function getStageMetrics() {
+    const scale = Math.min(vw / W, vh / H);
+    const ox = (vw - W * scale) * 0.5;
+    const oy = (vh - H * scale) * 0.5;
+    const L = -ox / scale;
+    const T = -oy / scale;
+    const R = W + ox / scale;
+    const B = H + oy / scale;
+    return { scale, ox, oy, L, T, R, B, VW: R - L, VH: B - T };
+  }
+
+  // =========================================================================
+  // 4. DRAWING PRIMITIVES: ARCHIVAL GRAPHICS, HALFTONE, CROP MARKS, DIGITS
+  // =========================================================================
+  function fillFullBg(m, color, isDark = false) {
+    ctx.fillStyle = color;
+    ctx.fillRect(m.L - 2, m.T - 2, m.VW + 4, m.VH + 4);
+    const pat = isDark ? paperGrainDark : paperGrainLight;
+    if (pat) {
+      ctx.save();
+      ctx.fillStyle = pat;
+      ctx.fillRect(m.L - 2, m.T - 2, m.VW + 4, m.VH + 4);
+      ctx.restore();
+    }
+  }
+
+  // Hard-edge architectural halftone dot field (zero blur!)
+  function drawDotMatrix(x, y, w, h, step, r, color) {
+    ctx.fillStyle = color;
+    for (let gy = y + step * 0.5; gy < y + h; gy += step) {
+      for (let gx = x + step * 0.5; gx < x + w; gx += step) {
+        ctx.beginPath();
+        ctx.arc(gx, gy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  // Hard-edge diagonal line hatching clipped to rectangle
+  function drawHatchRect(x, y, w, h, spacing, lineWidth, angleDeg, color) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.translate(x + w * 0.5, y + h * 0.5);
+    ctx.rotate(angleDeg * DEG);
+    const diag = Math.hypot(w, h) * 0.6;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    for (let pos = -diag; pos <= diag; pos += spacing) {
+      ctx.moveTo(pos, -diag);
+      ctx.lineTo(pos, diag);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Crisp Swiss print registration crosshair
+  function drawRegMark(x, y, r, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.moveTo(x - r * 1.65, y);
+    ctx.lineTo(x + r * 1.65, y);
+    ctx.moveTo(x, y - r * 1.65);
+    ctx.lineTo(x, y + r * 1.65);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Corner L crop marks
+  function drawCropMarks(x, y, w, h, len, gap, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    // TL
+    ctx.moveTo(x - gap - len, y); ctx.lineTo(x - gap, y);
+    ctx.moveTo(x, y - gap - len); ctx.lineTo(x, y - gap);
+    // TR
+    ctx.moveTo(x + w + gap, y); ctx.lineTo(x + w + gap + len, y);
+    ctx.moveTo(x + w, y - gap - len); ctx.lineTo(x + w, y - gap);
+    // BL
+    ctx.moveTo(x - gap - len, y + h); ctx.lineTo(x - gap, y + h);
+    ctx.moveTo(x, y + h + gap); ctx.lineTo(x, y + h + gap + len);
+    // BR
+    ctx.moveTo(x + w + gap, y + h); ctx.lineTo(x + w + gap + len, y + h);
+    ctx.moveTo(x + w, y + h + gap); ctx.lineTo(x + w, y + h + gap + len);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Tracked text renderer for razor-sharp Swiss uppercase micro-typography
+  function drawTrackedText(str, x, y, tracking, align = 'left') {
+    const chars = Array.from(str);
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+    let cx = x;
+    if (align === 'center') cx = x - totalW * 0.5;
+    else if (align === 'right') cx = x - totalW;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], cx, y);
+      cx += widths[i] + tracking;
+    }
+    return totalW;
+  }
+
+  // Layer 3 foreground archival marginalia common to Acts I–VI
+  function drawForegroundPlateChrome(actIdx, isDark = false) {
+    const ink = isDark ? C.paper : C.black;
+    const faint = isDark ? 'rgba(237,230,214,0.34)' : 'rgba(17,17,17,0.34)';
+    const act = ACTS[actIdx];
+
+    ctx.save();
+    // Subtle corner crop ticks inside 1600x900 safe zone
+    drawCropMarks(44, 34, W - 88, H - 72, 12, 5, faint);
+
+    // Top-left Swiss plate index
+    ctx.fillStyle = ink;
+    ctx.font = `700 11px ${F_MONO}`;
+    ctx.textBaseline = 'top';
+    drawTrackedText(`PL.0${actIdx + 1} // ${act.roman}`, 56, 40, 1.8, 'left');
+
+    // Red square index marker
+    ctx.fillStyle = C.red;
+    ctx.fillRect(44, 41, 6, 8);
+
+    // Bottom-left tiny 4-ink registration chips
+    const chips = [C.red, C.yellow, C.blue, ink];
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = chips[i];
+      ctx.fillRect(44 + i * 11, H - 52, 7, 7);
+    }
+    ctx.fillStyle = faint;
+    ctx.font = `600 9.5px ${F_MONO}`;
+    ctx.textBaseline = 'alphabetic';
+    drawTrackedText('CONSTRUCTIVIST MANIFESTO // 2027', 96, H - 45.5, 1.5, 'left');
+
+    // Bottom-right archival angle / edition mark
+    drawTrackedText(`${act.en}`, W - 46, H - 45.5, 1.4, 'right');
+    ctx.restore();
+  }
+
+  // Architectural Dimension Line Helper (Act V Blueprint)
+  function drawDimensionLine(x1, y1, x2, y2, label, color, labelOffset = -8) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const tick = 6;
+    // End ticks (architectural 45° slashes)
+    const drawSlash = (px, py) => {
+      ctx.beginPath();
+      ctx.moveTo(px - Math.cos(ang + Math.PI / 4) * tick, py - Math.sin(ang + Math.PI / 4) * tick);
+      ctx.lineTo(px + Math.cos(ang + Math.PI / 4) * tick, py + Math.sin(ang + Math.PI / 4) * tick);
+      ctx.stroke();
+    };
+    drawSlash(x1, y1);
+    drawSlash(x2, y2);
+    if (label) {
+      const mx = (x1 + x2) * 0.5;
+      const my = (y1 + y2) * 0.5;
+      ctx.translate(mx, my);
+      ctx.rotate(ang);
+      ctx.font = `700 10.5px ${F_MONO}`;
+      ctx.textBaseline = labelOffset < 0 ? 'bottom' : 'top';
+      drawTrackedText(label, 0, labelOffset, 1.4, 'center');
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 5. CUSTOM MONUMENTAL GEOMETRIC 2027 BUILDERS (ACT V & ACT VII)
+  // =========================================================================
+
+  // Helper: Draw a thick architectural steel beam with subtle flange end-caps & bolt holes
+  function drawSteelBeam(x1, y1, x2, y2, thickness, color, withRivets = true) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.5) return;
+    const ang = Math.atan2(dy, dx);
+    ctx.save();
+    ctx.translate(x1, y1);
+    ctx.rotate(ang);
+    ctx.fillStyle = color;
+    ctx.fillRect(0, -thickness * 0.5, len, thickness);
+    if (withRivets && len > thickness * 1.4) {
+      const r = Math.max(2.6, thickness * 0.11);
+      ctx.fillStyle = C.paper;
+      ctx.beginPath();
+      ctx.arc(thickness * 0.42, 0, r, 0, Math.PI * 2);
+      ctx.arc(len - thickness * 0.42, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Act V: Mechanically assembled architectural digit ('2', '0', '2b', '7')
+  // Box: (x, y, w, h), progress p in [0, 1]
+  function drawConstructedDigit(type, x, y, w, h, p) {
+    const tBeam = 52; // thick black steel girder gauge
+    const tBrace = 46; // Bolshevik red diagonal strut gauge
+
+    const p1 = easeOutExpo(norm(p, 0.00, 0.48));
+    const p2 = easeOutExpo(norm(p, 0.14, 0.64));
+    const p3 = easeOutExpo(norm(p, 0.30, 0.80));
+    const p4 = easeOutExpo(norm(p, 0.52, 0.96));
+
+    // Faint Cobalt Blue drafting bounding box & crosshairs
+    ctx.save();
+    ctx.strokeStyle = 'rgba(27, 73, 136, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 5]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.beginPath();
+    ctx.moveTo(x + w * 0.5, y - 18);
+    ctx.lineTo(x + w * 0.5, y + h + 18);
+    ctx.moveTo(x - 14, y + h * 0.5);
+    ctx.lineTo(x + w + 14, y + h * 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    if (type === '2' || type === '2b') {
+      const alt = type === '2b';
+      const topY = y + tBeam * 0.5;
+      const midY = y + h * 0.43;
+      const botY = y + h - tBeam * 0.5;
+
+      // 1. Upper horizontal black steel girder (slides in horizontally)
+      if (p1 > 0) {
+        const shiftX = (alt ? 1 : -1) * (1 - p1) * 140;
+        ctx.save();
+        ctx.globalAlpha = clamp(p1 * 3, 0, 1);
+        drawSteelBeam(x + shiftX, topY, x + w + shiftX, topY, tBeam, C.black, true);
+        // Short left hanging stub for Constructivist serif grip
+        ctx.fillStyle = C.black;
+        ctx.fillRect(x + shiftX, y + tBeam - 2, tBeam * 0.82, 46);
+        ctx.restore();
+      }
+
+      // 2. Right upper vertical black steel stanchion (drops down)
+      if (p2 > 0) {
+        const dropY = -(1 - p2) * 130;
+        ctx.save();
+        ctx.globalAlpha = clamp(p2 * 3, 0, 1);
+        drawSteelBeam(x + w - tBeam * 0.5, y + dropY, x + w - tBeam * 0.5, midY + dropY, tBeam, C.black, true);
+        ctx.restore();
+      }
+
+      // 3. Diagonal Bolshevik Red structural cantilever brace (thrusts diagonally!)
+      if (p3 > 0) {
+        ctx.save();
+        ctx.globalAlpha = clamp(p3 * 3, 0, 1);
+        const sx = x + w - tBeam * 0.46;
+        const sy = midY - 6;
+        const ex = x + tBeam * 0.42;
+        const ey = botY - 8;
+        const curEx = lerp(sx, ex, p3);
+        const curEy = lerp(sy, ey, p3);
+        // Draw crisp mitered polygon diagonal strut
+        drawSteelBeam(sx, sy, curEx, curEy, tBrace, C.red, false);
+        // Blueprint inner tension line along brace
+        ctx.strokeStyle = C.paper;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(curEx, curEy);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Bottom horizontal black foundation girder (slides horizontally)
+      if (p2 > 0) {
+        const shiftB = (alt ? -1 : 1) * (1 - p2) * 150;
+        ctx.save();
+        ctx.globalAlpha = clamp(p2 * 3, 0, 1);
+        drawSteelBeam(x + shiftB, botY, x + w + shiftB, botY, tBeam, C.black, true);
+        ctx.restore();
+      }
+
+      // 5. Ochre Yellow circular gusset discs locking structural joints!
+      if (p4 > 0) {
+        const rBig = 36 * p4;
+        const rSm = 24 * p4;
+        // Upper-right elbow gusset
+        ctx.fillStyle = C.yellow;
+        ctx.beginPath();
+        ctx.arc(x + w - tBeam * 0.5, midY, rBig, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = C.black;
+        ctx.beginPath();
+        ctx.arc(x + w - tBeam * 0.5, midY, rBig * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Lower-left foot pin
+        ctx.fillStyle = C.yellow;
+        ctx.beginPath();
+        ctx.arc(x + tBeam * 0.5, botY, rSm, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = C.black;
+        ctx.beginPath();
+        ctx.arc(x + tBeam * 0.5, botY, rSm * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === '0') {
+      const topY = y + tBeam * 0.5;
+      const botY = y + h - tBeam * 0.5;
+
+      // 1. Left & Right colossal vertical steel columns slide from top & bottom
+      if (p1 > 0) {
+        const offL = -(1 - p1) * 160;
+        const offR = (1 - p1) * 160;
+        ctx.save();
+        ctx.globalAlpha = clamp(p1 * 3, 0, 1);
+        drawSteelBeam(x + tBeam * 0.5, y + offL, x + tBeam * 0.5, y + h + offL, tBeam, C.black, true);
+        drawSteelBeam(x + w - tBeam * 0.5, y + offR, x + w - tBeam * 0.5, y + h + offR, tBeam, C.black, true);
+        ctx.restore();
+      }
+
+      // 2. Top & Bottom steel tie-lintels lock across
+      if (p2 > 0) {
+        const sh = (1 - p2) * 110;
+        ctx.save();
+        ctx.globalAlpha = clamp(p2 * 3, 0, 1);
+        drawSteelBeam(x - sh, topY, x + w - sh, topY, tBeam, C.black, true);
+        drawSteelBeam(x + sh, botY, x + w + sh, botY, tBeam, C.black, true);
+        ctx.restore();
+      }
+
+      // 3. Internal Bolshevik Red diagonal tension brace across the zero cavity
+      if (p3 > 0) {
+        const sx = x + tBeam * 0.88;
+        const sy = y + h - tBeam * 0.88;
+        const ex = x + w - tBeam * 0.88;
+        const ey = y + tBeam * 0.88;
+        drawSteelBeam(sx, sy, lerp(sx, ex, p3), lerp(sy, ey, p3), 20, C.red, false);
+      }
+
+      // 4. Central Ochre Yellow circular core & Cobalt Blue blueprint calibration ring
+      if (p4 > 0) {
+        const cx = x + w * 0.5;
+        const cy = y + h * 0.5;
+        ctx.save();
+        ctx.strokeStyle = C.blue;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 58 * p4, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = C.yellow;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 34 * p4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = C.black;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10 * p4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (type === '7') {
+      const topY = y + tBeam * 0.5;
+
+      // 1. Cantilevered top black steel roof girder
+      if (p1 > 0) {
+        const sh = -(1 - p1) * 160;
+        ctx.save();
+        ctx.globalAlpha = clamp(p1 * 3, 0, 1);
+        drawSteelBeam(x + sh, topY, x + w + sh, topY, tBeam, C.black, true);
+        // Short downward counterweight lug at top-left
+        ctx.fillStyle = C.black;
+        ctx.fillRect(x + sh, y + tBeam - 2, tBeam * 0.78, 52);
+        ctx.restore();
+      }
+
+      // 2. Massive Bolshevik Red diagonal structural pier slamming down cleanly into base shoe!
+      if (p2 > 0) {
+        const sx = x + w - tBeam * 0.42;
+        const sy = y + tBeam * 0.45;
+        const ex = x + w * 0.30;
+        const ey = y + h - 16;
+        ctx.save();
+        ctx.globalAlpha = clamp(p2 * 3, 0, 1);
+        drawSteelBeam(sx, sy, lerp(sx, ex, p2), lerp(sy, ey, p2), 54, C.red, false);
+        // Crisp parallel black flange rail beside red diagonal
+        const offX = -18;
+        drawSteelBeam(sx + offX, sy + 52, lerp(sx + offX, ex + offX, p2), lerp(sy + 52, ey, p2), 10, C.black, false);
+        ctx.restore();
+      }
+
+      // 3. Horizontal mid-height Black structural crossbar
+      if (p3 > 0) {
+        const midY = y + h * 0.53;
+        const bx1 = x + w * 0.20;
+        const bx2 = lerp(bx1, x + w * 0.82, p3);
+        drawSteelBeam(bx1, midY, bx2, midY, 18, C.black, false);
+      }
+
+      // 4. Ochre Yellow monumental pivot wheel at top-right apex + CNC-flush steel footing plate
+      if (p4 > 0) {
+        ctx.fillStyle = C.yellow;
+        ctx.beginPath();
+        ctx.arc(x + w - tBeam * 0.44, topY, 38 * p4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = C.black;
+        ctx.beginPath();
+        ctx.arc(x + w - tBeam * 0.44, topY, 13 * p4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Architectural steel base shoe flush with bottom blueprint baseline
+        ctx.fillStyle = C.black;
+        const footW = 120 * p4;
+        ctx.fillRect(x + w * 0.30 - footW * 0.5, y + h - 22, footW, 22);
+      }
+    }
+  }
+
+  // Act VII: Pure Lithographic Bauhaus/Constructivist Poster Vector Numerals "2027"
+  // Clean solid geometric glyphs with exact dimensions (x, y, totalW, h)
+  function drawPoster2027(x, y, totalW, h, revealP) {
+    const gap = 22;
+    const dw = (totalW - gap * 3) / 4;
+    const st = Math.round(dw * 0.255); // bold uniform modernist stroke
+
+    const drawSolidDigit = (ch, dx, color, accent, p) => {
+      if (p <= 0) return;
+      ctx.save();
+      // Hard horizontal lithographic press reveal mask
+      ctx.beginPath();
+      ctx.rect(dx - 4, y - 4, dw + 8, (h + 8) * p);
+      ctx.clip();
+
+      ctx.fillStyle = color;
+      if (ch === '2') {
+        // Unified single-path Bauhaus geometric 2 (ZERO subpixel seam!)
+        const midDrop = y + h * 0.44;
+        const lipH = st * 1.48;
+        const lipW = st * 0.86;
+        ctx.beginPath();
+        ctx.moveTo(dx, y);
+        ctx.lineTo(dx + dw, y);
+        ctx.lineTo(dx + dw, midDrop + st * 0.36);
+        ctx.lineTo(dx + st * 1.18, y + h - st);
+        ctx.lineTo(dx + dw, y + h - st);
+        ctx.lineTo(dx + dw, y + h);
+        ctx.lineTo(dx, y + h);
+        ctx.lineTo(dx, y + h - st * 1.18);
+        ctx.lineTo(dx + dw - st, midDrop);
+        ctx.lineTo(dx + dw - st, y + st);
+        ctx.lineTo(dx + lipW, y + st);
+        ctx.lineTo(dx + lipW, y + lipH);
+        ctx.lineTo(dx, y + lipH);
+        ctx.closePath();
+        ctx.fill();
+      } else if (ch === '0') {
+        // Unified evenodd Constructivist 0 with solid slab frame + center oculus dot
+        ctx.beginPath();
+        ctx.rect(dx, y, dw, h);
+        ctx.rect(dx + st, y + st, dw - st * 2, h - st * 2);
+        ctx.fill('evenodd');
+        if (accent) {
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.arc(dx + dw * 0.5, y + h * 0.5, st * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (ch === '7') {
+        // Unified single-path iconic sharp Constructivist 7 in Bolshevik Red
+        const lipH = st * 1.40;
+        const lipW = st * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(dx, y);
+        ctx.lineTo(dx + dw, y);
+        ctx.lineTo(dx + dw, y + st);
+        ctx.lineTo(dx + dw * 0.45 + st * 0.55, y + h);
+        ctx.lineTo(dx + dw * 0.45 - st * 0.55, y + h);
+        ctx.lineTo(dx + dw - st * 1.05, y + st);
+        ctx.lineTo(dx + lipW, y + st);
+        ctx.lineTo(dx + lipW, y + lipH);
+        ctx.lineTo(dx, y + lipH);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    drawSolidDigit('2', x + (dw + gap) * 0, C.black, null, easeOutExpo(norm(revealP, 0.00, 0.55)));
+    drawSolidDigit('0', x + (dw + gap) * 1, C.black, C.yellow, easeOutExpo(norm(revealP, 0.12, 0.68)));
+    drawSolidDigit('2', x + (dw + gap) * 2, C.black, null, easeOutExpo(norm(revealP, 0.24, 0.80)));
+    drawSolidDigit('7', x + (dw + gap) * 3, C.red,   null, easeOutExpo(norm(revealP, 0.36, 0.96)));
+  }
+
+  // =========================================================================
+  // 6. THE SEVEN ACTS — ZERO REPETITION, MUSEUM-POSTER PRECISION
+  // =========================================================================
+
+  // -------------------------------------------------------------------------
+  // ACT I (0–7s): 《红楔破冬》 — Homage to El Lissitzky (1919)
+  // -------------------------------------------------------------------------
+  function renderAct1(lt, m) {
+    // Layer 1: Archival newsprint split diagonally at 30°
+    fillFullBg(m, C.paper, false);
+
+    const ang = -26 * DEG; // Classic Constructivist upward-right strike vector
+    const cx = 1055;
+    const cy = 428;
+    const R = 248;
+
+    // Asymmetric diagonal archival paper tone split (upper-left deeper newsprint)
+    ctx.save();
+    ctx.fillStyle = C.paperDeep;
+    ctx.beginPath();
+    ctx.moveTo(m.L - 10, m.T - 10);
+    ctx.lineTo(W * 0.62, m.T - 10);
+    ctx.lineTo(W * 0.24, m.B + 10);
+    ctx.lineTo(m.L - 10, m.B + 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Hard-edge halftone diagonal hatch trapezoid in far right negative space
+    drawHatchRect(1360, 120, 196, 320, 9, 1.4, -28, 'rgba(17,17,17,0.16)');
+
+    // Architectural drafting trajectory axis (30° vector aiming dead-center into circle)
+    const axisP = easeOutExpo(norm(lt, 0.15, 0.95));
+    ctx.strokeStyle = 'rgba(17,17,17,0.28)';
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    const vx = Math.cos(ang), vy = Math.sin(ang);
+    ctx.moveTo(cx - vx * 980 * axisP, cy - vy * 980 * axisP);
+    ctx.lineTo(cx + vx * 460 * axisP, cy + vy * 460 * axisP);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Orthogonal cleavage normal line through circle center
+    const nx = -vy, ny = vx;
+    ctx.strokeStyle = 'rgba(207,36,28,0.28)';
+    ctx.beginPath();
+    ctx.moveTo(cx - nx * 360 * axisP, cy - ny * 360 * axisP);
+    ctx.lineTo(cx + nx * 360 * axisP, cy + ny * 360 * axisP);
+    ctx.stroke();
+    ctx.restore();
+
+    // Motion phases
+    const circleIn = easeOutExpo(norm(lt, 0.0, 0.95));
+    // Anticipation pullback at 1.05..1.25, then explosive strike 1.25..2.05, tiny heavy creep 2.05..6.4
+    const pullBack = norm(lt, 1.02, 1.24);
+    const strike = easeOutExpo(norm(lt, 1.24, 2.05));
+    const heavyCreep = norm(lt, 2.05, 6.4) * 14;
+    // Impact occurs right around t = 1.60s
+    const cleave = easeOutExpo(norm(lt, 1.56, 2.50));
+    const raysOut = easeOutExpo(norm(lt, 1.62, 2.65));
+
+    // Released pure geometric lines & Constructivist fragments (behind & around the cleave!)
+    if (raysOut > 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+
+      // 1. Long precision Bauhaus Ochre Yellow beam shooting through right cleavage
+      ctx.fillStyle = C.yellow;
+      ctx.fillRect(60, -14, 385 * raysOut, 20);
+
+      // 2. Crisp Cobalt Blue vertical structural counterweight bar
+      ctx.fillStyle = C.blue;
+      ctx.fillRect(240 + (1 - raysOut) * 60, -245 * raysOut, 24, 225 * raysOut);
+
+      // 3. Parallel pure geometric ink rays radiating along strike & normal
+      ctx.strokeStyle = C.black;
+      ctx.lineWidth = 2.5;
+      for (let i = -3; i <= 3; i++) {
+        if (i === 0) continue;
+        const yOff = i * 38;
+        const len = (170 + Math.abs(i) * 42) * raysOut;
+        ctx.beginPath();
+        ctx.moveTo(110, yOff);
+        ctx.lineTo(110 + len, yOff);
+        ctx.stroke();
+      }
+
+      // 4. Scattered sharp Constructivist black squares & red slivers (exact deterministic coordinates!)
+      const shards = [
+        { x: 265, y: -150, w: 34, h: 34, c: C.black },
+        { x: 325, y: -88,  w: 62, h: 12, c: C.red },
+        { x: 290, y: 98,   w: 26, h: 26, c: C.black },
+        { x: 355, y: 132,  w: 88, h: 14, c: C.red },
+        { x: 185, y: 196,  w: 42, h: 16, c: C.yellow },
+        { x: 315, y: 42,   w: 16, h: 48, c: C.blue }
+      ];
+      for (const s of shards) {
+        const sx = lerp(40, s.x, raysOut);
+        const sy = lerp(0, s.y, raysOut);
+        ctx.fillStyle = s.c;
+        ctx.fillRect(sx, sy, s.w * raysOut, s.h * raysOut);
+      }
+      ctx.restore();
+    }
+
+    // Layer 2A: Deep Carbon Black Ring + "2026" Cleaved Cleanly in Two Halves!
+    const sep = cleave * 46; // orthogonal split gap along normal
+    const cScale = lerp(0.84, 1.0, circleIn);
+
+    const drawCleavedHalf = (side) => {
+      // side = -1 (upper-left half) or +1 (lower-right half)
+      ctx.save();
+      ctx.translate(cx + nx * sep * side, cy + ny * sep * side);
+      ctx.scale(cScale, cScale);
+
+      // Clip cleanly along the exact 28° strike axis plane!
+      ctx.save();
+      ctx.rotate(ang);
+      ctx.beginPath();
+      if (side < 0) {
+        ctx.rect(-R - 60, -R - 60, (R + 60) * 2, R + 60);
+      } else {
+        ctx.rect(-R - 60, 0, (R + 60) * 2, R + 60);
+      }
+      ctx.clip();
+      ctx.rotate(-ang);
+
+      // Outer Deep Carbon Black ring & solid inner core disc
+      ctx.fillStyle = C.black;
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner archival newsprint ring groove (El Lissitzky graphic precision!)
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, R - 26, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Bold reversed newsprint "2026" stamped squarely inside the black disc (wide split clarity)
+      ctx.fillStyle = C.paper;
+      ctx.font = `900 132px ${F_LATIN}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawTrackedText('2026', 0, 8, 6, 'center');
+
+      // Fine red center hair rule inside disc
+      ctx.fillStyle = C.red;
+      ctx.fillRect(-145, -78, 290, 4);
+      ctx.fillRect(-145, 74, 290, 4);
+
+      ctx.restore();
+      ctx.restore();
+    };
+
+    ctx.save();
+    ctx.globalAlpha = clamp(circleIn * 2.5, 0, 1);
+    drawCleavedHalf(-1);
+    drawCleavedHalf(1);
+    ctx.restore();
+
+    // Layer 2B: Colossal Bolshevik Red Constructivist Wedge piercing diagonally at 28°!
+    ctx.save();
+    // Compute wedge apex travel along the 28° axis:
+    // Starts far bottom-left (-740), anticipates slightly (-785), drives deep to (+105 past center)
+    const tipDist = lerp(-760, 108, strike) - Math.sin(pullBack * Math.PI) * 38 + heavyCreep;
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+
+    const tipX = tipDist;
+    const baseX = tipDist - 850;
+    const halfBase = 178;
+
+    // Main Razor-Sharp Bolshevik Red Triangle
+    ctx.fillStyle = C.red;
+    ctx.beginPath();
+    ctx.moveTo(tipX, 0);
+    ctx.lineTo(baseX, -halfBase);
+    ctx.lineTo(baseX, halfBase);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner Constructivist Black Spine Bar inside the Red Wedge
+    ctx.fillStyle = C.black;
+    ctx.beginPath();
+    ctx.moveTo(tipX - 180, 0);
+    ctx.lineTo(baseX, -34);
+    ctx.lineTo(baseX, 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp Newsprint Constructivist declaration running right along the wedge spine!
+    if (strike > 0.25) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(norm(strike, 0.25, 0.7));
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 15px ${F_LATIN}`;
+      ctx.textBaseline = 'middle';
+      drawTrackedText('RED WEDGE // STRIKE 28° // BREAK WINTER', tipX - 560, 0, 2.8, 'left');
+      ctx.restore();
+    }
+
+    // Precision architectural scale ticks along upper flank of wedge
+    ctx.strokeStyle = C.black;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(baseX + 260, -halfBase * 0.76 - 18);
+    ctx.lineTo(tipX - 80, -34);
+    ctx.stroke();
+    ctx.restore();
+
+    // Layer 2C: Monumental Upper-Left Constructivist Poster Typography (80% static anchor)
+    const titleP = easeOutExpo(norm(lt, 0.35, 1.25));
+    ctx.save();
+    ctx.translate(92, 118);
+
+    // Clip-reveal block
+    ctx.fillStyle = C.black;
+    ctx.fillRect(0, 0, 56 * titleP, 10);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(66, 0, 148 * titleP, 10);
+
+    // Monumental Chinese Heading: 红楔破冬
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-10, 16, 620, 128 * titleP);
+    ctx.clip();
+    ctx.fillStyle = C.black;
+    ctx.font = `900 96px ${F_ZH}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('红楔破冬', 0, 26 + (1 - titleP) * 44);
+    ctx.restore();
+
+    // Bold Black Sub-Banner
+    const subP = easeOutExpo(norm(lt, 0.70, 1.50));
+    ctx.fillStyle = C.black;
+    ctx.fillRect(0, 146, 404 * subP, 30);
+    if (subP > 0.35) {
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 13px ${F_LATIN}`;
+      ctx.textBaseline = 'middle';
+      drawTrackedText('BEAT THE OLD YEAR · PROUN 01', 12, 161.5, 2.2, 'left');
+    }
+
+    // Swiss micro-index specifications (extreme scale contrast!)
+    if (subP > 0.5) {
+      ctx.globalAlpha = easeOutCubic(norm(subP, 0.5, 1));
+      ctx.fillStyle = C.black;
+      ctx.font = `600 11px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('HOMAGE TO EL LISSITZKY (1919)', 0, 192, 1.5, 'left');
+      ctx.fillStyle = C.red;
+      drawTrackedText('VECTOR 28.0° // CLEAVE 2026', 0, 210, 1.5, 'left');
+    }
+    ctx.restore();
+
+    // Lower-right architectural legend & vernier coordinate readout (clean open negative space)
+    const noteP = easeOutExpo(norm(lt, 1.85, 2.75));
+    if (noteP > 0) {
+      ctx.save();
+      ctx.globalAlpha = noteP;
+      const rx = 1140, ry = 744;
+      ctx.fillStyle = C.black;
+      ctx.fillRect(rx, ry, 360 * noteP, 3);
+      ctx.font = `700 12px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      const dispVal = (cleave * 46).toFixed(1);
+      drawTrackedText(`FISSURE DELTA : +${dispVal} MM`, rx, ry + 12, 1.6, 'left');
+      ctx.fillStyle = C.red;
+      drawTrackedText('PURE GEOMETRY RELEASED', rx, ry + 32, 1.6, 'left');
+      drawRegMark(rx + 344, ry + 28, 9, C.black);
+      ctx.restore();
+    }
+
+    drawForegroundPlateChrome(0, false);
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT II (7–14s): 《包豪斯三原色均衡》 — Bauhaus Primary Triad on 12-Col Swiss Grid
+  // -------------------------------------------------------------------------
+  function renderAct2(lt, m) {
+    fillFullBg(m, C.paper, false);
+
+    // Layer 1: Precision 12-Column Swiss Grid spanning safe poster zone (x: 96..1504)
+    const gx0 = 96;
+    const gx1 = 1504;
+    const gridW = gx1 - gx0; // 1408
+    const cols = 12;
+    const gutter = 16;
+    const colW = (gridW - gutter * (cols - 1)) / cols; // ~102.67px
+    const colX = i => gx0 + i * (colW + gutter);
+    const colSpan = (i, n) => n * colW + (n - 1) * gutter;
+
+    const gridP = easeOutExpo(norm(lt, 0.0, 0.75));
+    ctx.save();
+    // Draw 12 vertical Swiss column bands & rules full-height edge-to-edge
+    for (let i = 0; i < cols; i++) {
+      const x = colX(i);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(17,17,17,0.028)' : 'rgba(17,17,17,0.012)';
+      ctx.fillRect(x, m.T, colW, m.VH * gridP);
+
+      ctx.strokeStyle = 'rgba(17,17,17,0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, m.T);
+      ctx.lineTo(x, m.T + m.VH * gridP);
+      ctx.moveTo(x + colW, m.T);
+      ctx.lineTo(x + colW, m.T + m.VH * gridP);
+      ctx.stroke();
+
+      // Tiny column index numbers 01..12 along top guide
+      if (gridP > 0.5) {
+        ctx.fillStyle = 'rgba(17,17,17,0.45)';
+        ctx.font = `600 9.5px ${F_MONO}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(String(i + 1).padStart(2, '0'), x + 3, 70);
+      }
+    }
+    // Horizontal architectural module lines
+    const hLines = [92, 296, 616, 796];
+    ctx.strokeStyle = 'rgba(17,17,17,0.22)';
+    ctx.lineWidth = 1;
+    for (const hy of hLines) {
+      ctx.beginPath();
+      ctx.moveTo(m.L, hy);
+      ctx.lineTo(m.L + m.VW * gridP, hy);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Layer 2A: Monumental Upper Typography Band (y: 92..296)
+    const headP = easeOutExpo(norm(lt, 0.25, 1.20));
+    ctx.save();
+    // Heavy black structural datum bar at y=288
+    ctx.fillStyle = C.black;
+    ctx.fillRect(gx0, 286, gridW * headP, 10);
+
+    // Colossal geometric Latin "FORM" on Cols 1–6
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(gx0 - 10, 96, colSpan(0, 6) + 40, 190 * headP);
+    ctx.clip();
+    ctx.fillStyle = C.black;
+    ctx.font = `900 184px ${F_LATIN}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('FORM', gx0 - 6, 266 + (1 - headP) * 55);
+    ctx.restore();
+
+    // Bolshevik Red vertical divider bar at Column 7 start
+    const divP = easeOutExpo(norm(lt, 0.55, 1.35));
+    ctx.fillStyle = C.red;
+    ctx.fillRect(colX(6), 112, 16, 158 * divP);
+
+    // Monumental Chinese "新岁秩序" anchored cleanly on Cols 7–12
+    const zhP = easeOutExpo(norm(lt, 0.65, 1.55));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(colX(6) + 28, 100, colSpan(6, 6), 186 * zhP);
+    ctx.clip();
+    ctx.fillStyle = C.black;
+    ctx.font = `900 94px ${F_ZH}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('新岁秩序', colX(6) + 34, 212 + (1 - zhP) * 40);
+
+    // Swiss crisp sub-caption directly beneath Chinese display
+    ctx.fillStyle = C.black;
+    ctx.font = `700 13px ${F_MONO}`;
+    drawTrackedText('BAUHAUS DESSAU // PRIMARY EQUILIBRIUM · 12-COL', colX(6) + 36, 256, 1.6, 'left');
+    ctx.restore();
+    ctx.restore();
+
+    // Layer 2B: The Iconic Bauhaus Primary Triad Interlocking on Exact Grid Columns (y: 316..606)
+    const sqP  = easeOutExpo(norm(lt, 0.45, 1.45));
+    const triP = easeOutExpo(norm(lt, 0.90, 1.95));
+    const cirP = easeOutExpo(norm(lt, 1.35, 2.40));
+    const beamP = easeOutExpo(norm(lt, 1.80, 2.75));
+
+    const shapeTop = 324;
+    const shapeH = 268;
+    const shapeBot = shapeTop + shapeH;
+
+    // 1. Bolshevik Red Square anchored on Columns 2–4 (genuinely interlocking with Yellow Triangle!)
+    const sqSize = shapeH;
+    const sqX = colX(1) + 96 - (1 - sqP) * 260;
+    ctx.save();
+    ctx.globalAlpha = clamp(sqP * 3, 0, 1);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(sqX, shapeTop, sqSize, sqSize);
+    // Crisp architectural inner square inset line
+    ctx.strokeStyle = C.paper;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(sqX + 20, shapeTop + 20, sqSize - 40, sqSize - 40);
+    // Corner index inside Red Square
+    ctx.fillStyle = C.paper;
+    ctx.font = `700 12px ${F_MONO}`;
+    ctx.textBaseline = 'top';
+    drawTrackedText('01 / SQUARE', sqX + 28, shapeTop + 28, 1.5, 'left');
+    ctx.restore();
+
+    // 2. Bauhaus Ochre Yellow Equilateral Triangle interlocking BOTH Red Square (left) & Cobalt Circle (right) via authentic lithographic multiply!
+    const triBaseW = 368;
+    const triCx = colX(5) + colW * 0.44;
+    const triShiftY = -(1 - triP) * 240;
+    ctx.save();
+    ctx.globalAlpha = clamp(triP * 3, 0, 1);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = C.yellow;
+    ctx.beginPath();
+    ctx.moveTo(triCx, shapeTop + triShiftY);
+    ctx.lineTo(triCx - triBaseW * 0.5, shapeBot + triShiftY);
+    ctx.lineTo(triCx + triBaseW * 0.5, shapeBot + triShiftY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Sharp black centerline altitude (cleanly terminating ABOVE label!) & index on Yellow Triangle
+    if (triP > 0.35) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(norm(triP, 0.35, 0.9));
+      ctx.strokeStyle = C.black;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(triCx, shapeTop + 26);
+      ctx.lineTo(triCx, shapeBot - 44);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = C.black;
+      ctx.font = `700 12px ${F_MONO}`;
+      ctx.textBaseline = 'bottom';
+      drawTrackedText('02 / TRIANGLE', triCx, shapeBot - 16, 1.4, 'center');
+      ctx.restore();
+    }
+
+    // 3. Bauhaus Cobalt Blue Solid Circle interlocking with Yellow Triangle's right flank!
+    const cirR = shapeH * 0.5;
+    const cirCx = colX(8) - 18 + (1 - cirP) * 280;
+    const cirCy = shapeTop + cirR;
+    ctx.save();
+    ctx.globalAlpha = clamp(cirP * 3, 0, 1);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = C.blue;
+    ctx.beginPath();
+    ctx.arc(cirCx, cirCy, cirR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Precision architectural diameter ring & label inside Blue Circle
+    if (cirP > 0.35) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(norm(cirP, 0.35, 0.9));
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cirCx, cirCy, cirR - 20, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = C.paper;
+      ctx.beginPath();
+      ctx.arc(cirCx, cirCy, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `700 12px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('03 / CIRCLE', cirCx, cirCy + 20, 1.4, 'center');
+      ctx.restore();
+    }
+
+    // 4. Tectonic Deep Carbon Black Asymmetric Bauhaus Architectural Beams bracing the interlocked triad!
+    if (beamP > 0) {
+      ctx.save();
+      // Horizontal architectural steel datum rail across bottom of triad
+      ctx.fillStyle = C.black;
+      ctx.fillRect(gx0, shapeBot + 8, gridW * beamP, 16);
+
+      // Left structural counterweight stanchion anchoring Column 1 + top cantilever arm
+      ctx.fillRect(colX(0), shapeTop, 22, (shapeH + 24) * beamP);
+      ctx.fillRect(colX(0), shapeTop, (sqX - colX(0)) * beamP, 14);
+
+      // Right architectural Bauhaus vertical spec block on Columns 11–12 balancing asymmetry!
+      ctx.fillRect(colX(10) + 28, shapeTop, 16, (shapeH + 24) * beamP);
+      ctx.fillStyle = C.red;
+      ctx.fillRect(colX(10) + 56, shapeTop, (colX(11) + colW - (colX(10) + 56)) * beamP, 16);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(colX(10) + 56, shapeTop + 26, (colX(11) + colW - (colX(10) + 56)) * beamP, 6);
+      if (beamP > 0.5) {
+        ctx.save();
+        ctx.globalAlpha = norm(beamP, 0.5, 1);
+        const rx = colX(10) + 56;
+        ctx.fillStyle = C.black;
+        ctx.font = `900 32px ${F_LATIN}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('1923', rx, shapeTop + 46);
+        ctx.fillStyle = C.red;
+        ctx.fillText('2027', rx, shapeTop + 82);
+        ctx.fillStyle = C.black;
+        ctx.font = `700 10.5px ${F_MONO}`;
+        drawTrackedText('OVERPRINT LOCK', rx, shapeTop + 132, 1.2, 'left');
+        drawTrackedText('RED × YELLOW', rx, shapeTop + 150, 1.2, 'left');
+        drawTrackedText('YELLOW × BLUE', rx, shapeTop + 168, 1.2, 'left');
+        drawDotMatrix(rx, shapeTop + 196, 146, 62, 11, 2.0, 'rgba(17,17,17,0.45)');
+        ctx.restore();
+      }
+
+      // Small bold black square datum pins at interlocked apex vertices
+      if (beamP > 0.65) {
+        const pinP = norm(beamP, 0.65, 1.0);
+        const ps = 14 * pinP;
+        ctx.fillStyle = C.black;
+        ctx.fillRect(sqX + sqSize - ps * 0.5, shapeTop - ps * 0.5, ps, ps);
+        ctx.fillRect(triCx - ps * 0.5, shapeTop - ps * 0.5, ps, ps);
+        ctx.fillRect(cirCx - ps * 0.5, shapeBot + 16 - ps * 0.5, ps, ps);
+      }
+      ctx.restore();
+    }
+
+    // Layer 2C: Bottom Swiss Didactic Index Table & Scale Rule (y: 636..790)
+    const tabP = easeOutExpo(norm(lt, 2.0, 2.95));
+    if (tabP > 0) {
+      ctx.save();
+      ctx.globalAlpha = tabP;
+      const y0 = 648;
+      // 3 structured columns aligned cleanly to Swiss Grid cols 1-3, 4-7, 8-12!
+      const items = [
+        { col: 0, color: C.red,    code: 'I.  RED SQUARE',      zh: '方 · 稳固之基', desc: 'HORIZONTAL / VERTICAL TENSION' },
+        { col: 4, color: C.yellow, code: 'II. YELLOW TRIANGLE', zh: '角 · 锐进之向', desc: 'ACUTE DIAGONAL MOMENTUM' },
+        { col: 8, color: C.blue,   code: 'III. BLUE CIRCLE',    zh: '圆 · 圆满之序', desc: 'CONCENTRIC HARMONIC UNITY' }
+      ];
+      for (const it of items) {
+        const ix = colX(it.col);
+        ctx.fillStyle = it.color;
+        ctx.fillRect(ix, y0, 32, 8);
+        ctx.fillStyle = C.black;
+        ctx.font = `700 13px ${F_LATIN}`;
+        ctx.textBaseline = 'top';
+        drawTrackedText(it.code, ix + 44, y0 - 2, 1.5, 'left');
+
+        ctx.font = `900 26px ${F_ZH}`;
+        ctx.textAlign = 'left';
+        ctx.fillText(it.zh, ix, y0 + 24);
+
+        ctx.fillStyle = 'rgba(17,17,17,0.68)';
+        ctx.font = `600 10.5px ${F_MONO}`;
+        drawTrackedText(it.desc, ix, y0 + 62, 1.3, 'left');
+      }
+
+      // Subtle sliding drafting calibration marker along the datum bar during hold (t = 3.0..6.2)
+      const scanT = easeInOutQuart(norm(lt, 3.0, 5.8));
+      const markerX = lerp(colX(0), colX(11) + colW - 12, scanT);
+      ctx.fillStyle = C.red;
+      ctx.fillRect(markerX, shapeBot + 8, 12, 16);
+      ctx.fillStyle = C.black;
+      ctx.font = `700 10px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      const curCol = Math.min(12, Math.floor(scanT * 12) + 1);
+      drawTrackedText(`GRID LOCK · COL ${String(curCol).padStart(2, '0')}/12`, gx0, 764, 1.6, 'left');
+      drawTrackedText('KANDINSKY CORRESPONDENCE · 1923 → 2027', gx1, 764, 1.6, 'right');
+      ctx.restore();
+    }
+
+    drawForegroundPlateChrome(1, false);
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT III (14–21s): 《莫霍利-纳吉光影机器》 — Light-Space Modulator (Black Chiaroscuro)
+  // -------------------------------------------------------------------------
+  function renderAct3(lt, m) {
+    // High-contrast Carbon Black studio ground!
+    fillFullBg(m, C.black, true);
+
+    // Layer 1: Hard-edge diagonal light plane (Unbleached Newsprint trapezoid, ZERO blur!)
+    const planeP = easeOutExpo(norm(lt, 0.0, 0.95));
+    ctx.save();
+    ctx.fillStyle = 'rgba(237, 230, 214, 0.09)';
+    ctx.beginPath();
+    ctx.moveTo(m.L, m.T);
+    ctx.lineTo(lerp(m.L, 980, planeP), m.T);
+    ctx.lineTo(lerp(m.L, 540, planeP), m.B);
+    ctx.lineTo(m.L, m.B);
+    ctx.closePath();
+    ctx.fill();
+
+    // Precision thin light coordinate grid on dark plane
+    ctx.strokeStyle = 'rgba(237, 230, 214, 0.11)';
+    ctx.lineWidth = 1;
+    for (let gx = 80; gx < W; gx += 80) {
+      ctx.beginPath();
+      ctx.moveTo(gx, m.T);
+      ctx.lineTo(gx, m.T + m.VH * planeP);
+      ctx.stroke();
+    }
+    for (let gy = 80; gy < H; gy += 80) {
+      ctx.beginPath();
+      ctx.moveTo(m.L, gy);
+      ctx.lineTo(m.L + m.VW * planeP, gy);
+      ctx.stroke();
+    }
+
+    // Sharp projected newsprint light bar on lower-left background
+    ctx.fillStyle = C.paper;
+    ctx.beginPath();
+    ctx.moveTo(86, 620);
+    ctx.lineTo(86 + 340 * planeP, 620);
+    ctx.lineTo(86 + 260 * planeP, 770);
+    ctx.lineTo(86, 770);
+    ctx.closePath();
+    ctx.fill();
+    // Crisp black halftone dot matrix printed inside the light plane!
+    if (planeP > 0.5) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(86, 620);
+      ctx.lineTo(426, 620);
+      ctx.lineTo(346, 770);
+      ctx.lineTo(86, 770);
+      ctx.closePath();
+      ctx.clip();
+      drawDotMatrix(86, 620, 340, 150, 12, 2.2, C.black);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Stepped clockwork mechanical phase (discrete eased 15° ratchet every 1.0s beat!)
+    // Zero continuous boring spinning — crisp industrial escapement!
+    const beatFloor = Math.floor(lt);
+    const beatFrac = lt - beatFloor;
+    const ratchetStep = beatFloor + easeOutExpo(norm(beatFrac, 0.0, 0.24));
+    const mechAngle = ratchetStep * (12 * DEG);
+
+    // Layer 2A: Concentric Precision Rotor & Gear Assembly centered at (564, 456) — clean margin from right typography!
+    const cx = 564;
+    const cy = 456;
+    const rotorIn = easeOutExpo(norm(lt, 0.15, 1.35));
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // 1. Outer Vernier Calibration Ring (R = 328)
+    ctx.save();
+    ctx.rotate(-mechAngle * 0.5);
+    ctx.strokeStyle = C.paper;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 328, 0, Math.PI * 2 * rotorIn);
+    ctx.stroke();
+
+    // 72 precision degree ticks around Vernier perimeter
+    const tickCount = Math.floor(72 * rotorIn);
+    for (let i = 0; i < tickCount; i++) {
+      const a = (i / 72) * Math.PI * 2;
+      const major = i % 6 === 0;
+      const r0 = major ? 310 : 320;
+      const r1 = 334;
+      ctx.strokeStyle = major ? C.paper : 'rgba(237,230,214,0.45)';
+      ctx.lineWidth = major ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Bold Bolshevik Red Concentric Segmented Arcs (R = 266, stroke 26)
+    ctx.save();
+    ctx.rotate(mechAngle);
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 26;
+    const redArcs = [
+      [0.10, 1.48],
+      [2.05, 3.65],
+      [4.28, 5.45]
+    ];
+    for (const [a0, a1] of redArcs) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 266, a0, lerp(a0, a1, rotorIn));
+      ctx.stroke();
+    }
+
+    // Crisp Newsprint Concentric Inner Ring & Square Industrial Gear Teeth (R = 204)
+    ctx.strokeStyle = C.paper;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(0, 0, 204, 0, Math.PI * 2 * rotorIn);
+    ctx.stroke();
+
+    const teeth = 24;
+    ctx.fillStyle = C.paper;
+    for (let i = 0; i < Math.floor(teeth * rotorIn); i++) {
+      const a = (i / teeth) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.fillRect(194, -5, 24, 10);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 3. Offset Moholy-Nagy Perforated Metal Disc (Bauhaus Cobalt Blue + punch cutouts!)
+    const discP = easeOutExpo(norm(lt, 0.60, 1.55));
+    if (discP > 0) {
+      ctx.save();
+      ctx.translate(64, -36);
+      ctx.scale(discP, discP);
+      ctx.rotate(-mechAngle * 0.75);
+
+      ctx.fillStyle = C.blue;
+      ctx.beginPath();
+      ctx.arc(0, 0, 134, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hard-edge perforated apertures (punched cleanly through metal plate!)
+      ctx.fillStyle = C.black;
+      const holes = [
+        [0, 0, 28],
+        [68, 0, 18], [-68, 0, 18], [0, 68, 18], [0, -68, 18],
+        [48, 48, 13], [-48, 48, 13], [48, -48, 13], [-48, -48, 13]
+      ];
+      for (const [hx, hy, hr] of holes) {
+        ctx.beginPath();
+        ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Crisp white metallic rim
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 134, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4. Center Optical Precision Core (Ochre Yellow + Black Crosshair)
+    ctx.fillStyle = C.yellow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 44 * rotorIn, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.black;
+    ctx.beginPath();
+    ctx.arc(0, 0, 16 * rotorIn, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Layer 2B: Parallel Diagonal Industrial Trusses & Vernier Ruler Beams (-28°)
+    const beamP = easeOutExpo(norm(lt, 0.45, 1.55));
+    if (beamP > 0) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-28 * DEG);
+
+      // 1. Heavy Newsprint Industrial Truss Girder with triangular cross-bracing!
+      const trussLen = 960 * beamP;
+      const tx0 = -440;
+      const ty = -148;
+      const th = 36;
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(tx0, ty, trussLen, th);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const seg = 40;
+      for (let sx = tx0; sx + seg <= tx0 + trussLen; sx += seg) {
+        ctx.moveTo(sx, ty + th);
+        ctx.lineTo(sx + seg * 0.5, ty);
+        ctx.lineTo(sx + seg, ty + th);
+      }
+      ctx.stroke();
+
+      // 2. Parallel Bolshevik Red Solid Diagonal Beam (trimmed cleanly clear of right typography!)
+      ctx.fillStyle = C.red;
+      ctx.fillRect(-460, 124, 835 * beamP, 26);
+
+      // 3. Parallel Ochre Yellow Precision Caliper Ruler with millimeter ticks!
+      const ry = 166;
+      const rLen = 735 * beamP;
+      ctx.fillStyle = C.yellow;
+      ctx.fillRect(-380, ry, rLen, 22);
+      ctx.strokeStyle = C.black;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let rx = -370; rx < -380 + rLen - 8; rx += 14) {
+        const major = ((rx + 370) % 70) === 0;
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx, ry + (major ? 14 : 8));
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Layer 2C: Right-Side High-Contrast Modernist Poster Typography (Clean Black Negative Space!)
+    const txtP = easeOutExpo(norm(lt, 0.85, 1.85));
+    ctx.save();
+    const rx = 1042;
+
+    // Top Red Constructivist label slab
+    ctx.fillStyle = C.red;
+    ctx.fillRect(rx, 132, 466 * txtP, 34);
+    if (txtP > 0.4) {
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 14px ${F_LATIN}`;
+      ctx.textBaseline = 'middle';
+      drawTrackedText('LICHT-RAUM-MODULATOR // 1930', rx + 14, 149, 2.2, 'left');
+    }
+
+    // Monumental Crisp Newsprint Chinese Title: 光影机器
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(rx - 8, 178, 490, 260 * txtP);
+    ctx.clip();
+    ctx.fillStyle = C.paper;
+    ctx.font = `900 108px ${F_ZH}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('光影', rx - 4, 188 + (1 - txtP) * 44);
+    ctx.fillText('机器', rx - 4, 304 + (1 - txtP) * 44);
+    ctx.restore();
+
+    // Accent Vertical Yellow Rule beside Chinese Title
+    ctx.fillStyle = C.yellow;
+    ctx.fillRect(rx + 256, 200, 12, 218 * txtP);
+
+    // Precision German/English Modernist Sub-Block beside vertical yellow rule
+    if (txtP > 0.5) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(norm(txtP, 0.5, 1));
+      const sx = rx + 286;
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 18px ${F_LATIN}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('MOHOLY', sx, 202, 2.5, 'left');
+      drawTrackedText('NAGY', sx, 228, 2.5, 'left');
+      ctx.fillStyle = C.red;
+      ctx.fillRect(sx, 260, 140, 3);
+      ctx.fillStyle = 'rgba(237,230,214,0.75)';
+      ctx.font = `600 11px ${F_MONO}`;
+      drawTrackedText('TIME × STEEL', sx, 276, 1.5, 'left');
+      drawTrackedText('LIGHT × SPACE', sx, 296, 1.5, 'left');
+      drawTrackedText('OPTICAL RHYTHM', sx, 316, 1.5, 'left');
+      drawTrackedText('PRECISION GEAR', sx, 336, 1.5, 'left');
+      ctx.restore();
+    }
+
+    // Lower-right Industrial Telemetry Block (crisp deterministic phase angle!)
+    const telP = easeOutExpo(norm(lt, 1.55, 2.45));
+    if (telP > 0) {
+      ctx.save();
+      ctx.globalAlpha = telP;
+      const ty = 556;
+      ctx.strokeStyle = C.paper;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(rx, ty);
+      ctx.lineTo(rx + 466 * telP, ty);
+      ctx.stroke();
+
+      const degVal = String(Math.round((ratchetStep * 12) % 360)).padStart(3, '0');
+      ctx.fillStyle = C.yellow;
+      ctx.font = `900 76px ${F_LATIN}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`${degVal}°`, rx, ty + 18);
+
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 12px ${F_MONO}`;
+      drawTrackedText('ESCAPEMENT INDEX // 120 BPM', rx, ty + 108, 1.6, 'left');
+      ctx.fillStyle = 'rgba(237,230,214,0.65)';
+      drawTrackedText('INDUSTRIAL MOTION · STEPPED RATCHET', rx, ty + 130, 1.3, 'left');
+
+      // Mini crisp geometric step indicator bar (7 steps for 7s of Act III)
+      for (let i = 0; i < 7; i++) {
+        ctx.fillStyle = i <= beatFloor ? C.red : 'rgba(237,230,214,0.22)';
+        ctx.fillRect(rx + i * 32, ty + 158, 22, 8);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+
+    drawForegroundPlateChrome(2, true);
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT IV (21–28s): 《瑞士网格排版交响》 — Josef Müller-Brockmann Radial Arc Symphony
+  // -------------------------------------------------------------------------
+  function renderAct4(lt, m) {
+    fillFullBg(m, C.paper, false);
+
+    // Classic Müller-Brockmann off-center lower-left radial focal origin!
+    const ox = 250;
+    const oy = 820;
+
+    // Layer 1: Subtle Golden-Ratio Radial Rays & Swiss Baseline Guides
+    const gridP = easeOutExpo(norm(lt, 0.0, 0.85));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(17,17,17,0.14)';
+    ctx.lineWidth = 1;
+    // 4 key radial typography axes (angles in degrees, 0 = right, -90 = up)
+    const rayAngles = [-80, -62, -44, -26, -10];
+    for (const ad of rayAngles) {
+      const a = ad * DEG;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(a) * 1450 * gridP, oy + Math.sin(a) * 1450 * gridP);
+      ctx.stroke();
+    }
+    // Focal pivot crosshair
+    drawRegMark(ox, oy, 14 * gridP, C.black);
+    ctx.restore();
+
+    // Layer 2A: 6 Golden-Ratio Concentric Arc Tiers (radii & widths proportioned by φ!)
+    // Deliberately carved with clean musical pauses & open bays for monumental 「辞」「旧」「迎」「新」!
+    const arcs = [
+      // Tier 1 (r = 185, w = 26)
+      { r: 185, w: 26, a0: -86, a1: -48, c: C.black,  delay: 0.05 },
+      { r: 185, w: 26, a0: -38, a1: -8,  c: C.red,    delay: 0.25 },
+      // Tier 2 (r = 268, w = 34)
+      { r: 268, w: 34, a0: -88, a1: -66, c: C.red,    delay: 0.20 },
+      { r: 268, w: 34, a0: -48, a1: -14, c: C.black,  delay: 0.40 },
+      // Tier 3 (r = 382, w = 44) — clean gap around -74° for 「辞」
+      { r: 382, w: 44, a0: -60, a1: -32, c: C.blue,   delay: 0.35 },
+      { r: 382, w: 44, a0: -22, a1: -4,  c: C.black,  delay: 0.55 },
+      // Tier 4 (r = 526, w = 56) — clean clearance below left concert program & bay around -55° for 「旧」
+      { r: 526, w: 56, a0: -79, a1: -67, c: C.black,  delay: 0.50 },
+      { r: 526, w: 56, a0: -42, a1: -20, c: C.red,    delay: 0.70 },
+      { r: 526, w: 56, a0: -14, a1: -2,  c: C.yellow, delay: 0.90 },
+      // Tier 5 (r = 708, w = 70) — clean gap around -38° for 「迎」
+      { r: 708, w: 70, a0: -76, a1: -50, c: C.black,  delay: 0.72 },
+      { r: 708, w: 70, a0: -26, a1: -6,  c: C.blue,   delay: 0.96 },
+      // Tier 6 (r = 930, w = 86) — outer grand sweep, clean bay around -20° for 「新」
+      { r: 930, w: 86, a0: -62, a1: -34, c: C.red,    delay: 0.95 },
+      { r: 930, w: 86, a0: -8,  a1: 2,   c: C.black,  delay: 1.15 },
+      // Outer hairline golden-ratio resonance ring (r = 1090)
+      { r: 1090, w: 12, a0: -48, a1: -10, c: C.black, delay: 1.25 }
+    ];
+
+    ctx.save();
+    ctx.lineCap = 'butt';
+    for (const seg of arcs) {
+      const sp = easeOutExpo(norm(lt, seg.delay, seg.delay + 1.05));
+      if (sp <= 0) continue;
+      const start = seg.a0 * DEG;
+      const end = lerp(seg.a0, seg.a1, sp) * DEG;
+      ctx.strokeStyle = seg.c;
+      ctx.lineWidth = seg.w;
+      ctx.beginPath();
+      ctx.arc(ox, oy, seg.r, start, end);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Layer 2B: Four Monumental Radial Characters 「辞」「旧」「迎」「新」
+    // Placed in mathematically verified clear bays along escalating golden-ratio radii!
+    // Each character sits cleanly on pristine newsprint paper with zero arc collision!
+    const chars = [
+      // 「辞」 at r=385, angle=-75° => x ≈ 350, y ≈ 448 (open bay in Tier 3)
+      { ch: '辞', r: 385, ang: -75, size: 112, color: C.black, t0: 1.00, tag: '01 / DEPART',  phi: 'φ¹' },
+      // 「旧」 at r=530, angle=-55° => x ≈ 554, y ≈ 386 (open bay in Tier 4)
+      { ch: '旧', r: 530, ang: -55, size: 120, color: C.black, t0: 1.50, tag: '02 / PAST',    phi: 'φ²' },
+      // 「迎」 at r=710, angle=-37° => x ≈ 817, y ≈ 393 (open bay in Tier 5)
+      { ch: '迎', r: 710, ang: -37, size: 130, color: C.blue,  t0: 2.00, tag: '03 / WELCOME', phi: 'φ³' },
+      // 「新」 at r=940, angle=-20° => x ≈ 1133, y ≈ 498 (open climactic bay in Tier 6!)
+      { ch: '新', r: 940, ang: -20, size: 152, color: C.red,   t0: 2.50, tag: '04 / RENEWAL', phi: 'φ⁴' }
+    ];
+
+    for (const item of chars) {
+      const cp = easeOutExpo(norm(lt, item.t0, item.t0 + 0.78));
+      if (cp <= 0) continue;
+
+      const rad = item.ang * DEG;
+      const px = ox + Math.cos(rad) * item.r;
+      const py = oy + Math.sin(rad) * item.r;
+
+      ctx.save();
+      ctx.translate(px, py);
+      const slide = (1 - cp) * 32;
+      ctx.translate(Math.cos(rad) * slide, Math.sin(rad) * slide);
+      ctx.globalAlpha = clamp(cp * 2.5, 0, 1);
+
+      // Bold solid character
+      ctx.fillStyle = item.color;
+      ctx.font = `900 ${item.size}px ${F_ZH}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(item.ch, 0, 2);
+
+      // Crisp short Bauhaus accent bar cleanly separating character & micro-index (ZERO overlap!)
+      ctx.fillStyle = item.color;
+      ctx.fillRect(-16, item.size * 0.54 + 2, 32, 3);
+
+      // Crisp Swiss micro-index tag tucked cleanly below accent bar
+      ctx.fillStyle = C.black;
+      ctx.font = `700 10.5px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText(`${item.tag} [${item.phi}]`, 0, item.size * 0.54 + 11, 1.3, 'center');
+      ctx.restore();
+    }
+
+    // Layer 2C: Authentic Josef Müller-Brockmann Upper-Left Concert Program Block (clean negative space!)
+    const progP = easeOutExpo(norm(lt, 0.35, 1.25));
+    if (progP > 0) {
+      ctx.save();
+      ctx.globalAlpha = progP;
+      const px = 88, py = 86;
+
+      // Bold Swiss title
+      ctx.fillStyle = C.black;
+      ctx.font = `900 42px ${F_LATIN}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('SYMPHONIE 2027', px, py);
+
+      // Crisp Bolshevik Red structural bar
+      ctx.fillStyle = C.red;
+      ctx.fillRect(px, py + 50, 320 * progP, 6);
+
+      ctx.fillStyle = C.black;
+      ctx.font = `900 26px ${F_ZH}`;
+      ctx.fillText('瑞士网格排版交响', px, py + 68);
+
+      // Tabular concert program (Zürich Tonhalle aesthetic)
+      const rows = [
+        ['I.',   '辞 / DEPARTURE',  '185 — 385'],
+        ['II.',  '旧 / RETROSPECT', '385 — 530'],
+        ['III.', '迎 / THRESHOLD',  '530 — 710'],
+        ['IV.',  '新 / RENEWAL',    '710 — 940']
+      ];
+      ctx.font = `700 11.5px ${F_MONO}`;
+      for (let i = 0; i < rows.length; i++) {
+        const ry = py + 114 + i * 21;
+        ctx.fillStyle = i === 3 ? C.red : C.black;
+        ctx.textAlign = 'left';
+        ctx.fillText(rows[i][0], px, ry);
+        ctx.fillText(rows[i][1], px + 36, ry);
+        ctx.fillStyle = 'rgba(17,17,17,0.55)';
+        ctx.fillText(rows[i][2], px + 188, ry);
+      }
+      ctx.restore();
+    }
+
+    // Right-top Swiss Golden-Ratio geometric legend (in pristine open upper-right space)
+    const legP = easeOutExpo(norm(lt, 2.2, 3.1));
+    if (legP > 0) {
+      ctx.save();
+      ctx.globalAlpha = legP;
+      const lx = 1320, ly = 112;
+      ctx.fillStyle = C.black;
+      ctx.font = `900 54px ${F_LATIN}`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'top';
+      ctx.fillText('1 : 1.618', lx + 190, ly);
+
+      ctx.fillStyle = C.blue;
+      ctx.fillRect(lx - 10, ly + 62, 200 * legP, 4);
+
+      ctx.fillStyle = C.black;
+      ctx.font = `700 11px ${F_MONO}`;
+      drawTrackedText('JOSEF MÜLLER-BROCKMANN', lx + 190, ly + 78, 1.5, 'right');
+      drawTrackedText('ZÜRICH RADIAL SYSTEM', lx + 190, ly + 98, 1.5, 'right');
+      ctx.restore();
+    }
+
+    // Subtle rhythmic concentric pulse ring during hold (t = 3.5..6.3)
+    const holdWave = norm(lt, 3.4, 6.2);
+    if (holdWave > 0 && holdWave < 1) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(207, 36, 28, 0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(ox, oy, lerp(185, 1120, easeInOutQuart(holdWave)), -88 * DEG, 2 * DEG);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawForegroundPlateChrome(3, false);
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT V (28–35s): 《纪念碑建构 2027》 — Architectural Blueprint & Steel Assembly
+  // -------------------------------------------------------------------------
+  function renderAct5(lt, m) {
+    fillFullBg(m, C.paper, false);
+
+    // Layer 1: Surgical Bauhaus Cobalt Blue Architectural Drafting Blueprint Grid!
+    const gridP = easeOutExpo(norm(lt, 0.0, 0.65));
+    ctx.save();
+    // Minor 40px drafting grid
+    ctx.strokeStyle = 'rgba(27, 73, 136, 0.12)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, m.T);
+      ctx.lineTo(x, m.T + m.VH * gridP);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= H; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(m.L, y);
+      ctx.lineTo(m.L + m.VW * gridP, y);
+      ctx.stroke();
+    }
+    // Major 160px blueprint structural bay lines
+    ctx.strokeStyle = 'rgba(27, 73, 136, 0.28)';
+    ctx.lineWidth = 1.25;
+    for (let x = 160; x < W; x += 160) {
+      ctx.beginPath();
+      ctx.moveTo(x, m.T);
+      ctx.lineTo(x, m.T + m.VH * gridP);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Top Architectural Title Banner (y: 78..162)
+    const headP = easeOutExpo(norm(lt, 0.15, 0.95));
+    ctx.save();
+    ctx.globalAlpha = headP;
+    // Heavy Cobalt Blue blueprint header rule
+    ctx.fillStyle = C.blue;
+    ctx.fillRect(108, 148, 1384 * headP, 4);
+
+    ctx.fillStyle = C.black;
+    ctx.font = `900 44px ${F_ZH}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('纪念碑建构', 108, 132);
+
+    // Red stamp badge beside Chinese title
+    ctx.fillStyle = C.red;
+    ctx.fillRect(352, 98, 142, 34);
+    ctx.fillStyle = C.paper;
+    ctx.font = `700 14px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('ELEV. +2027', 364, 115.5, 1.5, 'left');
+
+    // Architectural Blueprint Title Block (Flush Right)
+    ctx.fillStyle = C.blue;
+    ctx.font = `700 11.5px ${F_MONO}`;
+    ctx.textBaseline = 'alphabetic';
+    drawTrackedText('DWG NO. 2027-V // SCALE 1:100 // STRUCTURAL STEEL', 1492, 112, 1.5, 'right');
+    ctx.fillStyle = C.black;
+    drawTrackedText('MONUMENTAL TYPOGRAPHIC PAVILION · FRONT ELEVATION', 1492, 134, 1.5, 'right');
+    ctx.restore();
+
+    // Layer 2: Colossal Mechanically Assembled "2 0 2 7" Spanning Nearly Full Screen!
+    // Total Span: x = 132 .. 1468 (1336px wide!), Height: y = 216 .. 676 (460px tall!)
+    const digW = 286;
+    const digH = 444;
+    const digGap = 64;
+    const startX = (W - (digW * 4 + digGap * 3)) * 0.5; // 132px
+    const startY = 224;
+
+    const p2a = norm(lt, 0.50, 1.65);
+    const p0  = norm(lt, 1.15, 2.30);
+    const p2b = norm(lt, 1.80, 2.95);
+    const p7  = norm(lt, 2.45, 3.55);
+
+    drawConstructedDigit('2',  startX + (digW + digGap) * 0, startY, digW, digH, p2a);
+    drawConstructedDigit('0',  startX + (digW + digGap) * 1, startY, digW, digH, p0);
+    drawConstructedDigit('2b', startX + (digW + digGap) * 2, startY, digW, digH, p2b);
+    drawConstructedDigit('7',  startX + (digW + digGap) * 3, startY, digW, digH, p7);
+
+    // Architectural Blueprint Dimension Annotations around the Monument!
+    const dimP = easeOutExpo(norm(lt, 2.85, 3.80));
+    if (dimP > 0) {
+      ctx.save();
+      ctx.globalAlpha = dimP;
+      // Top overall span dimension line
+      drawDimensionLine(startX, startY - 34, startX + digW * 4 + digGap * 3, startY - 34, 'TOTAL SPAN 1336 MM  [ 4 × STRUCTURAL BAYS ]', C.blue, -8);
+
+      // Individual bay section callouts beneath each digit
+      const bays = ['BAY A // 2', 'BAY B // 0', 'BAY C // 2', 'BAY D // 7'];
+      for (let i = 0; i < 4; i++) {
+        const bx = startX + i * (digW + digGap);
+        drawDimensionLine(bx, startY + digH + 30, bx + digW, startY + digH + 30, bays[i], C.blue, 10);
+      }
+
+      // Left vertical height dimension line
+      drawDimensionLine(startX - 38, startY + digH, startX - 38, startY, 'H = 444 MM', C.blue, -8);
+      ctx.restore();
+    }
+
+    // Layer 3B: Heavy Architectural Ground Datum Bar & Metric Scale (y: 742..804)
+    const baseP = easeOutExpo(norm(lt, 0.30, 1.15));
+    ctx.save();
+    const dy = 744;
+    ctx.fillStyle = C.black;
+    ctx.fillRect(108, dy, 1384 * baseP, 12);
+
+    // Alternating black/newsprint metric scale ruler
+    if (baseP > 0.5) {
+      const segs = 10;
+      const segW = 48;
+      for (let i = 0; i < segs; i++) {
+        ctx.fillStyle = i % 2 === 0 ? C.black : C.paper;
+        ctx.fillRect(108 + i * segW, dy + 16, segW, 8);
+        ctx.strokeStyle = C.black;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(108 + i * segW, dy + 16, segW, 8);
+      }
+      ctx.fillStyle = C.black;
+      ctx.font = `700 10.5px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('0     200     400     600     800   1000 MM', 108, dy + 30, 1.1, 'left');
+
+      // Red triangular datum elevation markers
+      ctx.fillStyle = C.red;
+      ctx.beginPath();
+      ctx.moveTo(1492, dy - 16);
+      ctx.lineTo(1480, dy);
+      ctx.lineTo(1504, dy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.font = `700 11.5px ${F_MONO}`;
+      drawTrackedText('DATUM +0.00 // LOCKED STRUCTURE', 1492, dy + 22, 1.5, 'right');
+    }
+    ctx.restore();
+
+    drawForegroundPlateChrome(4, false);
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VI (35–42s): 《先锋海报阵列》 — Asymmetric Constructivist/Mondrian Triptych
+  // -------------------------------------------------------------------------
+  function renderAct6(lt, m) {
+    // Full-bleed edge-to-edge asymmetric 3-panel architecture!
+    // Panel 1: 0 .. 672 (42% — Bolshevik Red)
+    // Panel 2: 672 .. 1056 (24% — Deep Carbon Black)
+    // Panel 3: 1056 .. 1600 (34% — Unbleached Newsprint)
+    const x1 = 672;
+    const x2 = 1056;
+    const barW = 14;
+
+    // Background 3 full-height slabs (bleeding cleanly to m.T / m.B / m.L / m.R)
+    ctx.fillStyle = C.red;
+    ctx.fillRect(m.L - 2, m.T - 2, x1 - m.L + 2, m.VH + 4);
+    ctx.fillStyle = C.black;
+    ctx.fillRect(x1, m.T - 2, x2 - x1, m.VH + 4);
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(x2, m.T - 2, m.R - x2 + 2, m.VH + 4);
+
+    // Static paper texture over whole triptych
+    if (paperGrainLight) {
+      ctx.save();
+      ctx.fillStyle = paperGrainLight;
+      ctx.fillRect(m.L, m.T, m.VW, m.VH);
+      ctx.restore();
+    }
+
+    // Staggered internal reveal curves for the 3 panels
+    const pA = easeOutExpo(norm(lt, 0.05, 1.10));
+    const pB = easeOutExpo(norm(lt, 0.45, 1.50));
+    const pC = easeOutExpo(norm(lt, 0.85, 1.90));
+    const beamLock = easeOutExpo(norm(lt, 1.85, 2.85));
+
+    // ========= PANEL 1 (LEFT: BOLSHEVIK RED — RODCHENKO MEGAPHONE ENERGY) =========
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(m.L, m.T, x1 - m.L - barW * 0.5, m.VH);
+    ctx.clip();
+
+    // Giant Black Rodchenko Diagonal Broadcast Cone blasting upward-right!
+    ctx.fillStyle = C.black;
+    ctx.beginPath();
+    ctx.moveTo(74, 730);
+    ctx.lineTo(lerp(74, 650, pA), lerp(730, 310, pA));
+    ctx.lineTo(lerp(74, 650, pA), lerp(730, 560, pA));
+    ctx.closePath();
+    ctx.fill();
+
+    // Ochre Yellow Geometric Sound Disc nested at megaphone mouth
+    ctx.fillStyle = C.yellow;
+    ctx.beginPath();
+    ctx.arc(542, 434, 86 * pA, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = C.black;
+    ctx.beginPath();
+    ctx.arc(542, 434, 24 * pA, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Monumental Reversed Newsprint Manifesto: 破旧 / 立新
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(64, 96, 560, 290 * pA);
+    ctx.clip();
+    ctx.fillStyle = C.paper;
+    ctx.font = `900 132px ${F_ZH}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('破旧', 68, 102 + (1 - pA) * 48);
+    ctx.fillStyle = C.black;
+    ctx.fillText('立新', 202, 236 + (1 - pA) * 48);
+    ctx.restore();
+
+    // Stark white index strip centered cleanly INSIDE the black cone, well above y=654 beam!
+    if (pA > 0.45) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(norm(pA, 0.45, 1));
+      ctx.translate(226, 594);
+      ctx.rotate(-22 * DEG);
+      ctx.fillStyle = C.paper;
+      ctx.font = `900 22px ${F_LATIN}`;
+      ctx.textBaseline = 'middle';
+      drawTrackedText('BREAK THE STATIC', 0, 0, 2.8, 'left');
+      ctx.restore();
+
+      // Lower-left panel index
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 12px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('PANEL I // RODCHENKO DIALECTIC', 68, 766, 1.6, 'left');
+      ctx.fillStyle = C.black;
+      ctx.fillRect(68, 790, 240, 4);
+    }
+    ctx.restore();
+
+    // ========= PANEL 2 (CENTER: DEEP CARBON BLACK — VERTICAL MONOLITH) =========
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x1 + barW * 0.5, m.T, x2 - x1 - barW, m.VH);
+    ctx.clip();
+
+    const midX = (x1 + x2) * 0.5; // 864
+
+    // Central sharp Ochre Yellow plumb line
+    ctx.strokeStyle = 'rgba(224, 165, 38, 0.48)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(midX, 74);
+    ctx.lineTo(midX, 74 + 750 * pB);
+    ctx.stroke();
+
+    // Top Geometric Emblem: Ochre Yellow Inverted Triangle
+    ctx.fillStyle = C.yellow;
+    const tSz = 56 * pB;
+    ctx.beginPath();
+    ctx.moveTo(midX - tSz, 114);
+    ctx.lineTo(midX + tSz, 114);
+    ctx.lineTo(midX, 114 + tSz * 1.45);
+    ctx.closePath();
+    ctx.fill();
+
+    // Vertical Monumental Manifesto: 秩 序 即 力 量
+    const vChars = ['秩', '序', '即', '力', '量'];
+    for (let i = 0; i < vChars.length; i++) {
+      const cp = easeOutExpo(norm(lt, 0.55 + i * 0.14, 1.15 + i * 0.14));
+      if (cp <= 0) continue;
+      const cy = 248 + i * 88;
+      // Highlight 「力」 on a crisp Bolshevik Red square plate!
+      if (i === 3) {
+        ctx.fillStyle = C.red;
+        ctx.fillRect(midX - 46, cy - 42, 92 * cp, 84);
+      }
+      ctx.save();
+      ctx.globalAlpha = clamp(cp * 2.5, 0, 1);
+      ctx.fillStyle = i === 3 ? C.paper : C.paper;
+      ctx.font = `900 66px ${F_ZH}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(vChars[i], midX, cy + (1 - cp) * 24);
+      ctx.restore();
+    }
+
+    // Bottom Geometric Emblem: Bauhaus Cobalt Blue Square + White Rule Ladder
+    if (pB > 0.4) {
+      const bp = norm(pB, 0.4, 1);
+      ctx.fillStyle = C.blue;
+      ctx.fillRect(midX - 42, 686, 84, 54 * bp);
+      ctx.fillStyle = C.paper;
+      ctx.font = `700 11.5px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('ORDER IS FORCE', midX, 766, 2.0, 'center');
+      ctx.fillStyle = C.yellow;
+      ctx.fillRect(midX - 68, 790, 136, 4);
+    }
+    ctx.restore();
+
+    // ========= PANEL 3 (RIGHT: UNBLEACHED NEWSPRINT — BAUHAUS FUTURE MANIFESTO) =========
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x2 + barW * 0.5, m.T, m.R - x2, m.VH);
+    ctx.clip();
+
+    const p3x = x2 + 50;
+
+    // Upper Geometric Composition: Cobalt Blue Half-Circle + Black Dot Matrix + Red Diagonal Bar
+    ctx.save();
+    ctx.fillStyle = C.blue;
+    ctx.beginPath();
+    ctx.arc(p3x + 220, 266, 138 * pC, Math.PI, 0, false);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp Dot Matrix Square nestled beneath Cobalt semi-circle
+    if (pC > 0.35) {
+      drawDotMatrix(p3x + 84, 276, 272, 74, 13, 2.3, 'rgba(17,17,17,0.55)');
+    }
+
+    // Razor-sharp Bolshevik Red Diagonal Accent Bar cutting right corner with lithographic multiply!
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = C.red;
+    ctx.beginPath();
+    ctx.moveTo(p3x + 250, 118);
+    ctx.lineTo(p3x + 250 + 185 * pC, 118);
+    ctx.lineTo(p3x + 170 + 185 * pC, 266);
+    ctx.lineTo(p3x + 170, 266);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // Monumental Black Manifesto: 向未来 / 构成
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p3x - 8, 372, 460, 224 * pC);
+    ctx.clip();
+    ctx.fillStyle = C.black;
+    ctx.font = `900 84px ${F_ZH}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('向未来', p3x, 382 + (1 - pC) * 40);
+    ctx.fillStyle = C.red;
+    ctx.fillText('构成', p3x, 482 + (1 - pC) * 40);
+    ctx.restore();
+
+    // Crisp 3-Point Swiss Manifesto Theses
+    if (pC > 0.45) {
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(norm(pC, 0.45, 1));
+      ctx.fillStyle = C.black;
+      ctx.fillRect(p3x, 594, 420 * pC, 4);
+
+      const theses = [
+        '01 / 拒绝混沌与多余装饰',
+        '02 / 拥抱几何与精密秩序',
+        '03 / 二〇二七 · 准时启程'
+      ];
+      ctx.font = `700 18px ${F_ZH_REG}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      for (let i = 0; i < theses.length; i++) {
+        ctx.fillStyle = i === 2 ? C.red : C.black;
+        ctx.fillText(theses[i], p3x, 618 + i * 34);
+      }
+
+      ctx.fillStyle = C.black;
+      ctx.font = `700 12px ${F_MONO}`;
+      drawTrackedText('PANEL III // MANIFESTO 2027', p3x, 766, 1.5, 'left');
+      ctx.fillStyle = C.blue;
+      ctx.fillRect(p3x, 790, 210, 4);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // ========= TECTONIC MONDRIAN / CONSTRUCTIVIST STRUCTURAL BEAMS =========
+    // Thick vertical Carbon Black divider beams + sharp Ochre Yellow cross-lock datum!
+    ctx.fillStyle = C.black;
+    ctx.fillRect(x1 - barW * 0.5, m.T, barW, m.VH);
+    ctx.fillRect(x2 - barW * 0.5, m.T, barW, m.VH);
+
+    // High-tension Mondrian horizontal structural lock bar sliding cleanly across seam!
+    if (beamLock > 0) {
+      ctx.fillStyle = C.yellow;
+      ctx.fillRect(x1 - barW * 0.5, 654, (x2 - x1 + barW) * beamLock, 12);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(m.L, 654, (x1 - m.L) * beamLock, 12);
+    }
+
+    // Minimal triptych top-left tag (adapted for Red background legibility)
+    ctx.save();
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(44, 41, 6, 8);
+    ctx.font = `700 11px ${F_MONO}`;
+    ctx.textBaseline = 'top';
+    drawTrackedText('PL.06 // ACT VI · TRIPTYCH', 56, 40, 1.8, 'left');
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VII (42–48s): 《2027 现代主义终极海报》 — MoMA Archival Exhibition Print
+  // -------------------------------------------------------------------------
+  function renderAct7(lt, m) {
+    // Full museum archival unbleached newsprint plate
+    fillFullBg(m, C.paper, false);
+
+    // Lithographic press-plate registration stagger (Black -> Blue -> Yellow -> Red -> Typography)
+    const frameP  = easeOutExpo(norm(lt, 0.00, 0.65));
+    const blackP  = easeOutExpo(norm(lt, 0.12, 0.85));
+    const blueP   = easeOutExpo(norm(lt, 0.34, 1.05));
+    const yellowP = easeOutExpo(norm(lt, 0.56, 1.25));
+    const redP    = easeOutExpo(norm(lt, 0.78, 1.48));
+    const typeP   = easeOutExpo(norm(lt, 0.96, 1.85));
+    const metaP   = easeOutExpo(norm(lt, 1.45, 2.25));
+
+    // Outer museum exhibition print border frame (x: 56..1544, y: 42..846)
+    const fx = 56, fy = 42, fw = 1488, fh = 804;
+    ctx.save();
+    // Subtle archival print plate inner tint
+    ctx.fillStyle = C.paperHi;
+    ctx.fillRect(fx, fy, fw, fh);
+    if (paperGrainLight) {
+      ctx.fillStyle = paperGrainLight;
+      ctx.fillRect(fx, fy, fw, fh);
+    }
+
+    // Crisp outer lithograph border rule
+    ctx.strokeStyle = C.black;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(fx, fy, fw * frameP, fh * frameP);
+
+    // Printmaking corner crop marks & center registration crosshairs
+    drawCropMarks(fx, fy, fw, fh, 14, 6, 'rgba(17,17,17,0.55)');
+    drawRegMark(fx + fw * 0.5, fy - 18, 7, 'rgba(17,17,17,0.5)');
+    ctx.restore();
+
+    // Subtle 12-column museum grid hairlines inside print plate (very faint, 6% ink)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(17,17,17,0.06)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 12; i++) {
+      const gx = fx + (fw / 12) * i;
+      ctx.beginPath();
+      ctx.moveTo(gx, fy);
+      ctx.lineTo(gx, fy + fh);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // ========= LEFT HALF (x: 92..772) — UNIFIED MASTERWORK CONSTRUCTIVIST EMBLEM =========
+    const ex = 420;
+    const ey = 430;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fx + 2, fy + 2, 740, fh - 4);
+    ctx.clip();
+
+    // Faint diagonal drafting axis & golden-ratio resonance arc behind emblem
+    ctx.strokeStyle = 'rgba(17,17,17,0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(ex, ey, 286, -150 * DEG, 45 * DEG);
+    ctx.stroke();
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(ex - 320, ey + 170);
+    ctx.lineTo(ex + 320, ey - 170);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // PASS 1 (Black Ink Plate): Grand Deep Carbon Black Constructivist Circle + Halftone Accent
+    if (blackP > 0) {
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.scale(lerp(0.88, 1, blackP), lerp(0.88, 1, blackP));
+      ctx.globalAlpha = clamp(blackP * 3, 0, 1);
+
+      // Halftone dot square anchored upper-left of circle
+      drawDotMatrix(-274, -270, 148, 148, 12, 2.3, 'rgba(17,17,17,0.38)');
+
+      // Colossal Deep Carbon Black Circle (R = 228)
+      ctx.fillStyle = C.black;
+      ctx.beginPath();
+      ctx.arc(0, 0, 228, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inner archival newsprint concentric ring cut (Müller-Brockmann echo)
+      ctx.strokeStyle = C.paperHi;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(0, 0, 186, -110 * DEG, 52 * DEG);
+      ctx.stroke();
+
+      // Bold black horizontal counterweight bar anchoring lower-left
+      ctx.fillStyle = C.black;
+      ctx.fillRect(-298, 250, 220, 22);
+      ctx.restore();
+    }
+
+    // PASS 2 (Cobalt Blue Ink Plate): Bauhaus Cobalt Blue Square with authentic multiply overprint!
+    if (blueP > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.globalAlpha = clamp(blueP * 3, 0, 1);
+      const bx = ex + 48 + (1 - blueP) * 90;
+      const by = ey + 28;
+      ctx.fillStyle = C.blue;
+      ctx.fillRect(bx, by, 214, 214);
+      ctx.restore();
+    }
+
+    // PASS 3 (Ochre Yellow Ink Plate): Kandinsky Apex Triangle crowning sphere + crisp geometric solar accent
+    if (yellowP > 0) {
+      ctx.save();
+      ctx.globalAlpha = clamp(yellowP * 3, 0, 1);
+      const tyOff = -(1 - yellowP) * 80;
+      // Vibrant solid Bauhaus Ochre crown triangle cleanly framed at top apex
+      ctx.fillStyle = C.yellow;
+      ctx.beginPath();
+      ctx.moveTo(ex - 16, ey - 314 + tyOff);
+      ctx.lineTo(ex + 96, ey - 168 + tyOff);
+      ctx.lineTo(ex - 128, ey - 168 + tyOff);
+      ctx.closePath();
+      ctx.fill();
+
+      // Re-draw crisp thin black chord cutting across base of yellow triangle for Bauhaus print precision
+      ctx.strokeStyle = C.black;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ex - 128, ey - 168 + tyOff);
+      ctx.lineTo(ex + 96, ey - 168 + tyOff);
+      ctx.stroke();
+      ctx.restore();
+
+      // Crisp solid yellow geometric disc anchored in lower-left quadrant of black circle (cleanly framed below red wedge!)
+      ctx.fillStyle = C.yellow;
+      ctx.beginPath();
+      ctx.arc(ex - 42, ey + 96, 62 * yellowP, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // PASS 4 (Bolshevik Red Ink Plate): Iconic El Lissitzky 28° Red Wedge piercing the Emblem!
+    if (redP > 0) {
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(-28 * DEG);
+      const tipX = lerp(-240, 272, redP);
+      ctx.fillStyle = C.red;
+      ctx.beginPath();
+      ctx.moveTo(tipX, -10);
+      ctx.lineTo(tipX - 540, -104);
+      ctx.lineTo(tipX - 540, 62);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp inner white hair-vector running down the wedge
+      ctx.strokeStyle = C.paperHi;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(tipX - 38, -10);
+      ctx.lineTo(tipX - 420, -10);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Vertical structural hairline dividing Left Emblem and Right Typography Column
+    ctx.save();
+    ctx.strokeStyle = C.black;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(806, fy + 44);
+    ctx.lineTo(806, fy + 44 + 700 * frameP);
+    ctx.stroke();
+    ctx.restore();
+
+    // ========= RIGHT HALF (x: 848..1498) — MONUMENTAL SWISS MUSEUM POSTER TYPOGRAPHY =========
+    const rx = 848;
+    const rw = 650;
+
+    // Top Gallery Header Band
+    ctx.save();
+    ctx.fillStyle = C.black;
+    ctx.fillRect(rx, 86, rw * frameP, 10);
+
+    if (frameP > 0.4) {
+      ctx.fillStyle = C.black;
+      ctx.font = `700 11.5px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('EXHIBITION PLATE NO. 03', rx, 108, 2.0, 'left');
+      ctx.fillStyle = C.red;
+      drawTrackedText('ARCHIVAL EDITION · 2027', rx + rw, 108, 2.0, 'right');
+
+      // 4-Ink Press Calibration Chips tucked cleanly below top bar
+      const inks = [C.black, C.red, C.yellow, C.blue];
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = inks[i];
+        ctx.fillRect(rx + i * 24, 136, 16, 10);
+      }
+    }
+    ctx.restore();
+
+    // COLOSSAL VECTOR "2027" (Exact custom Bauhaus geometric numerals!)
+    drawPoster2027(rx, 178, rw, 232, typeP);
+
+    // Primary Poster Title Block beneath 2027
+    if (typeP > 0.25) {
+      const tp = easeOutExpo(norm(typeP, 0.25, 1.0));
+      ctx.save();
+      ctx.globalAlpha = clamp(tp * 2.5, 0, 1);
+
+      // Thick separator bar
+      ctx.fillStyle = C.black;
+      ctx.fillRect(rx, 444, rw * tp, 5);
+
+      // Monumental Chinese Poster Title: 构成宣言 · 岁首新序
+      ctx.fillStyle = C.black;
+      ctx.font = `900 60px ${F_ZH}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText('构成宣言', rx, 468 + (1 - tp) * 24);
+
+      // Red dot separator & second phrase
+      ctx.fillStyle = C.red;
+      ctx.fillRect(rx + 266, 496, 16, 16);
+      ctx.fillStyle = C.black;
+      ctx.fillText('岁首新序', rx + 304, 468 + (1 - tp) * 24);
+
+      // Bold Bolshevik Red Tracked English Manifesto Subtitle
+      ctx.fillStyle = C.red;
+      ctx.font = `900 22px ${F_LATIN}`;
+      drawTrackedText('NEW YEAR CONSTRUCTIVIST MANIFESTO', rx, 554, 2.75, 'left');
+      ctx.restore();
+    }
+
+    // Swiss 2-Column Exhibition Catalog Block (y: 616..760)
+    if (metaP > 0) {
+      ctx.save();
+      ctx.globalAlpha = metaP;
+
+      ctx.fillStyle = 'rgba(17,17,17,0.28)';
+      ctx.fillRect(rx, 610, rw, 1.5);
+
+      // Left Catalog Sub-Column
+      ctx.fillStyle = C.black;
+      ctx.font = `700 11.5px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('STYLE LINEAGE', rx, 632, 1.8, 'left');
+      ctx.font = `700 13.5px ${F_LATIN}`;
+      drawTrackedText('EL LISSITZKY · RODCHENKO', rx, 654, 1.4, 'left');
+      drawTrackedText('BAUHAUS DESSAU · MOHOLY-NAGY', rx, 676, 1.4, 'left');
+      drawTrackedText('JOSEF MÜLLER-BROCKMANN', rx, 698, 1.4, 'left');
+
+      // Right Catalog Sub-Column
+      const col2x = rx + 356;
+      ctx.fillStyle = C.red;
+      ctx.font = `700 11.5px ${F_MONO}`;
+      drawTrackedText('NEW YEAR SALUTATION', col2x, 632, 1.8, 'left');
+      ctx.fillStyle = C.black;
+      ctx.font = `700 15px ${F_ZH_REG}`;
+      ctx.textAlign = 'left';
+      ctx.fillText('辞旧迎新 · 几何长明', col2x, 654);
+      ctx.fillText('愿二〇二七 精准而自由', col2x, 680);
+      ctx.font = `700 11px ${F_MONO}`;
+      ctx.fillStyle = 'rgba(17,17,17,0.62)';
+      drawTrackedText('48.0 SEC // 7 ACTS // VECTOR', col2x, 712, 1.4, 'left');
+
+      // Small iconic red archival square seal stamp
+      ctx.strokeStyle = C.red;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(rx + rw - 54, 718, 54, 54);
+      ctx.fillStyle = C.red;
+      ctx.font = `900 18px ${F_ZH}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('贰柒', rx + rw - 27, 735);
+      ctx.font = `700 10px ${F_MONO}`;
+      ctx.fillText('2027', rx + rw - 27, 758);
+      ctx.restore();
+    }
+
+    // ========= BOTTOM EDGE ULTRA-FINE SWISS COPYRIGHT COLOPHON (y: 794..840) =========
+    if (metaP > 0) {
+      ctx.save();
+      ctx.globalAlpha = metaP;
+      ctx.fillStyle = C.black;
+      ctx.fillRect(fx + 32, 796, fw - 64, 1.5);
+
+      ctx.font = `600 10px ${F_MONO}`;
+      ctx.textBaseline = 'top';
+      drawTrackedText('MUSEUM OF MODERNIST MOTION · NEW YEAR EXHIBITION 2027', fx + 32, 811, 1.7, 'left');
+      drawTrackedText('CONSTRUCTIVISM / BAUHAUS / INTERNATIONAL STYLE', fx + fw * 0.5, 811, 1.6, 'center');
+      drawTrackedText('PLATE 03 · ARCHIVE PRINT · © 2027', fx + fw - 32, 811, 1.7, 'right');
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 7. GENRE-SPECIFIC CINEMATIC TRANSITIONS (NO FADES — PURE HARD-EDGE CUTS!)
+  // =========================================================================
+
+  // Transition 1→2 (6.35–7.0s): Diagonal 28° Constructivist Guillotine Blades
+  function drawGuillotineWipe(p, m) {
+    const e = easeInOutQuart(p);
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    ctx.rotate(-28 * DEG);
+    const span = Math.hypot(m.VW, m.VH) * 1.15;
+    // Leading Black blade, trailing Red blade sweeping cleanly across
+    const pos = lerp(-span * 0.65, span * 0.65, e);
+    const bladeW = span * 0.34;
+    ctx.fillStyle = C.black;
+    ctx.fillRect(pos - bladeW * 0.5, -span, bladeW, span * 2);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(pos - bladeW * 0.5 - 64, -span, 64, span * 2);
+    ctx.fillStyle = C.yellow;
+    ctx.fillRect(pos + bladeW * 0.5, -span, 18, span * 2);
+    ctx.restore();
+  }
+
+  // Transition 2→3 (13.35–14.0s): Swiss 12-Column Vertical Shutter Slam to Black
+  function drawShutterWipe(p, m) {
+    const cols = 12;
+    const cw = m.VW / cols + 1;
+    for (let i = 0; i < cols; i++) {
+      const localP = easeInOutQuart(norm(p, i * 0.032, i * 0.032 + 0.62));
+      if (localP <= 0) continue;
+      const x = m.L + i * (m.VW / cols);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(x, m.T, cw, m.VH * localP);
+      if (localP < 0.99) {
+        ctx.fillStyle = i % 3 === 0 ? C.red : C.yellow;
+        ctx.fillRect(x, m.T + m.VH * localP - 6, cw, 6);
+      }
+    }
+  }
+
+  // Transition 3→4 (20.35–21.0s): Concentric Hard-Edge Iris Aperture Expansion
+  function drawIrisWipe(p, m) {
+    const e = easeInOutQuart(p);
+    const cx = 610, cy = 456;
+    const maxR = Math.hypot(m.VW, m.VH);
+    const r = maxR * e;
+    ctx.save();
+    ctx.fillStyle = C.paper;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (e > 0.01 && e < 0.98) {
+      ctx.strokeStyle = C.red;
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = C.black;
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(0, r - 24), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Transition 4→5 (27.35–28.0s): Architectural Drafting T-Square Sweep
+  function drawTSquareWipe(p, m) {
+    const e = easeInOutQuart(p);
+    const barX = lerp(m.L - 80, m.R + 80, e);
+    // Render Act 5 revealed cleanly to the left of the drafting T-square!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(m.L - 2, m.T - 2, Math.max(0, barX - m.L + 2), m.VH + 4);
+    ctx.clip();
+    renderAct5(0, m);
+    ctx.restore();
+
+    // Heavy Drafting Steel T-Square Blade + Red Vernier Edge
+    ctx.fillStyle = C.black;
+    ctx.fillRect(barX - 18, m.T, 36, m.VH);
+    ctx.fillStyle = C.blue;
+    ctx.fillRect(barX - 24, m.T, 6, m.VH);
+    ctx.fillStyle = C.red;
+    ctx.fillRect(barX + 18, m.T, 8, m.VH);
+  }
+
+  // Transition 5→6 (34.35–35.0s): Staggered Asymmetric Triptych Monolith Drop
+  function drawTriptychDrop(p, m) {
+    const p1 = easeOutExpo(norm(p, 0.00, 0.65));
+    const p2 = easeOutExpo(norm(p, 0.18, 0.82));
+    const p3 = easeOutExpo(norm(p, 0.34, 1.00));
+
+    // Left Bolshevik Red Slab drops from top
+    ctx.fillStyle = C.red;
+    ctx.fillRect(m.L - 2, m.T - 2, 672 - m.L + 2, m.VH * p1 + 4);
+    // Center Deep Carbon Black Column rises from bottom
+    ctx.fillStyle = C.black;
+    const h2 = m.VH * p2 + 4;
+    ctx.fillRect(672, m.B - h2 + 2, 1056 - 672, h2);
+    // Right Newsprint Slab drops from top
+    ctx.fillStyle = C.paper;
+    ctx.fillRect(1056, m.T - 2, m.R - 1056 + 2, m.VH * p3 + 4);
+
+    // Tectonic black seam bars
+    ctx.fillStyle = C.black;
+    ctx.fillRect(665, m.T, 14, m.VH * p1);
+    ctx.fillRect(1049, m.T, 14, m.VH * p3);
+  }
+
+  // Transition 6→7 (41.35–42.0s): Constructivist Press Strike (Hard Black/Red Cut + Plate Lock)
+  function drawPressStrike(p, m) {
+    if (p < 0.28) {
+      // Top & bottom black press platens slam shut
+      const k = easeInExpo(norm(p, 0.0, 0.28));
+      const hh = (m.VH * 0.52) * k;
+      ctx.fillStyle = C.black;
+      ctx.fillRect(m.L, m.T, m.VW, hh);
+      ctx.fillRect(m.L, m.B - hh, m.VW, hh);
+    } else if (p < 0.46) {
+      // Stark Bolshevik Red impact press flash frame!
+      ctx.fillStyle = C.red;
+      ctx.fillRect(m.L, m.T, m.VW, m.VH);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(m.L, H * 0.5 - 6, m.VW, 12);
+    } else {
+      // Archival museum newsprint plate opens crisply from center!
+      const k = easeOutExpo(norm(p, 0.46, 1.0));
+      renderAct7(0, m);
+      const maskH = (m.VH * 0.52) * (1 - k);
+      ctx.fillStyle = C.black;
+      ctx.fillRect(m.L, m.T, m.VW, maskH);
+      ctx.fillRect(m.L, m.B - maskH, m.VW, maskH);
+    }
+  }
+
+  // =========================================================================
+  // 8. MASTER DETERMINISTIC RENDERER: renderAt(sec)
+  // =========================================================================
+  function renderAt(rawSec) {
+    const sec = clamp(Number.isFinite(rawSec) ? rawSec : 0, 0, FILM_DURATION);
+    const m = getStageMetrics();
+
+    ctx.save();
+    ctx.setTransform(dpr * m.scale, 0, 0, dpr * m.scale, dpr * m.ox, dpr * m.oy);
+
+    if (sec < 7.0) {
+      if (sec < 6.68) {
+        renderAct1(sec, m);
+      } else {
+        // After guillotine blade midpoint, Act II is revealed cleanly behind retreating blade!
+        renderAct2(0, m);
+      }
+      if (sec >= 6.35) {
+        drawGuillotineWipe(norm(sec, 6.35, 7.0), m);
+      }
+    } else if (sec < 14.0) {
+      renderAct2(sec - 7.0, m);
+      if (sec >= 13.35) {
+        drawShutterWipe(norm(sec, 13.35, 14.0), m);
+      }
+    } else if (sec < 21.0) {
+      renderAct3(sec - 14.0, m);
+      if (sec >= 20.35) {
+        drawIrisWipe(norm(sec, 20.35, 21.0), m);
+      }
+    } else if (sec < 28.0) {
+      renderAct4(sec - 21.0, m);
+      if (sec >= 27.35) {
+        drawTSquareWipe(norm(sec, 27.35, 28.0), m);
+      }
+    } else if (sec < 35.0) {
+      renderAct5(sec - 28.0, m);
+      if (sec >= 34.35) {
+        drawTriptychDrop(norm(sec, 34.35, 35.0), m);
+      }
+    } else if (sec < 42.0) {
+      renderAct6(sec - 35.0, m);
+      if (sec >= 41.35) {
+        drawPressStrike(norm(sec, 41.35, 42.0), m);
+      }
+    } else {
+      renderAct7(sec - 42.0, m);
+    }
+
+    ctx.restore();
+
+    // Update top-right score cue contrast mode cleanly for Act III dark canvas
+    const cueEl = document.getElementById('score-cue');
+    if (cueEl) {
+      cueEl.classList.toggle('dark-mode', sec >= 13.8 && sec < 20.6);
+    }
+  }
+
+  window.renderAt = renderAt;
+
+  // =========================================================================
+  // 9. WEB AUDIO SCORE: STEVE REICH POLYPHONIC MARIMBA × KRAFTWERK PULSE
+  //    120 BPM (16th-note step = 0.125s), strictly timeline-locked!
+  // =========================================================================
+  class ConstructivistScore {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.noiseBuf = null;
+      this.enabled = false;
+      this.lastStep = -1;
+      this.STEP_DUR = 0.125; // 120 BPM sixteenth note (8 steps/sec!)
+    }
+
+    init() {
+      if (this.ctx) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 12;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.15;
+
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.72;
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
+
+      // Deterministic noise buffer for mallet transient & guillotine transients
+      const len = Math.floor(this.ctx.sampleRate * 0.25);
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      let s = 13372027;
+      for (let i = 0; i < len; i++) {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        data[i] = (s / 4294967296) * 2 - 1;
+      }
+    }
+
+    enable() {
+      this.init();
+      if (!this.ctx) return;
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.enabled = true;
+      this.lastStep = Math.floor(currentSec / this.STEP_DUR) - 1;
+    }
+
+    disable() {
+      this.enabled = false;
+    }
+
+    resetForSeek(sec) {
+      this.lastStep = Math.floor(sec / this.STEP_DUR) - 1;
+    }
+
+    midiToHz(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    // Authentic Rosewood Marimba (fundamental + crisp 4th harmonic + wooden mallet transient)
+    playMarimba(when, midi, vel = 0.22, panVal = 0, decay = 0.26) {
+      const ac = this.ctx;
+      const freq = this.midiToHz(midi);
+
+      const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+      const dest = pan || this.master;
+      if (pan) {
+        pan.pan.setValueAtTime(panVal, when);
+        pan.connect(this.master);
+      }
+
+      // Fundamental sine
+      const osc1 = ac.createOscillator();
+      const g1 = ac.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, when);
+      g1.gain.setValueAtTime(0.0001, when);
+      g1.gain.linearRampToValueAtTime(vel, when + 0.004);
+      g1.gain.exponentialRampToValueAtTime(0.0001, when + decay);
+      osc1.connect(g1);
+      g1.connect(dest);
+      osc1.start(when);
+      osc1.stop(when + decay + 0.02);
+
+      // Characteristic marimba 4th harmonic (2 octaves up, rapid decay)
+      const osc2 = ac.createOscillator();
+      const g2 = ac.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 4, when);
+      g2.gain.setValueAtTime(0.0001, when);
+      g2.gain.linearRampToValueAtTime(vel * 0.28, when + 0.002);
+      g2.gain.exponentialRampToValueAtTime(0.0001, when + 0.055);
+      osc2.connect(g2);
+      g2.connect(dest);
+      osc2.start(when);
+      osc2.stop(when + 0.07);
+
+      // Short wooden mallet click
+      if (this.noiseBuf) {
+        const src = ac.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = ac.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(Math.min(5200, freq * 5.2), when);
+        bp.Q.value = 3.5;
+        const ng = ac.createGain();
+        ng.gain.setValueAtTime(vel * 0.25, when);
+        ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.012);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(dest);
+        src.start(when);
+        src.stop(when + 0.018);
+      }
+    }
+
+    // Kraftwerk Dry Industrial Synth Pulse Bass
+    playPulseBass(when, midi, vel = 0.22, dur = 0.16) {
+      const ac = this.ctx;
+      const freq = this.midiToHz(midi);
+      const osc = ac.createOscillator();
+      const flt = ac.createBiquadFilter();
+      const g = ac.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, when);
+      flt.type = 'lowpass';
+      flt.Q.value = 3.2;
+      flt.frequency.setValueAtTime(freq * 7.5, when);
+      flt.frequency.exponentialRampToValueAtTime(freq * 1.6, when + dur);
+
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(vel, when + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur + 0.04);
+
+      osc.connect(flt);
+      flt.connect(g);
+      g.connect(this.master);
+      osc.start(when);
+      osc.stop(when + dur + 0.06);
+    }
+
+    // Crisp Clockwork Metallic Tick (Kraftwerk / Moholy-Nagy)
+    playTick(when, accent = false) {
+      if (!this.noiseBuf) return;
+      const ac = this.ctx;
+      const src = ac.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = ac.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(accent ? 4400 : 6200, when);
+      bp.Q.value = accent ? 6 : 9;
+      const g = ac.createGain();
+      g.gain.setValueAtTime(accent ? 0.14 : 0.06, when);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + (accent ? 0.032 : 0.016));
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      src.start(when);
+      src.stop(when + 0.04);
+    }
+
+    // Industrial Steel Anvil / Wedge Impact Strike
+    playAnvil(when, baseHz = 220, vel = 0.24) {
+      const ac = this.ctx;
+      const ratios = [1.0, 1.414, 2.756];
+      for (let i = 0; i < ratios.length; i++) {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(baseHz * ratios[i], when);
+        const amp = vel / (i + 1.2);
+        const dec = i === 0 ? 0.45 : 0.22;
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.linearRampToValueAtTime(amp, when + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dec);
+        osc.connect(g);
+        g.connect(this.master);
+        osc.start(when);
+        osc.stop(when + dec + 0.03);
+      }
+      // Sub-thump punch
+      const sub = ac.createOscillator();
+      const sg = ac.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(115, when);
+      sub.frequency.exponentialRampToValueAtTime(42, when + 0.12);
+      sg.gain.setValueAtTime(vel * 0.9, when);
+      sg.gain.exponentialRampToValueAtTime(0.0001, when + 0.16);
+      sub.connect(sg);
+      sg.connect(this.master);
+      sub.start(when);
+      sub.stop(when + 0.18);
+    }
+
+    // Warm Modernist Open-Fifth Finale Chord (Act VII)
+    playFinaleChord(when) {
+      const notes = [50, 57, 64, 69, 74]; // D3 A3 E4 A4 D5
+      for (let i = 0; i < notes.length; i++) {
+        const ac = this.ctx;
+        const osc = ac.createOscillator();
+        const flt = ac.createBiquadFilter();
+        const g = ac.createGain();
+        osc.type = i < 2 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(this.midiToHz(notes[i]), when);
+        flt.type = 'lowpass';
+        flt.frequency.setValueAtTime(1600, when);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.linearRampToValueAtTime(0.085, when + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 3.8);
+        osc.connect(flt);
+        flt.connect(g);
+        g.connect(this.master);
+        osc.start(when);
+        osc.stop(when + 4.0);
+      }
+    }
+
+    // Deterministic Step Trigger (step 0 .. 383 across 48.0s!)
+    triggerStep(step, when) {
+      const sec = step * this.STEP_DUR;
+      if (sec >= FILM_DURATION) return;
+
+      // Exact Act Boundary Impact Cues (0, 7, 14, 21, 28, 35, 42s)
+      const actSteps = [0, 56, 112, 168, 224, 280, 336];
+      if (actSteps.includes(step)) {
+        if (step === 336) {
+          this.playAnvil(when, 146.8, 0.28);
+          this.playFinaleChord(when + 0.02);
+        } else {
+          this.playAnvil(when, step === 112 ? 185 : 146.8, 0.24);
+        }
+      }
+
+      // ACT I (0–7s | steps 0..55): Sparse Pulse + Red Wedge Strike at 1.625s (step 13)!
+      if (step < 56) {
+        const s = step;
+        if (s % 4 === 0) this.playPulseBass(when, s >= 13 ? 38 : 45, 0.19, 0.14);
+        if (s % 2 === 0) this.playTick(when, s % 8 === 0);
+        // Exact cleave impact!
+        if (s === 13) {
+          this.playAnvil(when, 293.66, 0.30);
+          this.playMarimba(when, 74, 0.24, -0.4, 0.38);
+          this.playMarimba(when + 0.06, 69, 0.20, 0.4, 0.35);
+        }
+        // Released geometric lines minimalist marimba pulse after cleave
+        if (s >= 16) {
+          const pat = [62, 0, 69, 64, 0, 74, 69, 0];
+          const n = pat[(s - 16) % pat.length];
+          if (n) this.playMarimba(when, n, 0.16, (s % 2 === 0 ? -0.3 : 0.3), 0.22);
+        }
+      }
+      // ACT II (7–14s | steps 56..111): Bauhaus Steve Reich Interlocking Two-Marimba Ostinato
+      else if (step < 112) {
+        const s = step - 56;
+        const mL = [62, 69, 64, 74, 69, 62, 72, 69]; // Voice A (Left)
+        const mR = [69, 64, 74, 69, 62, 72, 69, 64]; // Voice B (Right, phased 1 step!)
+        this.playMarimba(when, mL[s % 8], s % 4 === 0 ? 0.18 : 0.12, -0.48, 0.22);
+        if (s >= 8) {
+          this.playMarimba(when, mR[s % 8], s % 3 === 0 ? 0.16 : 0.11, 0.48, 0.20);
+        }
+        if (s % 4 === 0) this.playPulseBass(when, (s % 16 < 8) ? 38 : 43, 0.16, 0.15);
+        if (s % 2 === 0) this.playTick(when, s % 8 === 0);
+      }
+      // ACT III (14–21s | steps 112..167): Kraftwerk / Moholy-Nagy Mechanical Motorik
+      else if (step < 168) {
+        const s = step - 112;
+        // Exact 16th-note clockwork ticks + 1.0s ratchet ping (every 8 steps!)
+        this.playTick(when, s % 4 === 0);
+        if (s % 8 === 0) {
+          this.playAnvil(when, 440, 0.15); // crisp escapement ratchet lock!
+        }
+        // Tight Kraftwerk motorik bassline
+        const bassPat = [38, 38, 0, 38, 45, 0, 43, 41];
+        const b = bassPat[s % 8];
+        if (b) this.playPulseBass(when, b, 0.21, 0.12);
+        // Dry high-register marimba staccato accents
+        const hiPat = [74, 0, 76, 0, 74, 81, 0, 79];
+        const h = hiPat[s % 8];
+        if (h) this.playMarimba(when, h, 0.14, (s % 4 === 0 ? -0.35 : 0.35), 0.14);
+      }
+      // ACT IV (21–28s | steps 168..223): Brockmann Concert Polyphonic Reich Marimba Canon
+      else if (step < 224) {
+        const s = step - 168;
+        // Golden-ratio accented 3-voice marimba weave
+        const v1 = [62, 65, 69, 74, 72, 69, 65, 64];
+        const v2 = [69, 74, 76, 81, 79, 76, 74, 72];
+        const accent = (s % 16 === 0 || s % 16 === 3 || s % 16 === 6 || s % 16 === 10 || s % 16 === 13);
+        this.playMarimba(when, v1[s % 8], accent ? 0.19 : 0.11, -0.52, 0.28);
+        this.playMarimba(when, v2[(s + 2) % 8], accent ? 0.17 : 0.10, 0.52, 0.26);
+        // Exact harmonic strikes on 「辞」「旧」「迎」「新」 (t = 22.0, 22.5, 23.0, 23.5 => s = 8, 12, 16, 20)
+        const charHits = { 8: 50, 12: 53, 16: 55, 20: 57 };
+        if (charHits[s]) {
+          this.playMarimba(when, charHits[s], 0.26, 0, 0.55);
+          this.playMarimba(when, charHits[s] + 12, 0.20, 0, 0.45);
+        }
+        if (s % 8 === 0) this.playPulseBass(when, 38, 0.15, 0.24);
+      }
+      // ACT V (28–35s | steps 224..279): Monumental Steel Construction 2-0-2-7
+      else if (step < 280) {
+        const s = step - 224;
+        // Exact anvil lock strikes matching the 4 monumental digits (0.5s, 1.15s, 1.8s, 2.45s -> s=4, 9, 14, 20)
+        if (s === 4)  this.playAnvil(when, 196.0, 0.26);
+        if (s === 9)  this.playAnvil(when, 220.0, 0.26);
+        if (s === 14) this.playAnvil(when, 261.6, 0.26);
+        if (s === 20) this.playAnvil(when, 293.7, 0.30);
+
+        if (s % 2 === 0) this.playTick(when, s % 8 === 0);
+        const bass = [38, 0, 38, 0, 45, 0, 43, 0];
+        if (bass[s % 8]) this.playPulseBass(when, bass[s % 8], 0.20, 0.16);
+        const ost = [62, 69, 74, 69, 64, 69, 76, 69];
+        this.playMarimba(when, ost[s % 8], 0.13, (s % 2 === 0 ? -0.4 : 0.4), 0.20);
+      }
+      // ACT VI (35–42s | steps 280..335): High-Voltage Asymmetric Triptych
+      else if (step < 336) {
+        const s = step - 280;
+        // Staggered 3-panel percussion hits at start
+        if (s === 0 || s === 4 || s === 8) {
+          this.playAnvil(when, 220 + s * 18, 0.22);
+        }
+        // Driving syncopated bass & crisp marimba counterpoint
+        const syncBass = [38, 0, 0, 38, 0, 41, 43, 0, 45, 0, 38, 0, 43, 0, 45, 48];
+        if (syncBass[s % 16]) this.playPulseBass(when, syncBass[s % 16], 0.22, 0.14);
+        this.playTick(when, s % 4 === 2);
+        const mTop = [74, 72, 69, 74, 76, 74, 72, 69];
+        this.playMarimba(when, mTop[s % 8], s % 4 === 0 ? 0.18 : 0.12, (s % 3 - 1) * 0.45, 0.18);
+      }
+      // ACT VII (42–48s | steps 336..383): Museum Archival Print Cadence → Serene Silence
+      else {
+        const s = step - 336;
+        // 4 spaced lithographic press-plate marimba chimes, then museum silence!
+        const chimes = { 4: 74, 8: 76, 12: 81, 16: 86 };
+        if (chimes[s]) {
+          this.playMarimba(when, chimes[s], 0.20, (s - 10) * 0.05, 0.85);
+        }
+        if (s === 20) {
+          this.playMarimba(when, 62, 0.18, 0, 1.4);
+          this.playMarimba(when, 69, 0.16, 0, 1.4);
+        }
+      }
+    }
+
+    tick(sec, playing) {
+      if (!this.enabled || !playing || !this.ctx || this.ctx.state !== 'running') return;
+      const lookaheadSec = 0.10;
+      const targetStep = Math.floor((sec + lookaheadSec) / this.STEP_DUR);
+      const maxStep = Math.floor(FILM_DURATION / this.STEP_DUR) - 1;
+      const now = this.ctx.currentTime;
+
+      if (this.lastStep < Math.floor(sec / this.STEP_DUR) - 2) {
+        this.lastStep = Math.floor(sec / this.STEP_DUR) - 1;
+      }
+
+      while (this.lastStep < targetStep && this.lastStep < maxStep) {
+        this.lastStep++;
+        const stepSec = this.lastStep * this.STEP_DUR;
+        const delta = stepSec - sec;
+        if (delta >= -0.04) {
+          this.triggerStep(this.lastStep, now + Math.max(0, delta));
+        }
+      }
+    }
+  }
+
+  const score = new ConstructivistScore();
+
+  // =========================================================================
+  // 10. PLAYBACK CONTROLLER, URL PARAMS, HUD & GLOBAL API
+  // =========================================================================
+  const params = new URLSearchParams(window.location.search);
+  const cleanMode = params.get('clean') === '1';
+  const hasInitialT = params.has('t');
+  const initialT = hasInitialT ? clamp(parseFloat(params.get('t')) || 0, 0, FILM_DURATION) : 0;
+  const forceAutoplay = params.get('autoplay') === '1';
+
+  if (cleanMode) {
+    document.body.classList.add('clean-mode');
+  }
+  if (hasInitialT) {
+    document.getElementById('score-cue').classList.add('instant-hidden');
+  }
+
+  let currentSec = initialT;
+  let isPlaying = hasInitialT ? forceAutoplay : true;
+  let lastRafTs = null;
+  let idleTimer = null;
+
+  const hudEl = document.getElementById('hud');
+  const scoreCueEl = document.getElementById('score-cue');
+  const timelineWrap = document.getElementById('timeline-wrap');
+  const timelineTrack = document.getElementById('timeline-track');
+  const timelineFill = document.getElementById('timeline-fill');
+  const btnPlay = document.getElementById('btn-play');
+  const btnReplay = document.getElementById('btn-replay');
+  const btnSound = document.getElementById('btn-sound');
+  const hudActEl = document.getElementById('hud-act');
+  const hudTimeEl = document.getElementById('hud-time');
+
+  // Mount Act tick marks along the 3px progress rail
+  for (const act of ACTS) {
+    if (act.t === 0) continue;
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = `${(act.t / FILM_DURATION) * 100}%`;
+    timelineTrack.appendChild(tick);
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.floor(clamp(sec, 0, FILM_DURATION));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function getActForTime(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return ACTS[i];
+    }
+    return ACTS[0];
+  }
+
+  function updateHUD() {
+    if (cleanMode) return;
+    const pct = (currentSec / FILM_DURATION) * 100;
+    timelineFill.style.width = `${pct.toFixed(3)}%`;
+    const act = getActForTime(currentSec);
+    hudActEl.innerHTML = `<span class="act-tag">${act.roman}</span>${act.name}`;
+    hudTimeEl.textContent = `${formatMMSS(currentSec)} / ${formatMMSS(FILM_DURATION)}`;
+    btnPlay.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = score.enabled ? 'SOUND: ON' : 'SOUND: OFF';
+    btnSound.classList.toggle('active', score.enabled);
+    scoreCueEl.classList.toggle('hidden', score.enabled || hasInitialT);
+  }
+
+  function wakeHUD() {
+    if (cleanMode) return;
+    hudEl.classList.remove('dimmed');
+    clearTimeout(idleTimer);
+    if (isPlaying) {
+      idleTimer = setTimeout(() => {
+        hudEl.classList.add('dimmed');
+      }, 2600);
+    }
+  }
+
+  function seek(sec) {
+    currentSec = clamp(Number(sec) || 0, 0, FILM_DURATION);
+    isPlaying = false;
+    lastRafTs = null;
+    score.resetForSeek(currentSec);
+    renderAt(currentSec);
+    updateHUD();
+  }
+
+  function play() {
+    if (currentSec >= FILM_DURATION - 0.01) {
+      currentSec = 0;
+      score.resetForSeek(0);
+    }
+    isPlaying = true;
+    lastRafTs = null;
+    updateHUD();
+    wakeHUD();
+  }
+
+  function pause() {
+    isPlaying = false;
+    lastRafTs = null;
+    updateHUD();
+    hudEl.classList.remove('dimmed');
+  }
+
+  function toggleSound() {
+    if (score.enabled) {
+      score.disable();
+    } else {
+      score.enable();
+    }
+    updateHUD();
+  }
+
+  // Expose Mandatory Global Contract API
+  window.__seek = seek;
+  window.__play = play;
+  window.__pause = pause;
+
+  // Interactions
+  btnPlay.addEventListener('click', e => {
+    e.stopPropagation();
+    isPlaying ? pause() : play();
+  });
+  btnReplay.addEventListener('click', e => {
+    e.stopPropagation();
+    currentSec = 0;
+    score.resetForSeek(0);
+    play();
+  });
+  btnSound.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleSound();
+  });
+  scoreCueEl.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!score.enabled) score.enable();
+    updateHUD();
+  });
+
+  // Click on canvas unlocks audio cleanly without disrupting playback
+  canvas.addEventListener('click', () => {
+    if (!score.enabled) {
+      score.enable();
+      updateHUD();
+    } else {
+      isPlaying ? pause() : play();
+    }
+    wakeHUD();
+  });
+
+  // Precision scrubbing on timeline rail
+  let scrubbing = false;
+  const scrubFromClientX = clientX => {
+    const rect = timelineWrap.getBoundingClientRect();
+    const frac = clamp((clientX - rect.left) / rect.width, 0, 1);
+    currentSec = frac * FILM_DURATION;
+    score.resetForSeek(currentSec);
+    renderAt(currentSec);
+    updateHUD();
+  };
+  timelineWrap.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    scrubbing = true;
+    timelineWrap.setPointerCapture(e.pointerId);
+    scrubFromClientX(e.clientX);
+  });
+  timelineWrap.addEventListener('pointermove', e => {
+    if (scrubbing) scrubFromClientX(e.clientX);
+  });
+  timelineWrap.addEventListener('pointerup', e => {
+    scrubbing = false;
+    timelineWrap.releasePointerCapture(e.pointerId);
+  });
+
+  window.addEventListener('mousemove', wakeHUD);
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      isPlaying ? pause() : play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleSound();
+    } else if (e.key === 'r' || e.key === 'R') {
+      currentSec = 0;
+      score.resetForSeek(0);
+      play();
+    } else if (e.key === 'ArrowRight') {
+      seek(currentSec + 1.0);
+    } else if (e.key === 'ArrowLeft') {
+      seek(currentSec - 1.0);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resize();
+    renderAt(currentSec);
+  });
+
+  // Main deterministic animation loop
+  function frameLoop(ts) {
+    if (isPlaying && !scrubbing) {
+      if (lastRafTs === null) lastRafTs = ts;
+      const dt = Math.min(0.1, (ts - lastRafTs) / 1000);
+      lastRafTs = ts;
+      currentSec += dt;
+      if (currentSec >= FILM_DURATION) {
+        currentSec = FILM_DURATION;
+        isPlaying = false;
+        hudEl.classList.remove('dimmed');
+      }
+      score.tick(currentSec, isPlaying);
+      renderAt(currentSec);
+      updateHUD();
+    } else {
+      lastRafTs = null;
+    }
+    requestAnimationFrame(frameLoop);
+  }
+
+  // Boot
+  resize();
+  renderAt(currentSec);
+  updateHUD();
+  if (isPlaying) wakeHUD();
+  requestAnimationFrame(frameLoop);
+})();
+</script>
+</body>
+</html>

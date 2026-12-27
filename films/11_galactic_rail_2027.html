@@ -1,0 +1,3656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>终电 · 银河铁道 2027 — NIGHT ON THE GALACTIC EXPRESS</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b1d33;
+    color: #f4f1e8;
+    font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* Minimal Top-Right Score Prompt (hidden on ?t= and ?clean=1) */
+  #sound-hint {
+    position: fixed;
+    top: 18px;
+    right: 24px;
+    z-index: 20;
+    font-family: "Consolas", "Helvetica Neue", "Microsoft YaHei", monospace;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(244, 241, 232, 0.72);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(244, 241, 232, 0.28);
+    padding: 3px 0 4px 0;
+    cursor: pointer;
+    transition: opacity 0.4s ease, color 0.3s ease, border-color 0.3s ease;
+  }
+  #sound-hint:hover {
+    color: #f0a738;
+    border-color: #f0a738;
+  }
+  #sound-hint.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body.hud-light #sound-hint {
+    color: rgba(11, 29, 51, 0.68);
+    border-color: rgba(11, 29, 51, 0.26);
+  }
+  body.hud-light #sound-hint:hover {
+    color: #d62828;
+    border-color: #d62828;
+  }
+
+  /* Ultra-slim 3px Film Progress Rail + Single-line Hover Controls */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  #hud-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 24px 8px 24px;
+    font-family: "Consolas", "Helvetica Neue", "Microsoft YaHei", monospace;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: rgba(244, 241, 232, 0.86);
+    background: linear-gradient(to top, rgba(6, 17, 32, 0.82), rgba(6, 17, 32, 0));
+    opacity: 0.92;
+    transition: opacity 0.4s ease, color 0.3s ease, background 0.3s ease;
+    pointer-events: auto;
+  }
+  body.hud-idle #hud-bar { opacity: 0.12; }
+  #hud:hover #hud-bar,
+  body.hud-active #hud-bar { opacity: 0.96; }
+
+  body.hud-light #hud-bar {
+    color: rgba(11, 29, 51, 0.84);
+    background: linear-gradient(to top, rgba(244, 241, 232, 0.9), rgba(244, 241, 232, 0));
+  }
+  body.hud-light #hud-bar button { color: rgba(11, 29, 51, 0.82); }
+  body.hud-light #hud-bar button:hover { color: #d62828; }
+  body.hud-light #progress-wrap { background: rgba(11, 29, 51, 0.16); }
+  body.hud-light .act-tick { background: rgba(11, 29, 51, 0.42); }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  #hud-bar button {
+    appearance: none;
+    background: none;
+    border: none;
+    font: inherit;
+    letter-spacing: inherit;
+    color: rgba(244, 241, 232, 0.86);
+    cursor: pointer;
+    padding: 2px 0;
+    text-transform: uppercase;
+    transition: color 0.2s ease;
+  }
+  #hud-bar button:hover { color: #f0a738; }
+  #act-label { opacity: 0.9; font-weight: 600; }
+  #time-label { opacity: 0.72; font-variant-numeric: tabular-nums; }
+
+  #progress-wrap {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(244, 241, 232, 0.2);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  #progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #d62828;
+    pointer-events: none;
+  }
+  .act-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(244, 241, 232, 0.48);
+    pointer-events: none;
+  }
+
+  /* Strict Clean / Static Seek Rules (instant hide, zero fade residue on ?t=) */
+  body.clean-mode #hud,
+  body.clean-mode #sound-hint,
+  body.static-seek #hud,
+  body.static-seek #sound-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <button id="sound-hint" type="button">CLICK / [M] ENABLE SCORE</button>
+  <div id="hud">
+    <div id="hud-bar">
+      <div class="hud-group">
+        <button id="btn-play" type="button">PAUSE</button>
+        <button id="btn-replay" type="button">REPLAY</button>
+        <span id="act-label">ACT I · 瑞士翻页时刻表</span>
+      </div>
+      <div class="hud-group">
+        <span id="time-label">00:00 / 00:48</span>
+        <button id="btn-sound" type="button">SOUND: OFF</button>
+      </div>
+    </div>
+    <div id="progress-wrap">
+      <div id="progress-fill"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS, PALETTE & CONTRACT METADATA
+  // =========================================================================
+  const DURATION = 48.0;
+  window.FILM_DURATION = DURATION;
+
+  const PAL = {
+    nightDeep:   '#061120',
+    midnight:    '#0b1d33',
+    nightMid:    '#132b47',
+    nightLight:  '#1d3b5c',
+    slate:       '#3b5570',
+    slateMid:    '#577594',
+    slateLight:  '#8aa6c2',
+    frostBlue:   '#c3d5e4',
+    amberDeep:   '#b87318',
+    amber:       '#f0a738',
+    amberLight:  '#f7ce7c',
+    dawnOrange:  '#e57432',
+    ivory:       '#f4f1e8',
+    ivoryWarm:   '#ebe5d5',
+    ivoryBright: '#fbf9f2',
+    ivoryShadow: '#d8d0be',
+    red:         '#d62828',
+    redDeep:     '#9e1b1b',
+    charcoal:    '#11161d',
+    flapDark:    '#171e28',
+    flapTop:     '#1e2734',
+    woodDeep:    '#231710',
+    woodMid:     '#3b2618',
+    woodWarm:    '#593a23',
+    brass:       '#c78c32',
+  };
+
+  const FONT_SANS  = '"Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif';
+  const FONT_SERIF = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif';
+  const FONT_MONO  = '"Consolas", "SFMono-Regular", "Courier New", monospace';
+
+  const ACTS = [
+    { t: 0.0,  end: 8.0,  id: 1, name: 'ACT I · 瑞士翻页时刻表',     en: 'SPLIT-FLAP DEPARTURE BOARD' },
+    { t: 8.0,  end: 16.0, id: 2, name: 'ACT II · 跨海铁桥远景',      en: 'SEA-CROSSING VIADUCT' },
+    { t: 16.0, end: 24.0, id: 3, name: 'ACT III · 车厢窗框掠影',     en: 'CARRIAGE WINDOW SILHOUETTES' },
+    { t: 24.0, end: 32.0, id: 4, name: 'ACT IV · 银河线路图',        en: 'GALACTIC TRANSIT DIAGRAM' },
+    { t: 32.0, end: 40.0, id: 5, name: 'ACT V · 雪原道口曙光',       en: 'SNOWFIELD DAWN CROSSING' },
+    { t: 40.0, end: 48.0, id: 6, name: 'ACT VI · 硬质车票终帧',      en: 'ARCHIVAL TICKET FINALE' },
+  ];
+
+  window.__meta = {
+    id: '11',
+    title: '终电 · 银河铁道 2027',
+    subtitle: 'NIGHT ON THE GALACTIC EXPRESS',
+    style: '瑞士 SBB 铁路海报 × 银河铁道之夜 × 昭和铁道平涂美学',
+    duration: DURATION,
+    palette: [PAL.midnight, PAL.amber, PAL.ivory, PAL.red, PAL.slate],
+    acts: ACTS.map(a => ({ t: a.t, name: a.name, en: a.en })),
+  };
+
+  // =========================================================================
+  // 2. DETERMINISTIC MATH, EASING & SAFE DRAWING HELPERS
+  // =========================================================================
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp01 = (v) => (v <= 0 ? 0 : v >= 1 ? 1 : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => (b === a ? 0 : clamp01((v - a) / (b - a)));
+
+  const easeOutExpo = (t) => {
+    const x = clamp01(t);
+    return x === 1 ? 1 : 1 - Math.pow(2, -10 * x);
+  };
+  const easeOutQuint = (t) => {
+    const x = clamp01(t);
+    return 1 - Math.pow(1 - x, 5);
+  };
+  const easeInOutQuart = (t) => {
+    const x = clamp01(t);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeOutCubic = (t) => {
+    const x = clamp01(t);
+    return 1 - Math.pow(1 - x, 3);
+  };
+  const easeInOutCubic = (t) => {
+    const x = clamp01(t);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const easeOutBackSubtle = (t) => {
+    const x = clamp01(t);
+    const c1 = 0.85;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+
+  // Safe geometry primitives — guaranteed zero IndexSizeError on any boundary
+  function safeArc(ctx, x, y, r, startAngle, endAngle, ccw = false) {
+    const sr = Math.max(0.05, Number.isFinite(r) ? r : 0.05);
+    ctx.arc(x, y, sr, startAngle, endAngle, ccw);
+  }
+  function safeEllipse(ctx, x, y, rx, ry, rot, startAngle, endAngle, ccw = false) {
+    const srx = Math.max(0.05, Number.isFinite(rx) ? rx : 0.05);
+    const sry = Math.max(0.05, Number.isFinite(ry) ? ry : 0.05);
+    ctx.ellipse(x, y, srx, sry, rot || 0, startAngle, endAngle, ccw);
+  }
+  function drawRoundRectPath(ctx, x, y, w, h, r) {
+    const sw = Math.max(0, w);
+    const sh = Math.max(0, h);
+    const sr = Math.max(0, Math.min(r || 0, sw * 0.5, sh * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(x + sr, y);
+    ctx.lineTo(x + sw - sr, y);
+    ctx.quadraticCurveTo(x + sw, y, x + sw, y + sr);
+    ctx.lineTo(x + sw, y + sh - sr);
+    ctx.quadraticCurveTo(x + sw, y + sh, x + sw - sr, y + sh);
+    ctx.lineTo(x + sr, y + sh);
+    ctx.quadraticCurveTo(x, y + sh, x, y + sh - sr);
+    ctx.lineTo(x, y + sr);
+    ctx.quadraticCurveTo(x, y, x + sr, y);
+    ctx.closePath();
+  }
+
+  // Deterministic PRNG (Mulberry32) for precomputed static starfields & paper grain
+  function createRng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Precomputed static celestial fields (ZERO per-frame randomness)
+  const STARS_BRIDGE = (() => {
+    const rng = createRng(20270101);
+    const arr = [];
+    for (let i = 0; i < 150; i++) {
+      const x = rng() * 1920;
+      const y = rng() * 590;
+      const kind = rng() < 0.14 ? 'diamond' : 'dot';
+      const r = kind === 'diamond' ? 2.6 + rng() * 3.8 : 0.9 + rng() * 2.1;
+      const col = rng() < 0.22 ? PAL.amberLight : rng() < 0.55 ? PAL.ivory : PAL.slateLight;
+      arr.push({ x, y, r, kind, col });
+    }
+    return arr;
+  })();
+
+  const SNOW_FLAKES = (() => {
+    const rng = createRng(20271225);
+    const arr = [];
+    for (let i = 0; i < 68; i++) {
+      arr.push({
+        x0: rng() * 1920,
+        y0: rng() * 1080,
+        r: 1.4 + rng() * 2.3,
+        vx: -28 - rng() * 34,
+        vy: 32 + rng() * 44,
+        alpha: 0.35 + rng() * 0.5,
+      });
+    }
+    return arr;
+  })();
+
+  const WINDOW_STARS = (() => {
+    const rng = createRng(19340921); // Miyazawa Kenji tribute seed
+    const arr = [];
+    for (let i = 0; i < 120; i++) {
+      arr.push({
+        x: rng() * 2200,
+        y: 120 + rng() * 340,
+        r: rng() < 0.16 ? 3.2 : 1.1 + rng() * 1.6,
+        diamond: rng() < 0.16,
+        col: rng() < 0.25 ? PAL.amberLight : PAL.ivory,
+      });
+    }
+    return arr;
+  })();
+
+  const CEDAR_TREES = (() => {
+    const rng = createRng(20270316);
+    const arr = [];
+    let x = -200;
+    for (let i = 0; i < 54; i++) {
+      const h = 115 + rng() * 155;
+      const w = h * (0.34 + rng() * 0.12);
+      const tiers = 3 + Math.floor(rng() * 3);
+      const shade = rng() < 0.45 ? '#0a1b2e' : '#112842';
+      arr.push({ x, h, w, tiers, shade });
+      x += 58 + rng() * 68;
+    }
+    return arr;
+  })();
+
+  // Offscreen static subtle cotton paper texture (crisp litho specks, zero flicker)
+  let paperPatternCanvas = null;
+  function initPaperTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+    const rng = createRng(20278888);
+    g.clearRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      const x = Math.floor(rng() * 256);
+      const y = Math.floor(rng() * 256);
+      const dark = rng() < 0.65;
+      g.fillStyle = dark ? 'rgba(11, 29, 51, 0.032)' : 'rgba(255, 255, 255, 0.08)';
+      g.fillRect(x, y, rng() < 0.2 ? 2 : 1, 1);
+    }
+    // Fine horizontal cotton-rag lines
+    g.fillStyle = 'rgba(11, 29, 51, 0.018)';
+    for (let y = 0; y < 256; y += 8) {
+      g.fillRect(0, y, 256, 1);
+    }
+    paperPatternCanvas = c;
+  }
+
+  // =========================================================================
+  // 3. CANVAS & VIEWPORT COORDINATE MAPPING (1920x1080 SAFE CORE, ZERO LETTERBOX)
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = 1;
+
+  function resizeCanvas() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(viewW * dpr));
+    canvas.height = Math.max(1, Math.round(viewH * dpr));
+    canvas.style.width = `${viewW}px`;
+    canvas.style.height = `${viewH}px`;
+  }
+
+  // Transform context to virtual 1920x1080 space centered in viewport; returns outer bounds in virtual coords
+  function beginVirtualSpace() {
+    const scale = Math.min(viewW / 1920, viewH / 1080);
+    const ox = (viewW - 1920 * scale) * 0.5;
+    const oy = (viewH - 1080 * scale) * 0.5;
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+    const left = -ox / scale;
+    const top = -oy / scale;
+    const right = 1920 + ox / scale;
+    const bottom = 1080 + oy / scale;
+    return { left, top, right, bottom, w: right - left, h: bottom - top, scale };
+  }
+
+  // =========================================================================
+  // 4. SHARED RAILWAY MOTIFS (SBB EMBLEM, HILFIKER CLOCK, DIAMOND STAR)
+  // =========================================================================
+  function drawSwissRailEmblem(x, y, w, h) {
+    // Iconic SBB-inspired Swiss cross + double directional arrow on vermilion plate
+    ctx.save();
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(x, y, w, h);
+
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.5;
+    const thick = Math.max(2, h * 0.16);
+    const crossH = h * 0.56;
+    const barW = w * 0.66;
+
+    ctx.fillStyle = PAL.ivoryBright;
+    // Central vertical bar
+    ctx.fillRect(cx - thick * 0.5, cy - crossH * 0.5, thick, crossH);
+    // Main horizontal bar
+    ctx.fillRect(cx - barW * 0.5, cy - thick * 0.5, barW, thick);
+    // Left chevron arrow
+    const aw = h * 0.26;
+    const lx = cx - barW * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(lx - aw * 0.3, cy);
+    ctx.lineTo(lx + aw * 0.7, cy - crossH * 0.5);
+    ctx.lineTo(lx + aw * 1.15, cy - crossH * 0.5);
+    ctx.lineTo(lx + aw * 0.18, cy);
+    ctx.lineTo(lx + aw * 1.15, cy + crossH * 0.5);
+    ctx.lineTo(lx + aw * 0.7, cy + crossH * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    // Right chevron arrow
+    const rx = cx + barW * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(rx + aw * 0.3, cy);
+    ctx.lineTo(rx - aw * 0.7, cy - crossH * 0.5);
+    ctx.lineTo(rx - aw * 1.15, cy - crossH * 0.5);
+    ctx.lineTo(rx - aw * 0.18, cy);
+    ctx.lineTo(rx - aw * 1.15, cy + crossH * 0.5);
+    ctx.lineTo(rx - aw * 0.7, cy + crossH * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawDiamondStar(x, y, r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + r * 0.32, y - r * 0.32);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x + r * 0.32, y + r * 0.32);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - r * 0.32, y + r * 0.32);
+    ctx.lineTo(x - r, y);
+    ctx.lineTo(x - r * 0.32, y - r * 0.32);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawSwissStationClock(cx, cy, radius, localSec) {
+    ctx.save();
+    // Outer steel housing ring
+    ctx.fillStyle = PAL.slate;
+    ctx.beginPath();
+    safeArc(ctx, cx, cy, radius * 1.10, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner dark charcoal bezel
+    ctx.fillStyle = PAL.charcoal;
+    ctx.beginPath();
+    safeArc(ctx, cx, cy, radius * 1.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pure ivory-white clock face
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.beginPath();
+    safeArc(ctx, cx, cy, radius * 0.96, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 60 crisp minute & 12 heavy hour markers (Hans Hilfiker geometry)
+    ctx.fillStyle = PAL.charcoal;
+    for (let i = 0; i < 60; i++) {
+      const ang = (i / 60) * Math.PI * 2 - Math.PI * 0.5;
+      const isHour = i % 5 === 0;
+      const len = isHour ? radius * 0.24 : radius * 0.085;
+      const wid = isHour ? radius * 0.068 : radius * 0.022;
+      const rOut = radius * 0.88;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillRect(rOut - len, -wid * 0.5, len, wid);
+      ctx.restore();
+    }
+
+    // Time: crosses 23:59:55 -> 00:00:04 cleanly so at t=4.0s hour/minute lock at 00:00
+    // while the iconic red lollipop second hand sweeps clearly past 12 o'clock (unmistakable separation!)
+    let secAngle;
+    if (localSec < 2.8) {
+      const frac = localSec / 2.8;
+      const secVal = lerp(55.0, 60.0, easeOutCubic(frac));
+      secAngle = (secVal / 60) * Math.PI * 2 - Math.PI * 0.5;
+    } else if (localSec < 3.45) {
+      secAngle = -Math.PI * 0.5; // Iconic SBB brief hold right at 12 o'clock!
+    } else {
+      const secVal = (localSec - 3.45) * 6.5; // crisp sweep past 12 so red lollipop pops at t=4.0 (~3.6s mark)
+      secAngle = (secVal / 60) * Math.PI * 2 - Math.PI * 0.5;
+    }
+
+    // Minute hand snaps from 59m to 00m cleanly at localSec = 2.85..3.18
+    const minSnap = easeOutExpo(invLerp(2.85, 3.18, localSec));
+    const minVal = lerp(59.0, 60.0, minSnap);
+    const minAngle = (minVal / 60) * Math.PI * 2 - Math.PI * 0.5;
+
+    // Hour hand at 11:59 -> 12:00
+    const hourVal = lerp(11.983, 12.0, minSnap);
+    const hourAngle = (hourVal / 12) * Math.PI * 2 - Math.PI * 0.5;
+
+    // Draw Hour hand (tapered Hilfiker rectangle)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(hourAngle);
+    ctx.fillStyle = PAL.charcoal;
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.22, -radius * 0.056);
+    ctx.lineTo(radius * 0.54, -radius * 0.042);
+    ctx.lineTo(radius * 0.54, radius * 0.042);
+    ctx.lineTo(-radius * 0.22, radius * 0.056);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Draw Minute hand (long tapered Hilfiker rectangle)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(minAngle);
+    ctx.fillStyle = PAL.charcoal;
+    ctx.beginPath();
+    ctx.moveTo(-radius * 0.24, -radius * 0.044);
+    ctx.lineTo(radius * 0.80, -radius * 0.030);
+    ctx.lineTo(radius * 0.80, radius * 0.030);
+    ctx.lineTo(-radius * 0.24, radius * 0.044);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Draw Iconic Vermilion Red Lollipop Second Hand
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(secAngle);
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(-radius * 0.28, -radius * 0.016, radius * 0.88, radius * 0.032);
+    // Lollipop disc
+    ctx.beginPath();
+    safeArc(ctx, radius * 0.62, 0, radius * 0.095, 0, Math.PI * 2);
+    ctx.fill();
+    // Center pin
+    ctx.beginPath();
+    safeArc(ctx, 0, 0, radius * 0.042, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 5. ACT I (0.0s – 8.0s): SWISS SPLIT-FLAP DEPARTURE BOARD
+  // =========================================================================
+  const FLAP_ALPHABET = ' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ·→/';
+
+  function drawSplitFlapTile(x, y, w, h, fromChar, toChar, flipProgress, opts = {}) {
+    const bgTop = opts.bgTop || PAL.flapTop;
+    const bgBot = opts.bgBot || PAL.flapDark;
+    const fg = opts.fg || PAL.ivoryBright;
+    const fontFamily = opts.fontFamily || FONT_SANS;
+    const fontWeight = opts.fontWeight || '700';
+    const fontSize = opts.fontSize || Math.round(h * 0.66);
+
+    // Subtle mechanical recess shadow
+    ctx.fillStyle = PAL.nightDeep;
+    drawRoundRectPath(ctx, x - 2, y - 2, w + 4, h + 4, 5);
+    ctx.fill();
+
+    // Base static halves
+    const p = clamp01(flipProgress);
+    const topChar = p > 0 ? toChar : fromChar;
+    const botChar = p >= 1 ? toChar : fromChar;
+
+    const midY = y + h * 0.5;
+    const r = 4;
+
+    const drawHalfChar = (char, isTop, scaleY, tint) => {
+      ctx.save();
+      ctx.translate(x, midY);
+      ctx.scale(1, scaleY);
+      ctx.beginPath();
+      if (isTop) {
+        ctx.rect(0, -h * 0.5, w, h * 0.5);
+      } else {
+        ctx.rect(0, 0, w, h * 0.5);
+      }
+      ctx.clip();
+
+      // Tile plate
+      drawRoundRectPath(ctx, 0, -h * 0.5, w, h, r);
+      ctx.fillStyle = tint || (isTop ? bgTop : bgBot);
+      ctx.fill();
+
+      // Crisp character
+      ctx.fillStyle = fg;
+      ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(char, w * 0.5, 2);
+      ctx.restore();
+    };
+
+    // Static top (reveals next char as flap falls) & static bottom (shows old char until flap lands)
+    drawHalfChar(topChar, true, 1, bgTop);
+    drawHalfChar(botChar, false, 1, bgBot);
+
+    // Moving mechanical flap leaf (0..0.5 upper leaf folding down, 0.5..1 lower leaf unfolding)
+    if (p > 0.001 && p < 0.999) {
+      if (p < 0.5) {
+        const ang = (p / 0.5) * (Math.PI * 0.5);
+        const sy = Math.max(0.02, Math.cos(ang));
+        drawHalfChar(fromChar, true, sy, bgTop);
+        // Subtle shade as leaf angles away from overhead lamp
+        ctx.fillStyle = `rgba(6, 17, 32, ${(p * 0.72).toFixed(3)})`;
+        ctx.fillRect(x, midY - h * 0.5 * sy, w, h * 0.5 * sy);
+      } else {
+        const ang = ((1 - p) / 0.5) * (Math.PI * 0.5);
+        const sy = Math.max(0.02, Math.cos(ang));
+        drawHalfChar(toChar, false, sy, bgBot);
+        ctx.fillStyle = `rgba(244, 241, 232, ${((1 - p) * 0.16).toFixed(3)})`;
+        ctx.fillRect(x, midY, w, h * 0.5 * sy);
+      }
+    }
+
+    // Center mechanical split seam & twin stainless hinge pins
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(x, midY - 1.5, w, 3);
+    ctx.fillStyle = PAL.slate;
+    ctx.fillRect(x + 2, midY - 4, 5, 8);
+    ctx.fillRect(x + w - 7, midY - 4, 5, 8);
+  }
+
+  function drawSplitFlapWord(x, y, tileW, tileH, gap, fromStr, toStr, localSec, startT, stagger, opts = {}) {
+    const len = Math.max(fromStr.length, toStr.length);
+    const fPad = fromStr.padEnd(len, ' ');
+    const tPad = toStr.padEnd(len, ' ');
+
+    for (let i = 0; i < len; i++) {
+      const tx = x + i * (tileW + gap);
+      const fc = fPad[i];
+      const tc = tPad[i];
+      const tileStart = startT + i * stagger;
+      const steps = opts.steps || 3;
+      const stepDur = opts.stepDur || 0.24;
+      const totalDur = steps * stepDur;
+
+      let curFrom = fc;
+      let curTo = tc;
+      let flipP = 0;
+
+      if (fc === tc && !opts.forceFlipSame) {
+        flipP = 1;
+      } else if (localSec <= tileStart) {
+        flipP = 0;
+      } else if (localSec >= tileStart + totalDur) {
+        flipP = 1;
+      } else {
+        const elapsed = localSec - tileStart;
+        const stepIdx = Math.min(steps - 1, Math.floor(elapsed / stepDur));
+        const subT = clamp01((elapsed - stepIdx * stepDur) / stepDur);
+        flipP = easeInOutQuart(subT);
+
+        // Deterministic intermediate split-flap cycle characters
+        const pickMid = (k) => {
+          if (k <= 0) return fc;
+          if (k >= steps) return tc;
+          const idx = (i * 7 + k * 11 + tc.charCodeAt(0)) % FLAP_ALPHABET.length;
+          return FLAP_ALPHABET[idx];
+        };
+        curFrom = pickMid(stepIdx);
+        curTo = pickMid(stepIdx + 1);
+      }
+
+      drawSplitFlapTile(tx, y, tileW, tileH, curFrom, curTo, flipP, opts);
+    }
+  }
+
+  function renderAct1(localSec, bounds) {
+    // 1. Background Prussian Midnight Station Wall (full bleed)
+    ctx.fillStyle = PAL.midnight;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, bounds.h);
+
+    // Subtle architectural steel wall panel ribs
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, 64);
+    ctx.strokeStyle = 'rgba(59, 85, 112, 0.28)';
+    ctx.lineWidth = 1;
+    for (let gx = 96; gx < 1920; gx += 192) {
+      ctx.beginPath();
+      ctx.moveTo(gx, bounds.top);
+      ctx.lineTo(gx, bounds.bottom);
+      ctx.stroke();
+    }
+
+    // Subtle board entrance reveal at t = 0..0.7s
+    const intro = easeOutExpo(invLerp(0.0, 0.72, localSec));
+
+    // 2. Monumental SBB Departure Board Steel Frame
+    const bx = 96;
+    const by = 82;
+    const bw = 1728;
+    const bh = 916;
+
+    // Outer recessed casing
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(bx - 12, by - 12, bw + 24, bh + 24);
+    ctx.fillStyle = '#0f233b';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx, by, bw, bh);
+
+    // Top Header Fascia (Classic Swiss Station Information Band)
+    const headH = 176;
+    ctx.fillStyle = PAL.charcoal;
+    ctx.fillRect(bx, by, bw, headH);
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(bx, by + headH - 5, bw, 5);
+
+    // Left SBB-inspired Swiss Rail Badge & Station Title
+    drawSwissRailEmblem(bx + 44, by + 44, 134, 82);
+
+    ctx.save();
+    ctx.globalAlpha = intro;
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.font = `700 44px ${FONT_SANS}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('ABFAHRT / 终电发车时刻表', bx + 206, by + 84);
+
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `600 18px ${FONT_MONO}`;
+    ctx.fillText('GALACTIC FEDERAL RAILWAYS  ·  ZÜRICH / GINGA CENTRAL  ·  NIGHT SERVICE 2026→2027', bx + 208, by + 122);
+    ctx.restore();
+
+    // Right Iconic Hans Hilfiker Swiss Station Clock
+    drawSwissStationClock(bx + bw - 122, by + 88, 66, localSec);
+
+    // Column Header Strip (Swiss Typographic Grid)
+    const colY = by + headH + 22;
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText('YEAR / 年份', bx + 48, colY);
+    ctx.fillText('TRAIN NO. / 车次', bx + 640, colY);
+    ctx.fillText('STATUS / 运转状态', bx + 1180, colY);
+
+    ctx.fillStyle = 'rgba(59, 85, 112, 0.45)';
+    ctx.fillRect(bx + 44, colY + 28, bw - 88, 2);
+
+    // 3. ROW 1: HERO YEAR (2026 -> 2027) + TRAIN NUMBER + DEPART STATUS
+    const r1Y = colY + 46;
+    // Left highlight vermilion vertical bar beside year
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(bx + 44, r1Y, 10, 178);
+
+    // Hero Year Split-Flap Tiles (4 giant precision tiles)
+    drawSplitFlapWord(bx + 68, r1Y, 124, 178, 12, '2026', '2027', localSec, 1.35, 0.16, {
+      fontSize: 124,
+      fontFamily: FONT_SANS,
+      fontWeight: '700',
+      steps: 4,
+      stepDur: 0.20,
+      forceFlipSame: false,
+    });
+
+    // Train Code Split-Flap (EXP 1231 -> EXP 0101, unified Swiss SBB grotesque numerals)
+    drawSplitFlapWord(bx + 640, r1Y + 24, 58, 130, 8, 'EXP 1231', 'EXP 0101', localSec, 1.65, 0.08, {
+      fontSize: 64,
+      fontFamily: FONT_SANS,
+      fontWeight: '700',
+      steps: 3,
+      stepDur: 0.19,
+      fg: PAL.amber,
+    });
+
+    // Status Wide Mechanical Flap (BOARDING -> DEPART 00:00 on vermilion plate)
+    const statusFlip = easeInOutQuart(invLerp(2.85, 3.35, localSec));
+    const statusIsDepart = statusFlip >= 0.5;
+    drawSplitFlapTile(
+      bx + 1180, r1Y + 24, 496, 130,
+      'BOARDING', 'DEPART  00:00',
+      statusFlip,
+      {
+        bgTop: statusIsDepart ? PAL.red : '#253244',
+        bgBot: statusIsDepart ? PAL.redDeep : '#1b2635',
+        fg: PAL.ivoryBright,
+        fontSize: 48,
+        fontFamily: FONT_SANS,
+        fontWeight: '700',
+      }
+    );
+
+    // Divider rail
+    const div2Y = r1Y + 206;
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('DESTINATION / 目的地与列车名', bx + 48, div2Y);
+    ctx.fillText('PLATFORM / 站台', bx + 1444, div2Y);
+    ctx.fillStyle = 'rgba(59, 85, 112, 0.45)';
+    ctx.fillRect(bx + 44, div2Y + 28, bw - 88, 2);
+
+    // 4. ROW 2: DESTINATION ("LAST TRAIN  " -> "GALACTIC EXP") + AMBER PLATFORM 01
+    const r2Y = div2Y + 46;
+    drawSplitFlapWord(bx + 48, r2Y, 104, 152, 10, 'LAST TRAIN  ', 'GALACTIC EXP', localSec, 1.55, 0.09, {
+      fontSize: 82,
+      fontFamily: FONT_SANS,
+      fontWeight: '700',
+      steps: 3,
+      stepDur: 0.21,
+      fg: PAL.ivoryBright,
+    });
+
+    // Iconic Swiss Amber Platform Badge ("01")
+    const platFlip = easeInOutQuart(invLerp(2.55, 3.05, localSec));
+    drawSplitFlapTile(bx + 1444, r2Y, 232, 152, '12', '01', platFlip, {
+      bgTop: PAL.amber,
+      bgBot: '#d99026',
+      fg: PAL.charcoal,
+      fontSize: 106,
+      fontFamily: FONT_SANS,
+      fontWeight: '800',
+    });
+
+    // 5. ROW 3: SUB-ROUTE & CHINESE HERO MECHANICAL FLAPS
+    const div3Y = r2Y + 180;
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `700 17px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ROUTE / 经停星轨', bx + 48, div3Y);
+    ctx.fillText('SERVICE / 列车编组', bx + 1140, div3Y);
+    ctx.fillStyle = 'rgba(59, 85, 112, 0.45)';
+    ctx.fillRect(bx + 44, div3Y + 28, bw - 88, 2);
+
+    const r3Y = div3Y + 46;
+    // Wide bilingual Chinese-English mechanical flap plate
+    const cnFlip = easeInOutQuart(invLerp(2.25, 2.85, localSec));
+    drawSplitFlapTile(
+      bx + 48, r3Y, 1052, 102,
+      '2026 岁末终电 · LAST SERVICE',
+      '终电 · 银河铁道 2027 · PLATFORM 01',
+      cnFlip,
+      {
+        bgTop: '#1a2738',
+        bgBot: '#131d2b',
+        fg: PAL.ivoryBright,
+        fontSize: 40,
+        fontFamily: FONT_SERIF,
+        fontWeight: '700',
+      }
+    );
+
+    // Right technical route info flap (clean Swiss grotesque, no tiny middle dot on seam)
+    const viaFlip = easeInOutQuart(invLerp(2.65, 3.20, localSec));
+    drawSplitFlapTile(
+      bx + 1140, r3Y, 536, 102,
+      'DEC 25  —  DEC 31',
+      'ALL ABOARD  /  JAN 01',
+      viaFlip,
+      {
+        bgTop: '#1c2b3d',
+        bgBot: '#14202f',
+        fg: PAL.amberLight,
+        fontSize: 34,
+        fontFamily: FONT_SANS,
+        fontWeight: '700',
+      }
+    );
+
+    // Bottom Mechanical Indicator Strip inside Board
+    const footY = by + bh - 46;
+    ctx.fillStyle = PAL.charcoal;
+    ctx.fillRect(bx, footY, bw, 46);
+    ctx.fillStyle = PAL.slate;
+    ctx.fillRect(bx, footY, bw, 2);
+
+    // Crisp illuminated departure lamp dots (solid flat circles, zero blur)
+    const lampOn = localSec >= 3.3;
+    ctx.fillStyle = lampOn ? PAL.amber : PAL.slate;
+    ctx.beginPath();
+    safeArc(ctx, bx + 56, footY + 23, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = lampOn ? PAL.red : PAL.slate;
+    ctx.beginPath();
+    safeArc(ctx, bx + 80, footY + 23, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `600 15px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      lampOn ? 'SIGNAL CLEAR · DOORS CLOSING FOR 2027 GALACTIC CROSSING' : 'UPDATING TIMETABLE · STANDBY',
+      bx + 104,
+      footY + 24
+    );
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillText('ACT I // 00:00 — 00:08', bx + bw - 44, footY + 24);
+
+    // Foreground depth: Top steel station truss overhang & tension rods
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, 26);
+    ctx.fillStyle = PAL.slate;
+    ctx.fillRect(bounds.left, bounds.top + 26, bounds.w, 3);
+    // Twin vertical suspension rods
+    ctx.fillStyle = PAL.slate;
+    ctx.fillRect(bx + 180, bounds.top + 26, 8, by - bounds.top - 26);
+    ctx.fillRect(bx + bw - 188, bounds.top + 26, 8, by - bounds.top - 26);
+  }
+
+  // =========================================================================
+  // 6. ACT II (8.0s – 16.0s): SEA-CROSSING STEEL VIADUCT AT SNOWY NIGHT
+  // =========================================================================
+  function renderAct2(localSec, bounds) {
+    const horizonY = 602;
+
+    // 1. LAYER 1: HARD-EDGE STEPPED MIDNIGHT SKY (ZERO BLURRY GRADIENTS, 1px band overlap for zero subpixel seam)
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, 201 - bounds.top);
+    ctx.fillStyle = PAL.midnight;
+    ctx.fillRect(bounds.left, 200, bounds.w, 226);
+    ctx.fillStyle = '#112945';
+    ctx.fillRect(bounds.left, 425, bounds.w, horizonY - 424);
+
+    // Crisp Milky Way diagonal geometric band (flat translucent architectural polygon)
+    ctx.save();
+    ctx.fillStyle = 'rgba(59, 85, 112, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(220, bounds.top);
+    ctx.lineTo(660, bounds.top);
+    ctx.lineTo(1480, horizonY);
+    ctx.lineTo(1080, horizonY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp astronomical star-chart constellation across the Milky Way band
+    const constPts = [
+      [380, 128], [492, 186], [588, 152], [696, 234], [818, 208],
+      [964, 305], [1085, 272], [1192, 344]
+    ];
+    ctx.strokeStyle = 'rgba(138, 166, 194, 0.34)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i < constPts.length; i++) {
+      const [px, py] = constPts[i];
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    // Place crisp ivory/amber diamond star anchors right on every constellation node
+    for (let i = 0; i < constPts.length; i++) {
+      const [px, py] = constPts[i];
+      drawDiamondStar(px, py, i % 2 === 0 ? 5.2 : 3.8, i % 3 === 0 ? PAL.amberLight : PAL.ivoryBright);
+    }
+
+    // Crisp precomputed stars (zero jitter)
+    for (let i = 0; i < STARS_BRIDGE.length; i++) {
+      const st = STARS_BRIDGE[i];
+      if (st.kind === 'diamond') {
+        drawDiamondStar(st.x, st.y, st.r, st.col);
+      } else {
+        ctx.fillStyle = st.col;
+        ctx.beginPath();
+        safeArc(ctx, st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Crisp Hard-Edge Geometric Crescent Moon (Upper Left — positioned cleanly over open water bay)
+    ctx.save();
+    const moonX = 186;
+    const moonY = 172;
+    const moonR = 52;
+    ctx.fillStyle = PAL.ivory;
+    ctx.beginPath();
+    safeArc(ctx, moonX, moonY, moonR, 0, Math.PI * 2);
+    ctx.fill();
+    // Clean crescent cut-out matching deep night sky
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.beginPath();
+    safeArc(ctx, moonX + 21, moonY - 12, moonR * 0.88, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Editorial Poster Typography in Upper-Right Negative Space (Ma / 留白)
+    const titleReveal = easeOutExpo(invLerp(0.15, 1.1, localSec));
+    ctx.save();
+    ctx.globalAlpha = titleReveal;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 15px ${FONT_MONO}`;
+    ctx.fillText('ACT II  //  BRIDGE NO. 07  ·  ELEV. 42M', 1824, 92);
+
+    ctx.fillStyle = PAL.ivory;
+    ctx.font = `700 50px ${FONT_SERIF}`;
+    ctx.fillText('跨海铁桥 · 银河终电', 1824, 122);
+
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `600 15px ${FONT_MONO}`;
+    ctx.fillText('NIGHT EXPRESS CROSSING THE FROZEN STRAIT', 1824, 186);
+
+    // Crisp hairline rule
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(1824 - 168 * titleReveal, 214, 168 * titleReveal, 3);
+    ctx.restore();
+
+    // Distant Hard-Edge Faceted Snow Mountains (Flat Print Silhouette + Lit Snow Facet)
+    const mountains = [
+      { x0: -120, peakX: 260,  peakY: 405, x1: 680,  snowRight: false },
+      { x0: 420,  peakX: 830,  peakY: 360, x1: 1260, snowRight: false },
+      { x0: 960,  peakX: 1380, peakY: 420, x1: 1740, snowRight: false },
+      { x0: 1460, peakX: 1790, peakY: 378, x1: 2120, snowRight: false },
+    ];
+    for (const m of mountains) {
+      // Shadow body
+      ctx.fillStyle = '#15304d';
+      ctx.beginPath();
+      ctx.moveTo(m.x0, horizonY);
+      ctx.lineTo(m.peakX, m.peakY);
+      ctx.lineTo(m.x1, horizonY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Moon-lit crisp snow facet (left face catching the crescent moon!)
+      ctx.fillStyle = '#25486e';
+      ctx.beginPath();
+      ctx.moveTo(m.x0, horizonY);
+      ctx.lineTo(m.peakX, m.peakY);
+      ctx.lineTo(m.peakX - (m.peakX - m.x0) * 0.12, horizonY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp ivory snow cap ridge
+      ctx.fillStyle = PAL.ivory;
+      ctx.beginPath();
+      ctx.moveTo(m.peakX, m.peakY);
+      ctx.lineTo(lerp(m.peakX, m.x0, 0.34), lerp(m.peakY, horizonY, 0.34));
+      ctx.lineTo(m.peakX - 18, m.peakY + 48);
+      ctx.lineTo(m.peakX + 12, m.peakY + 34);
+      ctx.lineTo(lerp(m.peakX, m.x1, 0.22), lerp(m.peakY, horizonY, 0.22));
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 2. LAYER 3 BASE: FROZEN ICE LAKE (bottom 44%, hard-edge horizontal strata)
+    ctx.fillStyle = '#071526';
+    ctx.fillRect(bounds.left, horizonY, bounds.w, bounds.bottom - horizonY);
+
+    // Crisp horizontal ice-field bands
+    const iceBands = [
+      { y: horizonY,       h: 22, col: '#132d4a' },
+      { y: horizonY + 46,  h: 16, col: '#0c2038' },
+      { y: horizonY + 112, h: 28, col: '#0d233d' },
+      { y: horizonY + 210, h: 42, col: '#0a1c31' },
+      { y: horizonY + 335, h: 65, col: '#061222' },
+    ];
+    for (const b of iceBands) {
+      ctx.fillStyle = b.col;
+      ctx.fillRect(bounds.left, b.y, bounds.w, b.h);
+    }
+
+    // 3. LAYER 2: MONUMENTAL STEEL-TRUSS SEA-CROSSING VIADUCT
+    const deckY = 532;
+    const deckH = 18;
+    const trussTopY = 442;
+    const pierSpacing = 288;
+    const pierStart = 144;
+
+    // Bridge Piers + Ice Lake Reflections
+    for (let px = pierStart; px <= 1920; px += pierSpacing) {
+      // Pier reflection into frozen lake (crisp flat vertical shadow column)
+      ctx.fillStyle = '#040c17';
+      ctx.fillRect(px - 22, horizonY, 44, 340);
+
+      // Tapered concrete-steel pier shaft rising from water to deck
+      ctx.fillStyle = '#18304a';
+      ctx.beginPath();
+      ctx.moveTo(px - 26, horizonY + 6);
+      ctx.lineTo(px - 18, deckY + deckH);
+      ctx.lineTo(px + 18, deckY + deckH);
+      ctx.lineTo(px + 26, horizonY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right dark shadow face of pier
+      ctx.fillStyle = '#0c1c30';
+      ctx.beginPath();
+      ctx.moveTo(px + 2, deckY + deckH);
+      ctx.lineTo(px + 18, deckY + deckH);
+      ctx.lineTo(px + 26, horizonY + 6);
+      ctx.lineTo(px + 4, horizonY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp pier capital & snow ledge
+      ctx.fillStyle = PAL.slate;
+      ctx.fillRect(px - 24, deckY + deckH, 48, 10);
+      ctx.fillStyle = PAL.ivory;
+      ctx.fillRect(px - 28, horizonY, 56, 5);
+    }
+
+    // Back Steel Truss Web (behind train)
+    ctx.strokeStyle = '#1f3a57';
+    ctx.lineWidth = 4;
+    const bayW = 48;
+    ctx.beginPath();
+    for (let x = -bayW; x <= 1968; x += bayW) {
+      ctx.moveTo(x, deckY);
+      ctx.lineTo(x + bayW * 0.5, trussTopY);
+      ctx.lineTo(x + bayW, deckY);
+    }
+    ctx.stroke();
+
+    // Bridge Deck Girder
+    ctx.fillStyle = '#102338';
+    ctx.fillRect(bounds.left, deckY, bounds.w, deckH);
+    ctx.fillStyle = PAL.slate;
+    ctx.fillRect(bounds.left, deckY, bounds.w, 3);
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillRect(bounds.left, deckY + deckH - 3, bounds.w, 2);
+
+    // 4. THE GALACTIC EXPRESS TRAIN (gliding smoothly left -> right)
+    // Positioned so at localSec = 4.0 (t = 12.0s), the long train spans majestically across the center!
+    const numCars = 8;
+    const carW = 148;
+    const carGap = 10;
+    const locoW = 166;
+    const totalTrainW = locoW + numCars * (carW + carGap);
+    // At localSec = 4.0 -> headX = 1690, tailX = 1690 - 1430 = 260 (centered exquisitely!)
+    const headX = lerp(980, 2390, localSec / 8.0);
+    const carY = deckY - 48;
+    const carH = 46;
+
+    // Collect every lit amber window x-range for exact reflection bars below!
+    const litWindows = [];
+
+    // Draw Passenger Carriages (from back to front)
+    for (let c = numCars - 1; c >= 0; c--) {
+      const cx = headX - locoW - carGap - (c + 1) * (carW + carGap) + carGap;
+      if (cx + carW < bounds.left - 40 || cx > bounds.right + 40) continue;
+
+      // Under-carriage bogies
+      ctx.fillStyle = PAL.nightDeep;
+      ctx.fillRect(cx + 16, deckY - 6, 26, 6);
+      ctx.fillRect(cx + carW - 42, deckY - 6, 26, 6);
+
+      // Carriage body (Sleek Showa/Swiss Prussian steel)
+      ctx.fillStyle = '#12263d';
+      drawRoundRectPath(ctx, cx, carY, carW, carH - 4, 3);
+      ctx.fill();
+
+      // Snow-dusted roof highlight
+      ctx.fillStyle = PAL.frostBlue;
+      ctx.fillRect(cx + 3, carY, carW - 6, 3);
+
+      // Crisp Vermilion Red Express Livery Stripe
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(cx, carY + carH - 12, carW, 4);
+
+      // Coupling gangway
+      ctx.fillStyle = PAL.charcoal;
+      ctx.fillRect(cx + carW, carY + 8, carGap, carH - 16);
+
+      // 6 Crisp Warm Amber Passenger Windows per carriage
+      const winCount = 6;
+      const winW = 16;
+      const winH = 16;
+      const winGap = 6;
+      const startWX = cx + 11;
+      for (let w = 0; w < winCount; w++) {
+        const wx = startWX + w * (winW + winGap);
+        const wy = carY + 11;
+        // Warm amber interior pane
+        ctx.fillStyle = PAL.amber;
+        ctx.fillRect(wx, wy, winW, winH);
+        // Upper luminous cream lamp strip inside window
+        ctx.fillStyle = PAL.amberLight;
+        ctx.fillRect(wx + 2, wy + 2, winW - 4, 5);
+
+        litWindows.push({ x: wx, w: winW, bright: 1.0 });
+      }
+    }
+
+    // Draw Streamlined Electric Locomotive at Front
+    const lx = headX - locoW;
+    if (lx + locoW > bounds.left - 60 && lx < bounds.right + 160) {
+      // Pantograph raised to catenary wire
+      ctx.strokeStyle = PAL.slateLight;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(lx + 42, carY);
+      ctx.lineTo(lx + 60, carY - 14);
+      ctx.lineTo(lx + 44, carY - 26);
+      ctx.lineTo(lx + 72, carY - 26);
+      ctx.stroke();
+
+      // Locomotive streamlined hull
+      ctx.fillStyle = '#162f4a';
+      ctx.beginPath();
+      ctx.moveTo(lx, carY + carH - 4);
+      ctx.lineTo(lx, carY + 3);
+      ctx.lineTo(lx + locoW - 34, carY + 3);
+      ctx.lineTo(lx + locoW, carY + 20);
+      ctx.lineTo(lx + locoW - 4, carY + carH - 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Vermilion nose stripe & chevron
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(lx, carY + carH - 13, locoW - 5, 5);
+      ctx.fillStyle = PAL.frostBlue;
+      ctx.fillRect(lx + 2, carY + 3, locoW - 38, 3);
+
+      // Cab amber window + side portholes
+      ctx.fillStyle = PAL.amberLight;
+      ctx.beginPath();
+      ctx.moveTo(lx + locoW - 44, carY + 10);
+      ctx.lineTo(lx + locoW - 22, carY + 10);
+      ctx.lineTo(lx + locoW - 10, carY + 22);
+      ctx.lineTo(lx + locoW - 44, carY + 22);
+      ctx.closePath();
+      ctx.fill();
+      litWindows.push({ x: lx + locoW - 44, w: 32, bright: 1.2 });
+
+      for (let p = 0; p < 3; p++) {
+        ctx.fillStyle = PAL.amber;
+        ctx.fillRect(lx + 22 + p * 28, carY + 14, 14, 12);
+        litWindows.push({ x: lx + 22 + p * 28, w: 14, bright: 0.9 });
+      }
+
+      // Crisp Hard-Edge Geometric Headlight Beam (Flat Translucent Polygon — ZERO BLUR)
+      ctx.fillStyle = 'rgba(247, 206, 124, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(lx + locoW, carY + 28);
+      ctx.lineTo(lx + locoW + 240, carY + 4);
+      ctx.lineTo(lx + locoW + 240, deckY);
+      ctx.lineTo(lx + locoW, carY + 36);
+      ctx.closePath();
+      ctx.fill();
+
+      // Solid ivory headlight lamp lens
+      ctx.fillStyle = PAL.ivoryBright;
+      ctx.fillRect(lx + locoW - 4, carY + 27, 6, 7);
+    }
+
+    // Front Steel Truss Chord & Catenary Masts (creates authentic 3D depth in front of train!)
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, trussTopY);
+    ctx.lineTo(bounds.right, trussTopY);
+    ctx.stroke();
+
+    // Foreground vertical truss verticals & crisp catenary poles
+    ctx.strokeStyle = '#2d4966';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let x = pierStart; x <= 1920; x += pierSpacing) {
+      ctx.moveTo(x, trussTopY - 36);
+      ctx.lineTo(x, deckY);
+      // Catenary cross-arm
+      ctx.moveTo(x - 16, trussTopY - 28);
+      ctx.lineTo(x + 16, trussTopY - 28);
+    }
+    ctx.stroke();
+
+    // Crisp overhead catenary wire
+    ctx.strokeStyle = 'rgba(138, 166, 194, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, trussTopY - 24);
+    ctx.lineTo(bounds.right, trussTopY - 24);
+    ctx.stroke();
+
+    // 5. CRISP GEOMETRIC AMBER REFLECTION BARS ON THE FROZEN ICE LAKE
+    // Architectural straight horizontal bars mirroring every amber train window!
+    const reflRows = [
+      { dy: 18,  h: 9,  col: PAL.amber,      wScale: 1.00, alpha: 0.92 },
+      { dy: 42,  h: 8,  col: PAL.amber,      wScale: 0.94, alpha: 0.80 },
+      { dy: 70,  h: 7,  col: PAL.amber,      wScale: 0.86, alpha: 0.68 },
+      { dy: 102, h: 6,  col: PAL.amberDeep,  wScale: 0.78, alpha: 0.56 },
+      { dy: 138, h: 5,  col: PAL.amberDeep,  wScale: 0.68, alpha: 0.44 },
+      { dy: 178, h: 4,  col: PAL.amberDeep,  wScale: 0.56, alpha: 0.34 },
+      { dy: 222, h: 3,  col: PAL.amberDeep,  wScale: 0.44, alpha: 0.24 },
+      { dy: 270, h: 2.5,col: PAL.amberDeep,  wScale: 0.32, alpha: 0.16 },
+    ];
+    for (let r = 0; r < reflRows.length; r++) {
+      const row = reflRows[r];
+      ctx.save();
+      ctx.globalAlpha = row.alpha;
+      ctx.fillStyle = row.col;
+      const ry = horizonY + row.dy;
+      for (let i = 0; i < litWindows.length; i++) {
+        const win = litWindows[i];
+        const rw = win.w * row.wScale;
+        const rx = win.x + (win.w - rw) * 0.5;
+        ctx.fillRect(rx, ry, rw, row.h);
+      }
+      ctx.restore();
+    }
+
+    // Crisp Moon Reflection Bars in Ice Lake (left side)
+    const moonRefl = [
+      { y: horizonY + 26,  w: 62, h: 5, a: 0.55 },
+      { y: horizonY + 52,  w: 48, h: 4, a: 0.42 },
+      { y: horizonY + 84,  w: 36, h: 3, a: 0.30 },
+      { y: horizonY + 122, w: 22, h: 2.5, a: 0.20 },
+    ];
+    for (const mr of moonRefl) {
+      ctx.fillStyle = `rgba(244, 241, 232, ${mr.a})`;
+      ctx.fillRect(moonX - mr.w * 0.5, mr.y, mr.w, mr.h);
+    }
+
+    // 6. FOREGROUND DEPTH: Sweeping Coastal Snow Headland Silhouette + Pines + KM 2027 Post
+    // Full dark coastal headland silhouette anchored seamlessly to bottom-left corner
+    ctx.fillStyle = '#040c17';
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, bounds.bottom);
+    ctx.lineTo(bounds.left, 888);
+    ctx.lineTo(240, 926);
+    ctx.lineTo(430, 996);
+    ctx.lineTo(540, bounds.bottom);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp ivory snow terrace along the entire headland slope down to shoreline
+    ctx.fillStyle = PAL.ivory;
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, 888);
+    ctx.lineTo(240, 926);
+    ctx.lineTo(430, 996);
+    ctx.lineTo(540, bounds.bottom);
+    ctx.lineTo(486, bounds.bottom);
+    ctx.lineTo(410, 1012);
+    ctx.lineTo(232, 944);
+    ctx.lineTo(bounds.left, 906);
+    ctx.closePath();
+    ctx.fill();
+
+    // Two crisp miniature snow-capped coastal cedars on far-left headland
+    const drawMiniCedar = (cx, baseY, h) => {
+      const w = h * 0.42;
+      ctx.fillStyle = '#071526';
+      ctx.beginPath();
+      ctx.moveTo(cx, baseY - h);
+      ctx.lineTo(cx - w * 0.5, baseY);
+      ctx.lineTo(cx + w * 0.5, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PAL.ivory;
+      ctx.beginPath();
+      ctx.moveTo(cx, baseY - h);
+      ctx.lineTo(cx - w * 0.25, baseY - h * 0.52);
+      ctx.lineTo(cx + w * 0.22, baseY - h * 0.56);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawMiniCedar(48, 898, 92);
+    drawMiniCedar(94, 908, 66);
+
+    // Minimalist KM 2027 Distance Post on foreground bank
+    const postX = 166;
+    const postY = 804;
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillRect(postX, postY, 10, 126);
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(postX - 2, postY, 14, 18);
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillRect(postX - 26, postY + 24, 62, 28);
+    ctx.fillStyle = PAL.midnight;
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('2027', postX + 5, postY + 39);
+
+    // Deterministic Crisp Flat Snowflakes (subtle, zero clutter)
+    for (let i = 0; i < SNOW_FLAKES.length; i++) {
+      const f = SNOW_FLAKES[i];
+      const sx = ((f.x0 + f.vx * localSec) % 1920 + 1920) % 1920;
+      const sy = ((f.y0 + f.vy * localSec) % 1080 + 1080) % 1080;
+      ctx.fillStyle = `rgba(244, 241, 232, ${f.alpha.toFixed(2)})`;
+      ctx.fillRect(sx, sy, f.r * 1.4, f.r * 1.4);
+    }
+  }
+
+  // =========================================================================
+  // 7. ACT III (16.0s – 24.0s): CARRIAGE WINDOW FRAME & WINTER NIGHT SILHOUETTES
+  // =========================================================================
+  function renderAct3(localSec, bounds) {
+    // 1. LAYER 1: OUTSIDE NIGHT SCENERY (clipped behind twin panoramic windows)
+    const winY = 148;
+    const winH = 562;
+    const winW = 720;
+    const winL = 166;
+    const winR = 1034;
+
+    // Paint sky behind entire window zone
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(winL - 10, winY - 10, (winR + winW) - winL + 20, 210);
+    ctx.fillStyle = PAL.midnight;
+    ctx.fillRect(winL - 10, winY + 190, (winR + winW) - winL + 20, 220);
+    ctx.fillStyle = '#153152';
+    ctx.fillRect(winL - 10, winY + 400, (winR + winW) - winL + 20, 180);
+
+    ctx.save();
+    // Clip strictly to the twin window openings
+    ctx.beginPath();
+    ctx.rect(winL, winY, winW, winH);
+    ctx.rect(winR, winY, winW, winH);
+    ctx.clip();
+
+    // Slow celestial starfield + crisp Southern Cross / Cygnus star map (Miyazawa homage)
+    const starShift = localSec * 14;
+    for (let i = 0; i < WINDOW_STARS.length; i++) {
+      const s = WINDOW_STARS[i];
+      const sx = ((s.x - starShift) % 2100 + 2100) % 2100 + 60;
+      if (s.diamond) drawDiamondStar(sx, s.y, s.r, s.col);
+      else {
+        ctx.fillStyle = s.col;
+        ctx.beginPath();
+        safeArc(ctx, sx, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Crisp Northern Cross (Cygnus) constellation positioned cleanly below transom bar in left window
+    const cygShift = -localSec * 14;
+    const cygnus = [
+      [430 + cygShift, 256], [516 + cygShift, 304], [608 + cygShift, 354],
+      [476 + cygShift, 366], [562 + cygShift, 240]
+    ];
+    ctx.strokeStyle = 'rgba(247, 206, 124, 0.50)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cygnus[0][0], cygnus[0][1]);
+    ctx.lineTo(cygnus[2][0], cygnus[2][1]);
+    ctx.moveTo(cygnus[3][0], cygnus[3][1]);
+    ctx.lineTo(cygnus[4][0], cygnus[4][1]);
+    ctx.stroke();
+    for (const [px, py] of cygnus) drawDiamondStar(px, py, 4.8, PAL.amberLight);
+
+    ctx.fillStyle = 'rgba(195, 213, 228, 0.68)';
+    ctx.font = `600 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('CYGNUS · 白鸟座', 576 + cygShift, 246);
+
+    // Crisp Southern Cross (Crux) positioned cleanly below transom bar in right window
+    const cruxShift = -localSec * 14;
+    const crux = [
+      [1428 + cruxShift, 244], [1428 + cruxShift, 358],
+      [1382 + cruxShift, 294], [1476 + cruxShift, 294]
+    ];
+    ctx.strokeStyle = 'rgba(244, 241, 232, 0.50)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(crux[0][0], crux[0][1]);
+    ctx.lineTo(crux[1][0], crux[1][1]);
+    ctx.moveTo(crux[2][0], crux[2][1]);
+    ctx.lineTo(crux[3][0], crux[3][1]);
+    ctx.stroke();
+    for (const [px, py] of crux) drawDiamondStar(px, py, 5.2, PAL.ivoryBright);
+
+    ctx.fillStyle = 'rgba(195, 213, 228, 0.68)';
+    ctx.fillText('CRUX · 南十字星', 1488 + cruxShift, 298);
+
+    // Mid-Far Parallax Plane: Geometric Snowy Mountain Range
+    const mtnShift = localSec * 44;
+    const mtnBaseY = 635;
+    const mtnPattern = [
+      { w: 360, h: 195 }, { w: 420, h: 245 }, { w: 340, h: 170 },
+      { w: 460, h: 265 }, { w: 380, h: 205 }, { w: 400, h: 230 }
+    ];
+    const loopW = 2360;
+    for (let rep = -1; rep <= 1; rep++) {
+      let mx = rep * loopW - (mtnShift % loopW);
+      for (const mp of mtnPattern) {
+        const px = mx + mp.w * 0.48;
+        const py = mtnBaseY - mp.h;
+        // Mountain shadow body
+        ctx.fillStyle = '#183657';
+        ctx.beginPath();
+        ctx.moveTo(mx, mtnBaseY);
+        ctx.lineTo(px, py);
+        ctx.lineTo(mx + mp.w, mtnBaseY);
+        ctx.closePath();
+        ctx.fill();
+        // Snow-lit left ridge
+        ctx.fillStyle = PAL.ivory;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(lerp(px, mx, 0.36), lerp(py, mtnBaseY, 0.36));
+        ctx.lineTo(px - 14, py + 58);
+        ctx.lineTo(lerp(px, mx + mp.w, 0.18), lerp(py, mtnBaseY, 0.18));
+        ctx.closePath();
+        ctx.fill();
+        mx += mp.w * 0.84;
+      }
+    }
+
+    // Snowfield ground strip outside window
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillRect(winL, mtnBaseY - 10, (winR + winW) - winL, 120);
+    ctx.fillStyle = PAL.frostBlue;
+    ctx.fillRect(winL, mtnBaseY + 18, (winR + winW) - winL, 80);
+
+    // Near Parallax Plane: Architectural Geometric Snow-Cedars (雪松)
+    const cedarShift = localSec * 145;
+    const cedarLoop = 3800;
+    const cedarGroundY = 710;
+    for (let i = 0; i < CEDAR_TREES.length; i++) {
+      const tr = CEDAR_TREES[i];
+      const tx = ((tr.x - cedarShift) % cedarLoop + cedarLoop) % cedarLoop - 260;
+      if (tx < winL - 120 || tx > winR + winW + 120) continue;
+
+      // Trunk
+      ctx.fillStyle = PAL.nightDeep;
+      ctx.fillRect(tx - 4, cedarGroundY - 24, 8, 28);
+
+      // Stacked sharp geometric evergreen tiers + crisp ivory snow caps
+      for (let k = 0; k < tr.tiers; k++) {
+        const ratio = k / tr.tiers;
+        const tierBotY = cedarGroundY - 18 - ratio * (tr.h * 0.72);
+        const tierTopY = tierBotY - tr.h * 0.36;
+        const halfW = tr.w * 0.5 * (1 - ratio * 0.56);
+
+        ctx.fillStyle = tr.shade;
+        ctx.beginPath();
+        ctx.moveTo(tx, tierTopY);
+        ctx.lineTo(tx - halfW, tierBotY);
+        ctx.lineTo(tx + halfW, tierBotY);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp ivory snow wedge on upper crown
+        ctx.fillStyle = PAL.ivory;
+        ctx.beginPath();
+        ctx.moveTo(tx, tierTopY);
+        ctx.lineTo(tx - halfW * 0.56, lerp(tierTopY, tierBotY, 0.52));
+        ctx.lineTo(tx, lerp(tierTopY, tierBotY, 0.36));
+        ctx.lineTo(tx + halfW * 0.52, lerp(tierTopY, tierBotY, 0.48));
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Subtle passing catenary wire curve outside windows
+    ctx.strokeStyle = 'rgba(244, 241, 232, 0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(winL, winY + 64);
+    ctx.lineTo(winR + winW, winY + 64);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 2. LAYER 2: WARM WALNUT & AMBER-BRASS CARRIAGE INTERIOR WALL (framing twin windows)
+    // Build outer carriage wall around the two window cutouts using even-odd path
+    ctx.save();
+    ctx.fillStyle = PAL.woodDeep;
+    ctx.beginPath();
+    ctx.rect(bounds.left, bounds.top, bounds.w, bounds.h);
+    ctx.rect(winL, winY, winW, winH);
+    ctx.rect(winR, winY, winW, winH);
+    ctx.fill('evenodd');
+
+    // Rich architectural wood wainscoting & upper cornice panels
+    ctx.fillStyle = PAL.woodMid;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, winY - bounds.top - 16);
+    ctx.fillRect(bounds.left, winY - 16, winL - bounds.left - 16, winH + 32);
+    ctx.fillRect(winL + winW + 16, winY - 16, (winR - (winL + winW)) - 32, winH + 32);
+    ctx.fillRect(winR + winW + 16, winY - 16, bounds.right - (winR + winW + 16), winH + 32);
+
+    // Subtle architectural wood grain vertical inlays on side pillars
+    ctx.strokeStyle = 'rgba(240, 167, 56, 0.18)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(winL + winW + 34, winY + 12, (winR - (winL + winW)) - 68, winH - 24);
+
+    // Overhead Luggage Rack Silhouette (top architectural depth)
+    ctx.fillStyle = '#170f0a';
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, 56);
+    ctx.fillStyle = PAL.brass;
+    ctx.fillRect(bounds.left, 56, bounds.w, 4);
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(bounds.left, 94, bounds.w, 2);
+
+    // Twin Window Warm Amber-Brass Beveled Mullion Frames
+    const drawWindowFrame = (wx) => {
+      // Outer recessed trim
+      ctx.strokeStyle = PAL.woodWarm;
+      ctx.lineWidth = 18;
+      ctx.strokeRect(wx - 9, winY - 9, winW + 18, winH + 18);
+      // Warm brushed amber brass inner molding
+      ctx.strokeStyle = PAL.amber;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(wx - 2, winY - 2, winW + 4, winH + 4);
+      // Fine upper transom bar elevated cleanly above constellation view zone
+      ctx.fillStyle = PAL.woodMid;
+      ctx.fillRect(wx, winY + 58, winW, 9);
+      ctx.fillStyle = PAL.brass;
+      ctx.fillRect(wx, winY + 58, winW, 2);
+      ctx.fillRect(wx, winY + 65, winW, 2);
+      // Authentic brass lower window latch handle at bottom-center of glass frame
+      ctx.fillStyle = PAL.brass;
+      ctx.fillRect(wx + winW * 0.5 - 32, winY + winH - 12, 64, 8);
+      ctx.fillStyle = PAL.amberLight;
+      ctx.fillRect(wx + winW * 0.5 - 24, winY + winH - 10, 48, 3);
+    };
+    drawWindowFrame(winL);
+    drawWindowFrame(winR);
+
+    // Crisp Pleated Vermilion Curtains Tied Back on Outer Window Sides
+    const drawCurtain = (xEdge, dir) => {
+      // dir = 1 (left side curtain), -1 (right side curtain)
+      ctx.fillStyle = PAL.redDeep;
+      ctx.beginPath();
+      ctx.moveTo(xEdge, winY);
+      ctx.lineTo(xEdge + dir * 94, winY);
+      ctx.lineTo(xEdge + dir * 48, winY + 340);
+      ctx.lineTo(xEdge + dir * 74, winY + winH);
+      ctx.lineTo(xEdge, winY + winH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Lit pleat highlight
+      ctx.fillStyle = PAL.red;
+      ctx.beginPath();
+      ctx.moveTo(xEdge + dir * 18, winY);
+      ctx.lineTo(xEdge + dir * 58, winY);
+      ctx.lineTo(xEdge + dir * 32, winY + 340);
+      ctx.lineTo(xEdge + dir * 44, winY + winH);
+      ctx.lineTo(xEdge + dir * 16, winY + winH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Brass tie-back clasp
+      ctx.fillStyle = PAL.amber;
+      ctx.fillRect(dir > 0 ? xEdge : xEdge - 54, winY + 334, 54, 10);
+    };
+    drawCurtain(winL, 1);
+    drawCurtain(winR + winW, -1);
+
+    // Center Mullion Pillar: Art-Deco Reading Sconce + Brass Carriage Plaque
+    const midX = 960;
+    // Crisp flat downward architectural light cone (NO fuzzy radial glow!)
+    ctx.fillStyle = 'rgba(240, 167, 56, 0.11)';
+    ctx.beginPath();
+    ctx.moveTo(midX - 18, winY + 196);
+    ctx.lineTo(midX + 18, winY + 196);
+    ctx.lineTo(midX + 76, winY + 460);
+    ctx.lineTo(midX - 76, winY + 460);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brass backplate & ivory pleated shade
+    ctx.fillStyle = PAL.brass;
+    ctx.fillRect(midX - 12, winY + 112, 24, 96);
+    ctx.fillStyle = PAL.amberLight;
+    ctx.beginPath();
+    ctx.moveTo(midX - 22, winY + 122);
+    ctx.lineTo(midX + 22, winY + 122);
+    ctx.lineTo(midX + 34, winY + 192);
+    ctx.lineTo(midX - 34, winY + 192);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.fillRect(midX - 10, winY + 126, 20, 62);
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(midX - 36, winY + 190, 72, 6);
+
+    // Crisp Brass Carriage Plaque
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(midX - 50, winY + 264, 100, 56);
+    ctx.fillStyle = PAL.woodDeep;
+    ctx.fillRect(midX - 46, winY + 268, 92, 48);
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `700 13px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('CAR 01', midX, winY + 284);
+    ctx.fillStyle = PAL.ivory;
+    ctx.font = `700 14px ${FONT_SERIF}`;
+    ctx.fillText('银河铁道', midX, winY + 303);
+
+    ctx.restore();
+
+    // 3. LAYER 3: FOREGROUND WINDOW SILL TABLE — HOT TEA CUP & TICKET STILL-LIFE
+    const sillY = winY + winH + 16; // 726
+    // Polished walnut window sill ledge
+    ctx.fillStyle = '#4e331f';
+    ctx.fillRect(bounds.left, sillY, bounds.w, 26);
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(bounds.left, sillY, bounds.w, 3);
+    // Warm dark lower table apron
+    ctx.fillStyle = '#1b110b';
+    ctx.fillRect(bounds.left, sillY + 26, bounds.w, bounds.bottom - (sillY + 26));
+
+    // Subtle ivory table runner across center-bottom
+    ctx.fillStyle = 'rgba(244, 241, 232, 0.08)';
+    ctx.fillRect(166, sillY + 26, 1588, 224);
+    ctx.fillStyle = PAL.brass;
+    ctx.fillRect(166, sillY + 26, 1588, 2);
+
+    // HERO PROP 1 (Left Sill): Minimalist Hot Tea Cup Silhouette + Crisp Geometric Steam
+    const cupReveal = easeOutExpo(invLerp(0.2, 1.0, localSec));
+    ctx.save();
+    ctx.translate(495, sillY + 106 + (1 - cupReveal) * 28);
+    ctx.globalAlpha = cupReveal;
+
+    // Flat crisp shadow on table
+    ctx.fillStyle = '#110a06';
+    ctx.fillRect(-74, 48, 166, 10);
+
+    // Saucer (clean flat ivory silhouette)
+    ctx.fillStyle = PAL.ivoryWarm;
+    ctx.beginPath();
+    ctx.moveTo(-82, 34);
+    ctx.lineTo(82, 34);
+    ctx.lineTo(62, 50);
+    ctx.lineTo(-62, 50);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.fillRect(-82, 34, 164, 4);
+
+    // Handle (crisp geometric D-loop)
+    ctx.strokeStyle = PAL.ivory;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    safeArc(ctx, 50, -10, 22, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+
+    // Cup body (warm ivory porcelain)
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.beginPath();
+    ctx.moveTo(-52, -46);
+    ctx.lineTo(52, -46);
+    ctx.lineTo(42, 34);
+    ctx.lineTo(-42, 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp right-side cylindrical flat shadow facet
+    ctx.fillStyle = PAL.ivoryShadow;
+    ctx.beginPath();
+    ctx.moveTo(16, -46);
+    ctx.lineTo(52, -46);
+    ctx.lineTo(42, 34);
+    ctx.lineTo(14, 34);
+    ctx.closePath();
+    ctx.fill();
+
+    // Iconic railway dining-car vermilion & amber rim bands
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(-51, -36, 102, 7);
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(-49, -24, 98, 3);
+
+    // 3 Calm, Pure-Vector Rising Steam Ribbons (deterministic gentle vertical phase, ZERO blur)
+    ctx.strokeStyle = 'rgba(244, 241, 232, 0.62)';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    const steamOffsets = [-22, 2, 24];
+    for (let s = 0; s < 3; s++) {
+      const sx0 = steamOffsets[s];
+      const hSteam = s === 1 ? 82 : 62;
+      const phase = localSec * 1.4 + s * 1.7;
+      ctx.beginPath();
+      for (let step = 0; step <= 18; step++) {
+        const u = step / 18;
+        const py = -58 - u * hSteam;
+        const px = sx0 + Math.sin(u * 4.2 - phase) * (5.5 * u + 2.0);
+        if (step === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // HERO PROP 2 (Right Sill): Vintage Hard-Cardstock Railway Ticket ("DEC 25 -> JAN 01")
+    const tickReveal = easeOutExpo(invLerp(0.45, 1.35, localSec));
+    ctx.save();
+    ctx.translate(1365, sillY + 124 + (1 - tickReveal) * 24);
+    ctx.rotate(-0.045);
+    ctx.globalAlpha = tickReveal;
+
+    const tw = 380;
+    const th = 148;
+    // Crisp flat shadow
+    ctx.fillStyle = '#0e0805';
+    ctx.fillRect(-tw * 0.5 + 10, -th * 0.5 + 12, tw, th);
+
+    // Ivory Edmondson cardstock ticket body with twin side punch notches
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.beginPath();
+    ctx.rect(-tw * 0.5, -th * 0.5, tw, th);
+    ctx.fill();
+
+    // Vermilion header stripe
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(-tw * 0.5, -th * 0.5, tw, 30);
+
+    // Prussian blue border frame
+    ctx.strokeStyle = PAL.midnight;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-tw * 0.5 + 8, -th * 0.5 + 36, tw - 16, th - 44);
+
+    // Ticket Header Text
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.font = `700 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GALACTIC EXPRESS · SEAT 01A', -tw * 0.5 + 16, -th * 0.5 + 16);
+    ctx.textAlign = 'right';
+    ctx.fillText('NO. 2027', tw * 0.5 - 16, -th * 0.5 + 16);
+
+    // Ticket Hero Route Date ("DEC 25 -> JAN 01")
+    ctx.fillStyle = PAL.midnight;
+    ctx.font = `800 32px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('DEC 25 → JAN 01', 0, -2);
+
+    // Ticket Subline
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `600 14px ${FONT_SERIF}`;
+    ctx.fillText('终电 · 银河铁道 2027  ·  平安归途', 0, 36);
+
+    // Vermilion notch accent on right edge
+    ctx.fillStyle = '#1b110b';
+    ctx.beginPath();
+    safeArc(ctx, tw * 0.5, 0, 12, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.fill();
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    safeArc(ctx, tw * 0.5, 0, 12, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Subtle Editorial Act Index along Bottom Center Wood Apron
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 14px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('ACT III · 车厢窗框  //  QUIET HOURS ON THE GALACTIC LINE  ·  00:18', 960, 1020);
+  }
+
+  // =========================================================================
+  // 8. ACT IV (24.0s – 32.0s): GALACTIC TRANSIT DIAGRAM (45° METRO MAP)
+  // =========================================================================
+  function drawPartialPolyline(pts, progress) {
+    const p = clamp01(progress);
+    if (p <= 0 || pts.length < 2) return;
+    let totalLen = 0;
+    const segLens = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const dx = pts[i + 1][0] - pts[i][0];
+      const dy = pts[i + 1][1] - pts[i][1];
+      const d = Math.hypot(dx, dy);
+      segLens.push(d);
+      totalLen += d;
+    }
+    let remain = totalLen * p;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < segLens.length; i++) {
+      if (remain <= 0) break;
+      const d = segLens[i];
+      if (remain >= d) {
+        ctx.lineTo(pts[i + 1][0], pts[i + 1][1]);
+        remain -= d;
+      } else {
+        const u = remain / d;
+        ctx.lineTo(lerp(pts[i][0], pts[i + 1][0], u), lerp(pts[i][1], pts[i + 1][1], u));
+        remain = 0;
+      }
+    }
+    ctx.stroke();
+  }
+
+  function samplePolyline(pts, progress) {
+    const p = clamp01(progress);
+    let totalLen = 0;
+    const segLens = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const d = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+      segLens.push(d);
+      totalLen += d;
+    }
+    let remain = totalLen * p;
+    for (let i = 0; i < segLens.length; i++) {
+      const d = segLens[i];
+      if (remain <= d || i === segLens.length - 1) {
+        const u = d === 0 ? 0 : clamp01(remain / d);
+        const x = lerp(pts[i][0], pts[i + 1][0], u);
+        const y = lerp(pts[i][1], pts[i + 1][1], u);
+        const ang = Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+        return { x, y, ang };
+      }
+      remain -= d;
+    }
+    return { x: pts[0][0], y: pts[0][1], ang: 0 };
+  }
+
+  function renderAct4(localSec, bounds) {
+    // 1. LAYER 1: PRUSSIAN ARCHITECTURAL SCHEMATIC BLUEPRINT BACKGROUND
+    ctx.fillStyle = PAL.midnight;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, bounds.h);
+
+    // Precision Swiss schematic grid (64px module)
+    ctx.strokeStyle = 'rgba(59, 85, 112, 0.22)';
+    ctx.lineWidth = 1;
+    for (let gx = 64; gx < 1920; gx += 64) {
+      ctx.beginPath();
+      ctx.moveTo(gx, bounds.top);
+      ctx.lineTo(gx, bounds.bottom);
+      ctx.stroke();
+    }
+    for (let gy = 64; gy < 1080; gy += 64) {
+      ctx.beginPath();
+      ctx.moveTo(bounds.left, gy);
+      ctx.lineTo(bounds.right, gy);
+      ctx.stroke();
+    }
+
+    // Subtle Star-Zone Concentric Target Arcs around 2027 Dawn Terminal (1600, 416)
+    const termX = 1580;
+    const termY = 416;
+    ctx.strokeStyle = 'rgba(59, 85, 112, 0.26)';
+    ctx.lineWidth = 1.5;
+    for (const r of [180, 340, 520]) {
+      ctx.beginPath();
+      safeArc(ctx, termX, termY, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Vertical Midnight Meridian Dividing 2026 | 2027 (between 除夕 & 2027 黎明站)
+    const meridX = 1408;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(240, 167, 56, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 10]);
+    ctx.beginPath();
+    ctx.moveTo(meridX, 96);
+    ctx.lineTo(meridX, 984);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(138, 166, 194, 0.6)';
+    ctx.font = `700 14px ${FONT_MONO}`;
+    ctx.textAlign = 'right';
+    ctx.fillText('← ZONE 2026', meridX - 18, 126);
+    ctx.fillStyle = PAL.amber;
+    ctx.textAlign = 'left';
+    ctx.fillText('ZONE 2027 →', meridX + 18, 126);
+    ctx.restore();
+
+    // 2. MONUMENTAL SWISS HEADER (Top-Left, Zero Card)
+    const hdrIn = easeOutExpo(invLerp(0.0, 0.65, localSec));
+    ctx.save();
+    ctx.globalAlpha = hdrIn;
+    drawSwissRailEmblem(96, 84, 78, 48);
+
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.font = `800 58px ${FONT_SANS}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('2026 → 2027', 194, 130);
+
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 24px ${FONT_SERIF}`;
+    ctx.fillText('岁末星轨图  //  GALACTIC TRANSIT DIAGRAM', 96, 174);
+
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(96, 192, 460 * hdrIn, 4);
+    ctx.restore();
+
+    // 3. LAYER 2: FOUR PRECISION 45° OCTILINEAR RAIL LINES
+    // Strict 45-degree geometry (every diagonal segment has |dx| === |dy|!)
+    // Line 1 (Vermilion Red — Hero Spine passing through all 5 core stations!)
+    const lineRed = [
+      [152, 736],
+      [276, 736],   // S01 冬至
+      [484, 736],
+      [624, 596],   // S02 平安夜 (45° up-right: dx=140, dy=-140)
+      [940, 596],   // S03 微醺凌晨
+      [1120, 416],  // 45° up-right: dx=180, dy=-180
+      [1248, 416],  // S04 除夕
+      [1580, 416],  // S05 2027 黎明站
+      [1764, 416],
+    ];
+
+    // Line 2 (Warm Amber Gold — Galactic Upper Express Arc, exits cleanly rightward-down so S05 title stays 100% unobstructed!)
+    const lineAmber = [
+      [224, 344],
+      [444, 344],
+      [624, 524],   // 45° down-right (dx=180, dy=180)
+      [624, 574],   // parallel berth at S02 平安夜
+      [764, 434],   // 45° up-right (dx=140, dy=-140)
+      [1080, 434],
+      [1248, 434],  // parallel berth at S04 除夕
+      [1580, 434],  // arrives S05 2027 黎明站
+      [1684, 538],  // 45° down-right (dx=104, dy=104) leaving upper terminal sky wide open!
+      [1784, 538],
+    ];
+
+    // Line 3 (Snowfield Ivory White — High Alpine Snow Line, exact 45° diagonals)
+    const lineIvoryExact = [
+      [396, 256],
+      [636, 256],
+      [958, 578],   // dx=322, dy=322 (exact 45°)
+      [1086, 578],
+      [1266, 398],  // dx=180, dy=-180 (exact 45°)
+      [1580, 398],  // parallel upper track into S05
+      [1732, 398],
+    ];
+
+    // Line 4 (Frost Steel-Blue — Midnight Coastal Corridor, exact 45° diagonals)
+    const lineBlueClean = [
+      [152, 754],
+      [276, 754],   // parallel S01 冬至
+      [782, 754],
+      [940, 596],   // exact 45° (dx=158, dy=-158)
+      [940, 754],   // vertical transfer spine
+      [1296, 754],
+      [1580, 470],  // exact 45° (dx=284, dy=-284)
+      [1580, 434],  // joins S05 2027 黎明站
+    ];
+
+    const pRed   = easeOutExpo(invLerp(0.15, 1.95, localSec));
+    const pAmber = easeOutExpo(invLerp(0.35, 2.20, localSec));
+    const pIvory = easeOutExpo(invLerp(0.55, 2.40, localSec));
+    const pBlue  = easeOutExpo(invLerp(0.70, 2.55, localSec));
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Draw Blue Line (Frost Steel-Blue)
+    ctx.strokeStyle = '#6da0cc';
+    ctx.lineWidth = 10;
+    drawPartialPolyline(lineBlueClean, pBlue);
+
+    // Draw Ivory Snow Line
+    ctx.strokeStyle = PAL.ivory;
+    ctx.lineWidth = 10;
+    drawPartialPolyline(lineIvoryExact, pIvory);
+
+    // Draw Amber Galactic Line
+    ctx.strokeStyle = PAL.amber;
+    ctx.lineWidth = 11;
+    drawPartialPolyline(lineAmber, pAmber);
+
+    // Draw Vermilion Red Hero Spine (on top)
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 13;
+    drawPartialPolyline(lineRed, pRed);
+    ctx.restore();
+
+    // 4. FIVE SEQUENTIALLY ILLUMINATED STATIONS (ZERO LABEL OVERLAP!)
+    const stations = [
+      {
+        code: 'S01', cn: '冬至', en: 'WINTER SOLSTICE · DEC 21',
+        x: 276, y: 745, pillH: 36, col: PAL.red, tOn: 0.95,
+        labelPos: 'above', // clean space above (276, 736)
+      },
+      {
+        code: 'S02', cn: '平安夜', en: 'CHRISTMAS EVE · DEC 24',
+        x: 624, y: 585, pillH: 40, col: PAL.amber, tOn: 1.70,
+        labelPos: 'below-right-open', // spacious unobstructed bay between red & blue diagonals!
+      },
+      {
+        code: 'S03', cn: '微醺凌晨', en: 'TIPSY MIDNIGHT · 01:30',
+        x: 940, y: 596, pillH: 38, col: '#6da0cc', tOn: 2.35,
+        labelPos: 'below-right', // open bay below-right
+      },
+      {
+        code: 'S04', cn: '除夕', en: "NEW YEAR'S EVE · DEC 31",
+        x: 1248, y: 416, pillH: 54, col: PAL.ivory, tOn: 2.95,
+        labelPos: 'above', // huge open space above y=416
+      },
+      {
+        code: 'S05', cn: '2027 黎明站', en: 'DAWN TERMINAL · JAN 01',
+        x: 1580, y: 416, pillH: 64, col: PAL.amber, tOn: 3.45,
+        labelPos: 'terminal', // hero terminal treatment!
+      },
+    ];
+
+    for (const st of stations) {
+      const lit = easeOutExpo(invLerp(st.tOn, st.tOn + 0.48, localSec));
+      const isTerminal = st.labelPos === 'terminal';
+
+      // Station marker node (crisp Swiss interchange pill / target hub)
+      ctx.save();
+      if (isTerminal) {
+        // Grand concentric Swiss terminus hub
+        if (lit > 0.01) {
+          ctx.strokeStyle = PAL.amber;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          safeArc(ctx, st.x, st.y, 44 * lit, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.strokeStyle = PAL.red;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          safeArc(ctx, st.x, st.y, 58 * lit, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = PAL.midnight;
+        ctx.beginPath();
+        safeArc(ctx, st.x, st.y, 32, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = lit > 0.1 ? PAL.ivoryBright : PAL.slate;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        safeArc(ctx, st.x, st.y, 30, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = lit > 0.1 ? PAL.red : PAL.slate;
+        ctx.beginPath();
+        safeArc(ctx, st.x, st.y, Math.max(4, 16 * Math.max(0.4, lit)), 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = PAL.ivoryBright;
+        ctx.beginPath();
+        safeArc(ctx, st.x, st.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Vertical interchange pill badge (authentic Massimo Vignelli / SBB style)
+        const pw = 24;
+        const ph = st.pillH;
+        drawRoundRectPath(ctx, st.x - pw * 0.5, st.y - ph * 0.5, pw, ph, 12);
+        ctx.fillStyle = lit > 0.1 ? PAL.ivoryBright : PAL.nightMid;
+        ctx.fill();
+        ctx.strokeStyle = lit > 0.1 ? PAL.midnight : PAL.slate;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // Lit core dot
+        if (lit > 0.05) {
+          ctx.fillStyle = st.col;
+          ctx.beginPath();
+          safeArc(ctx, st.x, st.y, 6 * lit, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Station Callout Typography (crisp leader line + generous spacing)
+      if (lit > 0.02) {
+        ctx.globalAlpha = lit;
+        let lx = st.x;
+        let ly = st.y;
+        let align = 'center';
+
+        if (st.labelPos === 'above') {
+          ly = st.y - (st.pillH * 0.5) - 78;
+          // Crisp vertical stem with airy clearance beneath subtitle
+          ctx.strokeStyle = PAL.slateLight;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(st.x, st.y - st.pillH * 0.5 - 6);
+          ctx.lineTo(st.x, ly + 56);
+          ctx.stroke();
+        } else if (st.labelPos === 'below-right-open') {
+          lx = st.x + 26;
+          ly = st.y + 42;
+          align = 'left';
+        } else if (st.labelPos === 'below-right') {
+          lx = st.x + 26;
+          ly = st.y + 40;
+          align = 'left';
+        } else if (st.labelPos === 'terminal') {
+          lx = st.x;
+          ly = st.y - 148;
+          align = 'center';
+        }
+
+        // Station Code Badge
+        ctx.textAlign = align;
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = isTerminal ? PAL.amber : PAL.slateLight;
+        ctx.font = `700 ${isTerminal ? 16 : 14}px ${FONT_MONO}`;
+        ctx.fillText(isTerminal ? 'TERMINUS · S05' : st.code, lx, ly - 20);
+
+        // Hero Station Name (Chinese)
+        ctx.fillStyle = isTerminal ? PAL.ivoryBright : PAL.ivory;
+        ctx.font = `700 ${isTerminal ? 40 : 30}px ${FONT_SERIF}`;
+        ctx.fillText(st.cn, lx, ly);
+
+        // English subtitle
+        ctx.fillStyle = isTerminal ? PAL.amberLight : PAL.slateLight;
+        ctx.font = `600 ${isTerminal ? 15 : 13}px ${FONT_MONO}`;
+        ctx.fillText(st.en, lx, ly + (isTerminal ? 48 : 38));
+      }
+      ctx.restore();
+    }
+
+    // 5. LIVE EXPRESS TRAIN MARKER GLIDING ALONG THE HERO RED LINE TOWARD 2027 DAWN TERMINAL
+    // At localSec = 4.0 (t = 28.0s), train dramatically crosses the ZONE 2026 | ZONE 2027 midnight meridian!
+    const trainProg = easeOutCubic(invLerp(0.4, 7.0, localSec));
+    const tp = samplePolyline(lineRed, lerp(0.06, 0.89, trainProg));
+    ctx.save();
+    ctx.translate(tp.x, tp.y);
+    ctx.rotate(tp.ang);
+    // Crisp ivory & amber express capsule icon
+    ctx.fillStyle = PAL.ivoryBright;
+    drawRoundRectPath(ctx, -22, -9, 44, 18, 9);
+    ctx.fill();
+    ctx.strokeStyle = PAL.midnight;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = PAL.amber;
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(-4, -5);
+    ctx.lineTo(-4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 6. BOTTOM-LEFT SWISS LINE LEGEND (Clean Horizontal Bars, Zero Cards!)
+    const legX = 96;
+    const legY = 890;
+    const legendItems = [
+      { col: PAL.red,    code: 'L01', label: '岁末主线 · SOLSTICE EXP' },
+      { col: PAL.amber,  code: 'L02', label: '银河星轨 · GALACTIC LOOP' },
+      { col: PAL.ivory,  code: 'L03', label: '飞雪快线 · ALPINE SNOW' },
+      { col: '#6da0cc',  code: 'L04', label: '午夜沿岸 · COASTAL LINE' },
+    ];
+    ctx.save();
+    ctx.globalAlpha = hdrIn;
+    for (let i = 0; i < legendItems.length; i++) {
+      const it = legendItems[i];
+      const ix = legX + i * 430;
+      ctx.fillStyle = it.col;
+      ctx.fillRect(ix, legY, 38, 8);
+      ctx.fillStyle = PAL.ivoryBright;
+      ctx.font = `700 14px ${FONT_MONO}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(it.code, ix + 48, legY + 4);
+      ctx.fillStyle = PAL.slateLight;
+      ctx.font = `600 14px ${FONT_SANS}`;
+      ctx.fillText(it.label, ix + 92, legY + 4);
+    }
+
+    // Bottom right fine datum
+    ctx.fillStyle = PAL.slate;
+    ctx.fillRect(96, legY + 28, 1728, 1);
+    ctx.fillStyle = PAL.slateLight;
+    ctx.font = `600 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ALL TRANSFERS SYNCHRONIZED TO 2027.01.01 00:00', 96, legY + 50);
+    ctx.textAlign = 'right';
+    ctx.fillText('ACT IV // GALACTIC METRO SYSTEM', 1824, legY + 50);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 9. ACT V (32.0s – 40.0s): SNOWFIELD LEVEL CROSSING & HARD-EDGE DAWN HORIZON
+  // =========================================================================
+  function renderAct5(localSec, bounds) {
+    const horizonY = 636;
+    const vanishX = 960;
+
+    // 1. LAYER 1: HARD-EDGE STEPPED DAWN SKY BANDS (ZERO BLURRY GRADIENTS!)
+    // Clean, luminous silkscreen bands rising from midnight Prussian blue to ivory & warm orange dawn!
+    const skyShift = easeOutCubic(invLerp(0.0, 5.5, localSec)) * 28;
+    const skyBands = [
+      { y: bounds.top,         h: 175 - bounds.top, col: PAL.midnight },
+      { y: 175,                h: 118,              col: '#1a3859' },
+      { y: 293,                h: 102,              col: '#3b5d80' },
+      { y: 395,                h: 78 - skyShift*0.2,col: '#7d9db8' },
+      { y: 473 - skyShift*0.2, h: 68 + skyShift*0.1,col: PAL.ivory },
+      { y: 541 - skyShift*0.1, h: 52 + skyShift*0.1,col: PAL.amber },
+      { y: 593,                h: horizonY - 593,   col: PAL.dawnOrange },
+    ];
+    for (const b of skyBands) {
+      ctx.fillStyle = b.col;
+      ctx.fillRect(bounds.left, b.y, bounds.w, Math.max(1, b.h + 1));
+    }
+
+    // Geometric Rising Dawn Sun & Concentric Hard-Edge Flat Halo Arcs (NO BLUR!)
+    const sunRise = easeOutCubic(invLerp(0.4, 5.4, localSec));
+    const sunY = lerp(horizonY + 42, horizonY - 26, sunRise);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bounds.left, bounds.top, bounds.w, horizonY - bounds.top);
+    ctx.clip();
+
+    // Crisp stepped flat atmospheric rings (pure geometric graphic poster arcs)
+    ctx.fillStyle = 'rgba(244, 241, 232, 0.24)';
+    ctx.beginPath();
+    safeArc(ctx, vanishX, sunY, 278, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(247, 206, 124, 0.36)';
+    ctx.beginPath();
+    safeArc(ctx, vanishX, sunY, 198, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Pure solid flat dawn sun disc
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.beginPath();
+    safeArc(ctx, vanishX, sunY, 126, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = PAL.amber;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    safeArc(ctx, vanishX, sunY, 130, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Distant Crisp Flat Mountain Ridge Silhouette framing the horizon
+    ctx.fillStyle = '#25415e';
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, horizonY);
+    ctx.lineTo(140, horizonY - 46);
+    ctx.lineTo(440, horizonY - 18);
+    ctx.lineTo(680, horizonY - 52);
+    ctx.lineTo(820, horizonY - 10);
+    ctx.lineTo(1100, horizonY - 10);
+    ctx.lineTo(1280, horizonY - 58);
+    ctx.lineTo(1560, horizonY - 22);
+    ctx.lineTo(1820, horizonY - 48);
+    ctx.lineTo(bounds.right, horizonY - 12);
+    ctx.lineTo(bounds.right, horizonY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 2. LAYER 2: VAST IVORY SNOWFIELD & PERSPECTIVE STEEL RAILS INTO 2027
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillRect(bounds.left, horizonY, bounds.w, bounds.bottom - horizonY);
+
+    // Crisp flat snow-drift contour shadow terraces
+    ctx.fillStyle = '#e2e6eb';
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, horizonY + 56);
+    ctx.lineTo(640, horizonY + 84);
+    ctx.lineTo(1320, horizonY + 62);
+    ctx.lineTo(bounds.right, horizonY + 96);
+    ctx.lineTo(bounds.right, horizonY + 150);
+    ctx.lineTo(bounds.left, horizonY + 130);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#d3dce4';
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, horizonY + 235);
+    ctx.lineTo(520, horizonY + 205);
+    ctx.lineTo(1460, horizonY + 255);
+    ctx.lineTo(bounds.right, horizonY + 220);
+    ctx.lineTo(bounds.right, bounds.bottom);
+    ctx.lineTo(bounds.left, bounds.bottom);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gravel Ballast Roadbed Trapezoid leading straight to vanishing point
+    ctx.fillStyle = '#b9c6d2';
+    ctx.beginPath();
+    ctx.moveTo(vanishX - 10, horizonY);
+    ctx.lineTo(vanishX + 10, horizonY);
+    ctx.lineTo(vanishX + 410, bounds.bottom);
+    ctx.lineTo(vanishX - 410, bounds.bottom);
+    ctx.closePath();
+    ctx.fill();
+
+    // Perspective Timber Sleepers (accurately foreshortened via 1/z projection!)
+    ctx.fillStyle = '#2a3d52';
+    for (let i = 1; i <= 22; i++) {
+      const z = Math.pow(i / 22, 2.35);
+      const sy = lerp(horizonY + 4, 1086, z);
+      const halfSpan = lerp(9, 345, z);
+      const thick = Math.max(1.5, lerp(1.5, 16, z));
+      ctx.fillRect(vanishX - halfSpan, sy, halfSpan * 2, thick);
+    }
+
+    // Twin Steel Rails converging cleanly into the sunrise
+    const drawRail = (side) => {
+      // side = -1 (left) or +1 (right)
+      ctx.fillStyle = PAL.slate;
+      ctx.beginPath();
+      ctx.moveTo(vanishX + side * 4, horizonY);
+      ctx.lineTo(vanishX + side * 6.5, horizonY);
+      ctx.lineTo(vanishX + side * 246, bounds.bottom);
+      ctx.lineTo(vanishX + side * 224, bounds.bottom);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp warm-amber dawn highlight edge on top of steel rail
+      ctx.fillStyle = PAL.amberLight;
+      ctx.beginPath();
+      ctx.moveTo(vanishX + side * 4.5, horizonY);
+      ctx.lineTo(vanishX + side * 5.5, horizonY);
+      ctx.lineTo(vanishX + side * 234, bounds.bottom);
+      ctx.lineTo(vanishX + side * 228, bounds.bottom);
+      ctx.closePath();
+      ctx.fill();
+    };
+    drawRail(-1);
+    drawRail(1);
+
+    // Authentic Japanese Level-Crossing Roadway & Timber Track Planks flush with ballast!
+    const roadTopY = 822;
+    const roadBotY = 878;
+    // Exact roadbed edge at y=822 and y=878 (interpolated between horizonY=636 and bottom=1080)
+    const zRoadTop = (roadTopY - horizonY) / (1080 - horizonY);
+    const zRoadBot = (roadBotY - horizonY) / (1080 - horizonY);
+    const ballTopHalf = lerp(10, 410, zRoadTop);
+    const ballBotHalf = lerp(10, 410, zRoadBot);
+    const railTopHalf = lerp(5, 236, zRoadTop);
+    const railBotHalf = lerp(5, 236, zRoadBot);
+
+    // Left & Right snow-cleared roadway lanes extending flush to ballast edge
+    ctx.fillStyle = '#e7edf2';
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, roadTopY);
+    ctx.lineTo(vanishX - ballTopHalf, roadTopY);
+    ctx.lineTo(vanishX - ballBotHalf, roadBotY);
+    ctx.lineTo(bounds.left, roadBotY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(vanishX + ballTopHalf, roadTopY);
+    ctx.lineTo(bounds.right, roadTopY);
+    ctx.lineTo(bounds.right, roadBotY);
+    ctx.lineTo(vanishX + ballBotHalf, roadBotY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp timber crossing planks inlaid neatly across the tracks!
+    ctx.fillStyle = '#3b4e63';
+    ctx.beginPath();
+    ctx.moveTo(vanishX - railTopHalf + 6, roadTopY + 3);
+    ctx.lineTo(vanishX + railTopHalf - 6, roadTopY + 3);
+    ctx.lineTo(vanishX + railBotHalf - 8, roadBotY - 3);
+    ctx.lineTo(vanishX - railBotHalf + 8, roadBotY - 3);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PAL.ivory;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(vanishX - railTopHalf + 6, roadTopY + 3);
+    ctx.lineTo(vanishX + railTopHalf - 6, roadTopY + 3);
+    ctx.moveTo(vanishX - railBotHalf + 8, roadBotY - 3);
+    ctx.lineTo(vanishX + railBotHalf - 8, roadBotY - 3);
+    ctx.stroke();
+
+    // Crisp dark-slate road border rails meeting ballast cleanly
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bounds.left, roadTopY);
+    ctx.lineTo(vanishX - ballTopHalf, roadTopY);
+    ctx.moveTo(vanishX + ballTopHalf, roadTopY);
+    ctx.lineTo(bounds.right, roadTopY);
+    ctx.stroke();
+
+    // 3. LAYER 3: FOREGROUND ICONIC RAILWAY LEVEL-CROSSING & RISING SIGNAL ARMS
+    // Both arms hold closed briefly (0..1.1s anticipation), then rise smoothly open (1.1..4.0s)!
+    const gateOpen = easeInOutQuart(invLerp(1.0, 4.1, localSec));
+    const armAngle = lerp(0.0, 1.32, gateOpen); // 0 rad (horizontal) -> ~75.6° open!
+    const signalClear = gateOpen > 0.45;
+
+    const drawCrossingGate = (baseX, dir) => {
+      // dir = +1 (left post extending right), -1 (right post extending left)
+      const postW = 28;
+      const postTopY = 398;
+      const postBotY = 935;
+      const pivotX = baseX + dir * 24;
+      const pivotY = 744;
+
+      // Ground concrete plinth + shadow
+      ctx.fillStyle = '#aebbc7';
+      ctx.fillRect(baseX - 44, postBotY - 12, 88, 28);
+      ctx.fillStyle = PAL.charcoal;
+      ctx.fillRect(baseX - 34, postBotY - 26, 68, 22);
+
+      // Vertical Crossing Mast (Crisp Charcoal & Ivory Alternating Signal Bands)
+      const segH = 48;
+      for (let y = postTopY; y < postBotY - 26; y += segH) {
+        const idx = Math.floor((y - postTopY) / segH);
+        ctx.fillStyle = idx % 2 === 0 ? PAL.charcoal : PAL.ivoryBright;
+        ctx.fillRect(baseX - postW * 0.5, y, postW, Math.min(segH, postBotY - 26 - y));
+      }
+      ctx.strokeStyle = PAL.midnight;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(baseX - postW * 0.5, postTopY, postW, postBotY - 26 - postTopY);
+
+      // Iconic St. Andrew's Railway Crossbuck Sign ("✕")
+      const cbY = postTopY + 72;
+      ctx.save();
+      ctx.translate(baseX, cbY);
+      for (const ang of [-Math.PI * 0.22, Math.PI * 0.22]) {
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.fillStyle = PAL.ivoryBright;
+        ctx.fillRect(-74, -14, 148, 28);
+        ctx.fillStyle = PAL.red;
+        ctx.fillRect(-74, -14, 24, 28);
+        ctx.fillRect(50, -14, 24, 28);
+        ctx.strokeStyle = PAL.midnight;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(-74, -14, 148, 28);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Twin Signal Lamp Housing (Switches from Vermilion Stop -> Warm Amber/Ivory Clear!)
+      const lampY = postTopY + 178;
+      ctx.fillStyle = PAL.charcoal;
+      drawRoundRectPath(ctx, baseX - 56, lampY - 26, 112, 52, 26);
+      ctx.fill();
+      ctx.strokeStyle = PAL.slate;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Left & Right signal lenses (solid hard-edge circles, zero blurry glow!)
+      const leftLit = !signalClear && (Math.floor(localSec * 2.4) % 2 === 0);
+      const rightLit = !signalClear && !leftLit;
+
+      ctx.fillStyle = signalClear ? PAL.amber : (leftLit ? PAL.red : '#3c1616');
+      ctx.beginPath();
+      safeArc(ctx, baseX - 27, lampY, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = signalClear ? PAL.ivoryBright : (rightLit ? PAL.red : '#3c1616');
+      ctx.beginPath();
+      safeArc(ctx, baseX + 27, lampY, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Counterweight Motor Box
+      ctx.fillStyle = PAL.slate;
+      ctx.fillRect(baseX - 30, pivotY - 24, 60, 56);
+      ctx.fillStyle = PAL.charcoal;
+      ctx.fillRect(baseX - 24, pivotY - 18, 48, 44);
+
+      // THE HERO DIAGONAL STRIPED BARRIER ARM (rotates upward cleanly!)
+      ctx.save();
+      ctx.translate(pivotX, pivotY);
+      ctx.rotate(-dir * armAngle);
+
+      const armLen = 585;
+      const armH = 22;
+
+      // Counterweight tail behind pivot
+      ctx.fillStyle = PAL.charcoal;
+      ctx.fillRect(dir > 0 ? -96 : 0, -14, 96, 28);
+      ctx.fillStyle = PAL.amber;
+      ctx.fillRect(dir > 0 ? -96 : 70, -14, 26, 28);
+
+      // Clip arm rectangle and fill bold alternating Vermilion & Ivory diagonal stripes!
+      ctx.save();
+      ctx.beginPath();
+      if (dir > 0) ctx.rect(0, -armH * 0.5, armLen, armH);
+      else ctx.rect(-armLen, -armH * 0.5, armLen, armH);
+      ctx.clip();
+
+      ctx.fillStyle = PAL.ivoryBright;
+      ctx.fillRect(dir > 0 ? 0 : -armLen, -armH * 0.5, armLen, armH);
+
+      ctx.fillStyle = PAL.red;
+      const stripeW = 36;
+      for (let sx = -armLen - 40; sx < armLen + 40; sx += stripeW * 2) {
+        ctx.beginPath();
+        ctx.moveTo(sx, -armH * 0.5);
+        ctx.lineTo(sx + stripeW, -armH * 0.5);
+        ctx.lineTo(sx + stripeW - 14, armH * 0.5);
+        ctx.lineTo(sx - 14, armH * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Crisp outline & pivot cap
+      ctx.strokeStyle = PAL.midnight;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(dir > 0 ? 0 : -armLen, -armH * 0.5, armLen, armH);
+
+      ctx.fillStyle = PAL.amber;
+      ctx.beginPath();
+      safeArc(ctx, 0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = PAL.charcoal;
+      ctx.beginPath();
+      safeArc(ctx, 0, 0, 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    drawCrossingGate(312, 1);
+    drawCrossingGate(1608, -1);
+
+    // 4. EDITORIAL SKY TYPOGRAPHY (Clean Swiss Contrast on Deep Zenith Band)
+    const txtIn = easeOutExpo(invLerp(0.35, 1.35, localSec));
+    ctx.save();
+    ctx.globalAlpha = txtIn;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    ctx.fillStyle = PAL.amber;
+    ctx.font = `700 16px ${FONT_MONO}`;
+    ctx.fillText(
+      signalClear ? 'GATE OPEN  //  CLEAR PASSAGE TO 2027' : 'APPROACHING DAWN  //  CROSSING 2027',
+      960,
+      62
+    );
+
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.font = `700 54px ${FONT_SERIF}`;
+    ctx.fillText('雪原道口 · 曙光放行', 960, 96);
+
+    ctx.fillStyle = PAL.frostBlue;
+    ctx.font = `600 16px ${FONT_MONO}`;
+    ctx.fillText('THE BARRIERS RISE FOR THE FIRST MORNING OF 2027', 960, 166);
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 10. ACT VI (40.0s – 48.0s): MUSEUM ARCHIVAL HARD-CARDSTOCK TICKET FINALE
+  // =========================================================================
+  function renderAct6(localSec, bounds) {
+    // 1. LAYER 1: PURE SNOWFIELD IVORY ARCHIVAL PAPER FIELD (Generous Museum Ma!)
+    ctx.fillStyle = PAL.ivory;
+    ctx.fillRect(bounds.left, bounds.top, bounds.w, bounds.h);
+
+    // Subtle deterministic cotton paper fiber texture (static, zero flicker)
+    if (paperPatternCanvas) {
+      const pat = ctx.createPattern(paperPatternCanvas, 'repeat');
+      if (pat) {
+        ctx.fillStyle = pat;
+        ctx.fillRect(bounds.left, bounds.top, bounds.w, bounds.h);
+      }
+    }
+
+    // Crisp Museum Folio Registration Crop Marks at 4 Outer Corners
+    const mPad = 68;
+    const mLen = 28;
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 1.5;
+    const corners = [
+      [mPad, mPad, 1, 1],
+      [1920 - mPad, mPad, -1, 1],
+      [mPad, 1080 - mPad, 1, -1],
+      [1920 - mPad, 1080 - mPad, -1, -1],
+    ];
+    for (const [cx, cy, dx, dy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + dy * mLen);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + dx * mLen, cy);
+      ctx.stroke();
+    }
+
+    // Top & Bottom Editorial Gallery Folio Captions
+    const folioIn = easeOutExpo(invLerp(0.1, 0.9, localSec));
+    ctx.save();
+    ctx.globalAlpha = folioIn;
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `600 14px ${FONT_MONO}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('FILM NO. 11  ·  NIGHT ON THE GALACTIC EXPRESS', mPad + 42, mPad + 10);
+    ctx.textAlign = 'right';
+    ctx.fillText('ARCHIVAL COMMEMORATIVE PASS  ·  EDITION 2027', 1920 - mPad - 42, mPad + 10);
+
+    ctx.textAlign = 'left';
+    ctx.fillText('SWISS RAILWAY PRECISION × GALACTIC RAILROAD', mPad + 42, 1080 - mPad - 10);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAL.midnight;
+    ctx.fillText('FIN  ·  恭祝二零二七新年安康', 1920 - mPad - 42, 1080 - mPad - 10);
+    ctx.restore();
+
+    // 2. LAYER 2: MUSEUM COLLECTIBLE HARD-CARDSTOCK RAILWAY TICKET
+    const cardEnter = easeOutExpo(invLerp(0.0, 1.25, localSec));
+    const punchProgress = easeOutExpo(invLerp(1.35, 1.95, localSec));
+    const stampProgress = easeOutExpo(invLerp(2.05, 2.75, localSec));
+
+    const tw = 1180;
+    const th = 548;
+    const tx = (1920 - tw) * 0.5;
+    const ty = (1080 - th) * 0.5 + (1 - cardEnter) * 52;
+    const stubX = tx + tw - 278;
+
+    ctx.save();
+    ctx.globalAlpha = cardEnter;
+
+    // Helper: Archival Ticket Outer Path (with corner chamfers + conductor's punch notch!)
+    const traceTicketShape = (ox = 0, oy = 0) => {
+      const x0 = tx + ox;
+      const y0 = ty + oy;
+      const x1 = x0 + tw;
+      const y1 = y0 + th;
+      const ch = 14; // subtle vintage cardstock corner chamfer
+      const notchR = 26 * punchProgress;
+      const notchY = y0 + th * 0.52;
+
+      ctx.beginPath();
+      ctx.moveTo(x0 + ch, y0);
+      ctx.lineTo(x1 - ch, y0);
+      ctx.lineTo(x1, y0 + ch);
+      if (notchR > 0.5) {
+        // Right edge with conductor's circular-triangular punch bite!
+        ctx.lineTo(x1, notchY - notchR);
+        ctx.arc(x1, notchY, notchR, -Math.PI * 0.5, Math.PI * 0.5, true);
+        ctx.lineTo(x1, y1 - ch);
+      } else {
+        ctx.lineTo(x1, y1 - ch);
+      }
+      ctx.lineTo(x1 - ch, y1);
+      ctx.lineTo(x0 + ch, y1);
+      ctx.lineTo(x0, y1 - ch);
+      // Left classic Edmondson half-circle thumb notch
+      ctx.lineTo(x0, notchY + 20);
+      ctx.arc(x0, notchY, 20, Math.PI * 0.5, -Math.PI * 0.5, true);
+      ctx.lineTo(x0, y0 + ch);
+      ctx.closePath();
+    };
+
+    // Crisp Flat Architectural Offset Drop Shadow (ZERO blur!)
+    traceTicketShape(14, 16);
+    ctx.fillStyle = PAL.ivoryShadow;
+    ctx.fill();
+
+    // Ticket Cardstock Base
+    traceTicketShape(0, 0);
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.fill();
+
+    // Clip inner ticket decorations inside cardstock silhouette
+    ctx.save();
+    traceTicketShape(0, 0);
+    ctx.clip();
+
+    // Ultra-Fine Geometric Security Guilloché Lattice (Museum authenticity)
+    ctx.strokeStyle = 'rgba(216, 208, 190, 0.55)';
+    ctx.lineWidth = 1;
+    const step = 28;
+    ctx.beginPath();
+    for (let x = tx - th; x < tx + tw + th; x += step) {
+      ctx.moveTo(x, ty + 84);
+      ctx.lineTo(x + th, ty + th);
+      ctx.moveTo(x + th, ty + 84);
+      ctx.lineTo(x, ty + th);
+    }
+    ctx.stroke();
+
+    // Solid Cream Inner Reading Field so Typography has Razor-Sharp Contrast
+    ctx.fillStyle = 'rgba(251, 249, 242, 0.86)';
+    ctx.fillRect(tx + 34, ty + 102, stubX - tx - 56, th - 186);
+
+    // Iconic Vermilion Red Top Header Band
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(tx, ty, tw, 84);
+
+    // Amber thin brass accent rule directly below red band
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(tx, ty + 84, tw, 6);
+
+    // Prussian Midnight Bottom Technical Strip
+    ctx.fillStyle = PAL.midnight;
+    ctx.fillRect(tx, ty + th - 66, tw, 66);
+
+    // Header Band Content: Swiss Cross-Arrow Badge + Express Title + Class 1
+    drawSwissRailEmblem(tx + 34, ty + 19, 76, 46);
+    ctx.fillStyle = PAL.ivoryBright;
+    ctx.font = `700 28px ${FONT_SANS}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('GALACTIC EXPRESS  ·  银河铁道特别急行券', tx + 132, ty + 43);
+
+    ctx.textAlign = 'right';
+    ctx.font = `700 20px ${FONT_MONO}`;
+    ctx.fillText('1ST CLASS  //  NO. 2027-0101', tx + tw - 36, ty + 43);
+
+    // Double Hairline Prussian Inner Frame
+    ctx.strokeStyle = PAL.midnight;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(tx + 24, ty + 104, stubX - tx - 40, th - 188);
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx + 30, ty + 110, stubX - tx - 52, th - 200);
+
+    // Main Ticket Centerpiece Typography (Scale Contrast!)
+    const mainCenterX = tx + (stubX - tx) * 0.5;
+
+    // 1) Precision Route Date Lockup: 2026.12.25 → 2027.01.01
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `700 15px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText('VALID JOURNEY  //  跨年特别直达', mainCenterX, ty + 128);
+
+    ctx.fillStyle = PAL.midnight;
+    ctx.font = `800 44px ${FONT_MONO}`;
+    ctx.fillText('2026.12.25  →  2027.01.01', mainCenterX, ty + 156);
+
+    // Subtle amber separator rule with diamond center
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(mainCenterX - 240, ty + 218, 480, 3);
+    drawDiamondStar(mainCenterX, ty + 219.5, 8, PAL.red);
+
+    // 2) Hero Chinese Archival Blessing: 平安抵达
+    ctx.fillStyle = PAL.midnight;
+    ctx.font = `700 104px ${FONT_SERIF}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('平 安 抵 达', mainCenterX, ty + 298);
+
+    // 3) Swiss Grotesque English Lockup: ALL ABOARD 2027
+    ctx.fillStyle = PAL.red;
+    ctx.font = `800 34px ${FONT_SANS}`;
+    ctx.textBaseline = 'top';
+    ctx.fillText('A L L   A B O A R D   2 0 2 7', mainCenterX, ty + 378);
+
+    // Right Perforated Tear-Off Stub Divider
+    ctx.strokeStyle = PAL.slate;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(stubX, ty + 94);
+    ctx.lineTo(stubX, ty + th - 68);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Stub Technical Info (Platform 01 + Car 01 + Dedicated Stamp Box + Vector Barcode)
+    const stubCx = stubX + (tx + tw - stubX) * 0.5;
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `700 13px ${FONT_MONO}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('PLATFORM', stubCx, ty + 112);
+
+    // Miniature Swiss Amber Platform Badge on Stub
+    ctx.fillStyle = PAL.amber;
+    ctx.fillRect(stubCx - 46, ty + 132, 92, 56);
+    ctx.fillStyle = PAL.charcoal;
+    ctx.font = `800 38px ${FONT_SANS}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText('01', stubCx, ty + 162);
+
+    ctx.fillStyle = PAL.midnight;
+    ctx.font = `700 14px ${FONT_MONO}`;
+    ctx.textBaseline = 'top';
+    ctx.fillText('CAR 01 · SEAT 01A', stubCx, ty + 198);
+    ctx.fillStyle = PAL.slate;
+    ctx.font = `600 12px ${FONT_MONO}`;
+    ctx.fillText('GALACTIC LINE', stubCx, ty + 218);
+
+    // Crisp Vector Railway Barcode on Lower Stub
+    const bcX = stubX + 34;
+    const bcY = ty + 406;
+    const bcPattern = [3,2,5,2,2,4,2,6,2,3,4,2,2,5,3,2,4,3,2,6,2,3,2,4,5,2,3,2,4];
+    let bxCur = bcX;
+    ctx.fillStyle = PAL.midnight;
+    for (let i = 0; i < bcPattern.length; i++) {
+      const wBar = bcPattern[i] * 2.1;
+      if (i % 2 === 0 && bxCur + wBar < tx + tw - 28) {
+        ctx.fillRect(bxCur, bcY, wBar, 44);
+      }
+      bxCur += wBar;
+    }
+
+    // Bottom Midnight Metadata Strip Text (separated serif Chinese for crisp kerning!)
+    ctx.fillStyle = PAL.ivory;
+    ctx.font = `600 16px ${FONT_MONO}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('FROM: WINTER 2026   ·   TO: DAWN 2027   ·   VIA: MILKY WAY', tx + 34, ty + th - 33);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAL.amberLight;
+    ctx.font = `700 17px ${FONT_SERIF}`;
+    ctx.fillText('平 安 顺 遂', tx + tw - 34, ty + th - 33);
+    ctx.font = `600 15px ${FONT_MONO}`;
+    ctx.fillText('VALID: ALWAYS   ·', tx + tw - 144, ty + th - 33);
+
+    // 3. CONDUCTOR'S CIRCULAR VERMILION ARRIVAL STAMP + CIRCULAR PUNCH HOLE (打孔圆印)
+    if (stampProgress > 0.01) {
+      const stCx = stubCx - 12;
+      const stCy = ty + 322;
+      const stScale = lerp(1.24, 1.0, stampProgress);
+
+      ctx.save();
+      ctx.translate(stCx, stCy);
+      ctx.rotate(-0.16);
+      ctx.scale(stScale, stScale);
+      ctx.globalAlpha = Math.min(0.92, stampProgress * 1.15);
+
+      // Outer double vermilion stamp rings (cleanly separated from header & barcode!)
+      ctx.strokeStyle = PAL.red;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      safeArc(ctx, 0, 0, 64, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      safeArc(ctx, 0, 0, 55, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Horizontal stamp bands
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(-53, -17, 106, 2);
+      ctx.fillRect(-53, 17, 106, 2);
+
+      // Stamp text
+      ctx.fillStyle = PAL.red;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `700 11px ${FONT_MONO}`;
+      ctx.fillText('GALACTIC RAIL', 0, -32);
+      ctx.font = `800 19px ${FONT_MONO}`;
+      ctx.fillText('2027.01.01', 0, 1);
+      ctx.font = `700 15px ${FONT_SERIF}`;
+      ctx.fillText('改 札 済', 0, 34);
+
+      // Small decorative stars flanking top/bottom
+      drawDiamondStar(-40, -30, 3.5, PAL.red);
+      drawDiamondStar(40, -30, 3.5, PAL.red);
+
+      ctx.restore();
+    }
+
+    // Crisp Circular Ticket Punch Hole in Upper-Right Stub (punched clean through to paper!)
+    if (punchProgress > 0.02) {
+      const holeX = tx + tw - 46;
+      const holeY = ty + 132;
+      const holeR = 11 * punchProgress;
+      ctx.fillStyle = PAL.ivory;
+      ctx.beginPath();
+      safeArc(ctx, holeX, holeY, holeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PAL.red;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      safeArc(ctx, holeX, holeY, holeR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore(); // end inner cardstock clip
+
+    // Crisp Prussian Outer Border & Vermilion Ink Accent along Conductor's Right Notch
+    traceTicketShape(0, 0);
+    ctx.strokeStyle = PAL.midnight;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    if (punchProgress > 0.05) {
+      const notchY = ty + th * 0.52;
+      ctx.strokeStyle = PAL.red;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      safeArc(ctx, tx + tw, notchY, 26 * punchProgress, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 11. BESPOKE RAILWAY TRANSITIONS BETWEEN ACTS (ZERO BORING FADES)
+  // =========================================================================
+  function renderTransitionOverlay(sec, bounds) {
+    // Transition 1->2 (7.25..8.0): 4 staggered mechanical split-flap shutter blinds
+    if (sec >= 7.25 && sec < 8.0) {
+      const p = invLerp(7.25, 8.0, sec);
+      const slats = 4;
+      const slatH = bounds.h / slats;
+      for (let i = 0; i < slats; i++) {
+        const sp = easeInOutQuart(invLerp(i * 0.12, 0.55 + i * 0.12, p));
+        ctx.fillStyle = i % 2 === 0 ? PAL.nightDeep : PAL.midnight;
+        ctx.fillRect(bounds.left, bounds.top + i * slatH, bounds.w, slatH * sp + 1);
+        if (sp > 0.02 && sp < 0.98) {
+          ctx.fillStyle = PAL.amber;
+          ctx.fillRect(bounds.left, bounds.top + i * slatH + slatH * sp - 3, bounds.w, 3);
+        }
+      }
+    }
+    // Opening reveal into Act II (8.0..8.55): blinds retract cleanly
+    if (sec >= 8.0 && sec < 8.55) {
+      const p = 1 - easeOutExpo(invLerp(8.0, 8.55, sec));
+      const slats = 4;
+      const slatH = bounds.h / slats;
+      for (let i = 0; i < slats; i++) {
+        ctx.fillStyle = i % 2 === 0 ? PAL.nightDeep : PAL.midnight;
+        ctx.fillRect(bounds.left, bounds.top + (i + 1) * slatH - slatH * p, bounds.w, slatH * p + 1);
+      }
+    }
+
+    // Transition 2->3 (15.30..16.55): Carriage Walnut Doors Sliding Shut & Opening Into Interior
+    if (sec >= 15.30 && sec < 16.55) {
+      const closeP = sec < 16.0
+        ? easeInOutQuart(invLerp(15.30, 16.0, sec))
+        : 1 - easeOutExpo(invLerp(16.0, 16.55, sec));
+      const halfW = bounds.w * 0.5 * closeP;
+      ctx.fillStyle = PAL.woodDeep;
+      ctx.fillRect(bounds.left, bounds.top, halfW + 2, bounds.h);
+      ctx.fillRect(bounds.right - halfW - 2, bounds.top, halfW + 2, bounds.h);
+      if (closeP > 0.02) {
+        ctx.fillStyle = PAL.amber;
+        ctx.fillRect(bounds.left + halfW - 4, bounds.top, 4, bounds.h);
+        ctx.fillRect(bounds.right - halfW, bounds.top, 4, bounds.h);
+      }
+    }
+
+    // Transition 3->4 (23.35..24.55): Architectural Swiss Grid Horizontal Curtain
+    if (sec >= 23.35 && sec < 24.55) {
+      const p = sec < 24.0
+        ? easeInOutQuart(invLerp(23.35, 24.0, sec))
+        : 1 - easeOutExpo(invLerp(24.0, 24.55, sec));
+      const coverW = bounds.w * p;
+      ctx.fillStyle = PAL.midnight;
+      if (sec < 24.0) {
+        ctx.fillRect(bounds.left, bounds.top, coverW, bounds.h);
+        ctx.fillStyle = PAL.red;
+        ctx.fillRect(bounds.left + coverW - 8, bounds.top, 8, bounds.h);
+      } else {
+        ctx.fillRect(bounds.right - coverW, bounds.top, coverW, bounds.h);
+        ctx.fillStyle = PAL.amber;
+        ctx.fillRect(bounds.right - coverW, bounds.top, 8, bounds.h);
+      }
+    }
+
+    // Transition 4->5 (31.35..32.55): Diagonal Railway Semaphore Wipe
+    if (sec >= 31.35 && sec < 32.55) {
+      const p = sec < 32.0
+        ? easeInOutQuart(invLerp(31.35, 32.0, sec))
+        : 1 - easeOutExpo(invLerp(32.0, 32.55, sec));
+      const slant = 340;
+      const totalSpan = bounds.w + slant;
+      ctx.save();
+      ctx.fillStyle = PAL.midnight;
+      ctx.beginPath();
+      if (sec < 32.0) {
+        const xEdge = bounds.left + totalSpan * p;
+        ctx.moveTo(bounds.left, bounds.top);
+        ctx.lineTo(xEdge, bounds.top);
+        ctx.lineTo(xEdge - slant, bounds.bottom);
+        ctx.lineTo(bounds.left, bounds.bottom);
+      } else {
+        const xEdge = bounds.right - totalSpan * p;
+        ctx.moveTo(xEdge, bounds.top);
+        ctx.lineTo(bounds.right, bounds.top);
+        ctx.lineTo(bounds.right, bounds.bottom);
+        ctx.lineTo(xEdge - slant, bounds.bottom);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      // Vermilion & Ivory railway slash accent edge
+      if (p > 0.02 && p < 0.99) {
+        const xLine = sec < 32.0 ? bounds.left + totalSpan * p : bounds.right - totalSpan * p;
+        ctx.strokeStyle = PAL.red;
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(xLine, bounds.top - 20);
+        ctx.lineTo(xLine - slant, bounds.bottom + 20);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Transition 5->6 (39.35..40.50): Ivory Paper Curtain Rising Cleanly
+    if (sec >= 39.35 && sec < 40.50) {
+      if (sec < 40.0) {
+        const p = easeInOutQuart(invLerp(39.35, 40.0, sec));
+        const hCover = bounds.h * p;
+        ctx.fillStyle = PAL.ivory;
+        ctx.fillRect(bounds.left, bounds.bottom - hCover, bounds.w, hCover + 2);
+        ctx.fillStyle = PAL.amber;
+        ctx.fillRect(bounds.left, bounds.bottom - hCover, bounds.w, 5);
+      } else {
+        // Soft quick reveal settle at start of Act VI (ticket glides in cleanly)
+        const p = 1 - easeOutExpo(invLerp(40.0, 40.42, sec));
+        if (p > 0.01) {
+          ctx.fillStyle = `rgba(244, 241, 232, ${(p * 0.55).toFixed(3)})`;
+          ctx.fillRect(bounds.left, bounds.top, bounds.w, bounds.h);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 12. MASTER DETERMINISTIC RENDERER: renderAt(sec)
+  // =========================================================================
+  function getActIndex(sec) {
+    if (sec < 8.0) return 0;
+    if (sec < 16.0) return 1;
+    if (sec < 24.0) return 2;
+    if (sec < 32.0) return 3;
+    if (sec < 40.0) return 4;
+    return 5;
+  }
+
+  function renderAt(secInput) {
+    const sec = clamp(Number(secInput) || 0, 0, DURATION);
+    ctx.save();
+    // Strict full canvas state reset guarantees 100% deterministic byte-exact frames across arbitrary seeks!
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    ctx.miterLimit = 10;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    // Physical-pixel opaque clear guarantees 100% byte-exact deterministic rendering regardless of prior frame
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PAL.nightDeep;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const bounds = beginVirtualSpace();
+    const actIdx = getActIndex(sec);
+    const localSec = sec - ACTS[actIdx].t;
+
+    if (actIdx === 0) renderAct1(localSec, bounds);
+    else if (actIdx === 1) renderAct2(localSec, bounds);
+    else if (actIdx === 2) renderAct3(localSec, bounds);
+    else if (actIdx === 3) renderAct4(localSec, bounds);
+    else if (actIdx === 4) renderAct5(localSec, bounds);
+    else renderAct6(localSec, bounds);
+
+    renderTransitionOverlay(sec, bounds);
+    ctx.restore();
+
+    updateHUD(sec, actIdx);
+  }
+
+  // =========================================================================
+  // 13. PURE WEB AUDIO API ORIGINAL SCORE ENGINE
+  //     Warm Midnight Electric Piano + Gentle Rail Double-Beat + Station Bell
+  // =========================================================================
+  let audioCtx = null;
+  let masterGain = null;
+  let delayNode = null;
+  let soundEnabled = false;
+
+  const NOTE_HZ = {
+    D2: 73.42,  E2: 82.41,  F2s: 92.50, G2: 98.00,  A2: 110.00, B2: 123.47,
+    C3s: 138.59, D3: 146.83, E3: 164.81, F3s: 185.00, G3: 196.00, A3: 220.00, B3: 246.94,
+    C4s: 277.18, D4: 293.66, E4: 329.63, F4s: 369.99, G4: 392.00, A4: 440.00, B4: 493.88,
+    C5s: 554.37, D5: 587.33, E5: 659.25, F5s: 739.99, G5: 783.99, A5: 880.00, B5: 987.77,
+    D6: 1174.66,
+  };
+
+  function ensureAudioContext() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.42;
+
+        // Warm subtle stereo-feel echo delay
+        delayNode = audioCtx.createDelay(1.0);
+        delayNode.delayTime.value = 0.34;
+        const fb = audioCtx.createGain();
+        fb.gain.value = 0.26;
+        const lp = audioCtx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2400;
+
+        delayNode.connect(lp);
+        lp.connect(fb);
+        fb.connect(delayNode);
+        lp.connect(masterGain);
+
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function playRhodesNote(freq, dur, vol = 0.14, delaySec = 0) {
+    if (!audioCtx || !soundEnabled) return;
+    const t0 = audioCtx.currentTime + delaySec;
+
+    // Warm fundamental + gentle Rhodes bell tine harmonic
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, t0);
+    osc2.frequency.setValueAtTime(freq * 2.0, t0);
+
+    const g1 = audioCtx.createGain();
+    const g2 = audioCtx.createGain();
+
+    g1.gain.setValueAtTime(0.0001, t0);
+    g1.gain.linearRampToValueAtTime(vol, t0 + 0.018);
+    g1.gain.exponentialRampToValueAtTime(vol * 0.45, t0 + dur * 0.45);
+    g1.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    g2.gain.setValueAtTime(0.0001, t0);
+    g2.gain.linearRampToValueAtTime(vol * 0.24, t0 + 0.008);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.min(0.45, dur * 0.4));
+
+    const lpf = audioCtx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.setValueAtTime(1900, t0);
+
+    osc1.connect(g1);
+    osc2.connect(g2);
+    g1.connect(lpf);
+    g2.connect(lpf);
+    lpf.connect(masterGain);
+    lpf.connect(delayNode);
+
+    osc1.start(t0);
+    osc2.start(t0);
+    osc1.stop(t0 + dur + 0.05);
+    osc2.stop(t0 + dur + 0.05);
+  }
+
+  function playRhodesChord(notes, dur, vol = 0.095) {
+    for (let i = 0; i < notes.length; i++) {
+      const f = NOTE_HZ[notes[i]];
+      if (f) playRhodesNote(f, dur, vol, i * 0.032);
+    }
+  }
+
+  function playStationChime(f1, f2, vol = 0.14) {
+    if (!audioCtx || !soundEnabled) return;
+    const playTone = (freq, offset) => {
+      const t0 = audioCtx.currentTime + offset;
+      const o1 = audioCtx.createOscillator();
+      const o2 = audioCtx.createOscillator();
+      o1.type = 'sine';
+      o2.type = 'sine';
+      o1.frequency.setValueAtTime(freq, t0);
+      o2.frequency.setValueAtTime(freq * 2.756, t0); // warm tubular bell overtone
+
+      const g1 = audioCtx.createGain();
+      const g2 = audioCtx.createGain();
+      g1.gain.setValueAtTime(0.0001, t0);
+      g1.gain.linearRampToValueAtTime(vol, t0 + 0.008);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+
+      g2.gain.setValueAtTime(0.0001, t0);
+      g2.gain.linearRampToValueAtTime(vol * 0.18, t0 + 0.006);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+
+      o1.connect(g1);
+      o2.connect(g2);
+      g1.connect(masterGain);
+      g1.connect(delayNode);
+      g2.connect(masterGain);
+
+      o1.start(t0);
+      o2.start(t0);
+      o1.stop(t0 + 1.55);
+      o2.stop(t0 + 0.48);
+    };
+    playTone(f1, 0);
+    playTone(f2, 0.34);
+  }
+
+  function playRailJointDoubleBeat(vol = 0.16) {
+    if (!audioCtx || !soundEnabled) return;
+    const hit = (offset, fStart, amp) => {
+      const t0 = audioCtx.currentTime + offset;
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(fStart, t0);
+      osc.frequency.exponentialRampToValueAtTime(42, t0 + 0.085);
+
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(amp, t0 + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+
+      const lpf = audioCtx.createBiquadFilter();
+      lpf.type = 'lowpass';
+      lpf.frequency.value = 260;
+
+      osc.connect(lpf);
+      lpf.connect(g);
+      g.connect(masterGain);
+      osc.start(t0);
+      osc.stop(t0 + 0.12);
+    };
+    // Soft iconic railway "da-dum" wheel-over-joint pair
+    hit(0.00, 128, vol);
+    hit(0.16, 102, vol * 0.78);
+  }
+
+  function playFlapClick(vol = 0.05) {
+    if (!audioCtx || !soundEnabled) return;
+    const t0 = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(920, t0);
+    osc.frequency.exponentialRampToValueAtTime(240, t0 + 0.024);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(vol, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
+
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(t0);
+    osc.stop(t0 + 0.03);
+  }
+
+  // Deterministic Score Event Schedule (48.0s timeline synchronized to every Act)
+  const SCORE_EVENTS = (() => {
+    const ev = [];
+    // Act I: Departure Bell, Split-Flap Cascade Clicks, Midnight Rhodes Chords
+    ev.push({ t: 0.45, fn: () => playStationChime(NOTE_HZ.F5s, NOTE_HZ.D5, 0.13) });
+    ev.push({ t: 0.90, fn: () => playRhodesChord(['B2', 'F3s', 'A3', 'C4s', 'D4'], 3.4, 0.085) });
+    for (let ft = 1.45; ft <= 3.30; ft += 0.16) {
+      ev.push({ t: Number(ft.toFixed(2)), fn: () => playFlapClick(0.045) });
+    }
+    ev.push({ t: 3.55, fn: () => playStationChime(NOTE_HZ.A5, NOTE_HZ.E5, 0.14) });
+    ev.push({ t: 4.10, fn: () => playRhodesChord(['G2', 'D3', 'F3s', 'A3', 'B3'], 3.8, 0.09) });
+
+    // Act II (8..16s): Sea-Crossing Express Chords + Rail Joint Cadence
+    ev.push({ t: 8.20,  fn: () => playRhodesChord(['D2', 'A2', 'E3', 'F3s', 'A3', 'C4s'], 3.8, 0.09) });
+    ev.push({ t: 12.00, fn: () => playRhodesChord(['A2', 'E3', 'F3s', 'B3', 'C4s'], 3.8, 0.085) });
+    for (let rt = 8.4; rt < 15.6; rt += 0.92) {
+      ev.push({ t: Number(rt.toFixed(2)), fn: () => playRailJointDoubleBeat(0.15) });
+    }
+
+    // Act III (16..24s): Cozy Carriage Rhodes Progression + Soft Rail Cadence
+    ev.push({ t: 16.25, fn: () => playRhodesChord(['E2', 'B2', 'D3', 'F3s', 'G3'], 3.8, 0.085) });
+    ev.push({ t: 20.00, fn: () => playRhodesChord(['B2', 'F3s', 'A3', 'C4s', 'E4'], 3.8, 0.085) });
+    for (let rt = 16.5; rt < 23.5; rt += 0.96) {
+      ev.push({ t: Number(rt.toFixed(2)), fn: () => playRailJointDoubleBeat(0.11) });
+    }
+
+    // Act IV (24..32s): Galactic Transit Map + 5 Ascending Station Illumination Bells!
+    ev.push({ t: 24.20, fn: () => playRhodesChord(['G2', 'D3', 'F3s', 'A3', 'D4'], 3.6, 0.08) });
+    ev.push({ t: 24.95, fn: () => playRhodesNote(NOTE_HZ.D5, 1.4, 0.11) });   // S01 冬至
+    ev.push({ t: 25.70, fn: () => playRhodesNote(NOTE_HZ.E5, 1.4, 0.11) });   // S02 平安夜
+    ev.push({ t: 26.35, fn: () => playRhodesNote(NOTE_HZ.F5s, 1.4, 0.11) });  // S03 微醺凌晨
+    ev.push({ t: 26.95, fn: () => playRhodesNote(NOTE_HZ.A5, 1.5, 0.12) });   // S04 除夕
+    ev.push({ t: 27.45, fn: () => playStationChime(NOTE_HZ.A5, NOTE_HZ.D6, 0.12) }); // S05 2027 黎明站
+    ev.push({ t: 28.20, fn: () => playRhodesChord(['A2', 'E3', 'G3', 'B3', 'D4'], 3.8, 0.085) });
+    for (let rt = 24.6; rt < 31.4; rt += 0.92) {
+      ev.push({ t: Number(rt.toFixed(2)), fn: () => playRailJointDoubleBeat(0.10) });
+    }
+
+    // Act V (32..40s): Snowfield Dawn Crossing — Uplifting Resolution as Barrier Rises
+    ev.push({ t: 32.30, fn: () => playRhodesChord(['G2', 'D3', 'A3', 'B3', 'F4s'], 3.6, 0.095) });
+    ev.push({ t: 33.40, fn: () => playStationChime(NOTE_HZ.E5, NOTE_HZ.A5, 0.11) });
+    ev.push({ t: 36.00, fn: () => playRhodesChord(['D2', 'A2', 'D3', 'F3s', 'A3', 'E4'], 4.0, 0.10) });
+    ev.push({ t: 32.80, fn: () => playRailJointDoubleBeat(0.09) });
+    ev.push({ t: 33.90, fn: () => playRailJointDoubleBeat(0.07) });
+
+    // Act VI (40..48s): Archival Ticket Finale — Warm Arrival Chime & Timeless Dmaj9 Resolve
+    ev.push({ t: 40.30, fn: () => playRhodesChord(['D2', 'A2', 'E3', 'F3s', 'A3', 'C4s', 'D4'], 6.4, 0.095) });
+    ev.push({ t: 41.40, fn: () => playFlapClick(0.06) }); // Conductor's ticket punch!
+    ev.push({ t: 42.10, fn: () => playStationChime(NOTE_HZ.F5s, NOTE_HZ.D5, 0.14) }); // Arrival stamp bell!
+    ev.push({ t: 44.20, fn: () => playRhodesNote(NOTE_HZ.A5, 3.2, 0.08) });
+
+    return ev.sort((a, b) => a.t - b.t);
+  })();
+
+  function processAudioWindow(prevSec, currSec) {
+    if (!soundEnabled || currSec <= prevSec) return;
+    for (let i = 0; i < SCORE_EVENTS.length; i++) {
+      const e = SCORE_EVENTS[i];
+      if (e.t > prevSec && e.t <= currSec) {
+        e.fn();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 14. PLAYBACK ENGINE, HUD & PUBLIC CONTRACT API
+  // =========================================================================
+  const btnPlay = document.getElementById('btn-play');
+  const btnReplay = document.getElementById('btn-replay');
+  const btnSound = document.getElementById('btn-sound');
+  const soundHint = document.getElementById('sound-hint');
+  const actLabel = document.getElementById('act-label');
+  const timeLabel = document.getElementById('time-label');
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressFill = document.getElementById('progress-fill');
+
+  // Build act boundary ticks on the 3px progress rail
+  for (let i = 1; i < ACTS.length; i++) {
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = `${(ACTS[i].t / DURATION) * 100}%`;
+    progressWrap.appendChild(tick);
+  }
+
+  let currentSec = 0;
+  let isPlaying = false;
+  let rafId = null;
+  let lastPerfMs = null;
+  let idleTimer = null;
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function updateHUD(sec, actIdx) {
+    actLabel.textContent = ACTS[actIdx].name;
+    timeLabel.textContent = `${formatMMSS(sec)} / 00:48`;
+    progressFill.style.width = `${(sec / DURATION) * 100}%`;
+    btnPlay.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = soundEnabled ? 'SOUND: ON' : 'SOUND: OFF';
+    // Light ivory bottom acts (Act V snowfield & Act VI archival ivory paper)
+    document.body.classList.toggle('hud-light', sec >= 32.0);
+  }
+
+  function bumpHudActivity() {
+    if (document.body.classList.contains('clean-mode')) return;
+    document.body.classList.remove('static-seek');
+    document.body.classList.remove('hud-idle');
+    document.body.classList.add('hud-active');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      document.body.classList.remove('hud-active');
+      if (isPlaying) document.body.classList.add('hud-idle');
+    }, 2400);
+  }
+
+  function tick(nowMs) {
+    if (!isPlaying) return;
+    if (lastPerfMs === null) lastPerfMs = nowMs;
+    const dt = Math.min(0.1, Math.max(0, (nowMs - lastPerfMs) / 1000));
+    lastPerfMs = nowMs;
+
+    const prev = currentSec;
+    currentSec = Math.min(DURATION, currentSec + dt);
+    processAudioWindow(prev, currentSec);
+    renderAt(currentSec);
+
+    if (currentSec >= DURATION) {
+      isPlaying = false;
+      updateHUD(currentSec, getActIndex(currentSec));
+      document.body.classList.remove('hud-idle');
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function setSound(enable) {
+    if (enable) {
+      if (!ensureAudioContext()) return;
+      soundEnabled = true;
+      soundHint.classList.add('hidden');
+    } else {
+      soundEnabled = false;
+    }
+    updateHUD(currentSec, getActIndex(currentSec));
+  }
+
+  window.__seek = function (sec) {
+    const clamped = clamp(Number(sec) || 0, 0, DURATION);
+    isPlaying = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastPerfMs = null;
+    currentSec = clamped;
+    renderAt(currentSec);
+  };
+
+  window.__play = function () {
+    if (currentSec >= DURATION) currentSec = 0;
+    if (isPlaying) return;
+    isPlaying = true;
+    lastPerfMs = null;
+    updateHUD(currentSec, getActIndex(currentSec));
+    bumpHudActivity();
+    rafId = requestAnimationFrame(tick);
+  };
+
+  window.__pause = function () {
+    isPlaying = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastPerfMs = null;
+    updateHUD(currentSec, getActIndex(currentSec));
+    document.body.classList.remove('hud-idle');
+  };
+
+  window.renderAt = renderAt;
+
+  // UI Listeners
+  btnPlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isPlaying) window.__pause();
+    else window.__play();
+  });
+
+  btnReplay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.__seek(0);
+    window.__play();
+  });
+
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSound(!soundEnabled);
+  });
+
+  soundHint.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSound(true);
+    if (!isPlaying && currentSec < DURATION) window.__play();
+  });
+
+  progressWrap.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const rect = progressWrap.getBoundingClientRect();
+    const ratio = clamp01((e.clientX - rect.left) / rect.width);
+    const wasPlaying = isPlaying;
+    window.__seek(ratio * DURATION);
+    if (wasPlaying) window.__play();
+  });
+
+  canvas.addEventListener('click', () => {
+    bumpHudActivity();
+    if (!soundEnabled) setSound(true);
+    else if (isPlaying) window.__pause();
+    else window.__play();
+  });
+
+  window.addEventListener('mousemove', bumpHudActivity);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (isPlaying) window.__pause();
+      else window.__play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      setSound(!soundEnabled);
+    } else if (e.key === 'r' || e.key === 'R') {
+      window.__seek(0);
+      window.__play();
+    } else if (e.key === 'ArrowRight') {
+      window.__seek(currentSec + 2);
+    } else if (e.key === 'ArrowLeft') {
+      window.__seek(currentSec - 2);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderAt(currentSec);
+  });
+
+  // =========================================================================
+  // 15. INITIALIZATION (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  function init() {
+    initPaperTexture();
+    resizeCanvas();
+
+    const params = new URLSearchParams(window.location.search);
+    const cleanParam = params.get('clean');
+    const tParam = params.get('t');
+    const autoplayParam = params.get('autoplay');
+
+    if (cleanParam === '1' || cleanParam === 'true') {
+      document.body.classList.add('clean-mode');
+    }
+
+    if (tParam !== null && tParam !== '' && !isNaN(Number(tParam))) {
+      document.body.classList.add('static-seek');
+      soundHint.classList.add('hidden');
+      window.__seek(Number(tParam));
+      return;
+    }
+
+    if (autoplayParam === '0') {
+      window.__seek(0);
+      return;
+    }
+
+    window.__seek(0);
+    window.__play();
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    init();
+    document.fonts.ready.then(() => renderAt(currentSec));
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

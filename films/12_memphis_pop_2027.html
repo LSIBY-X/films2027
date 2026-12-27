@@ -1,0 +1,3503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>冬日棕榈 · 2027 孟菲斯波普 — MEMPHIS WINTER POP 2027</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #faf7f0;
+    color: #141418;
+    font-family: "Helvetica Neue", "Arial", "Microsoft YaHei", "PingFang SC", sans-serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* Minimalist Top-Right Sound Prompt (Hidden on ?t= and ?clean=1) */
+  #sound-hint {
+    position: fixed;
+    top: 16px;
+    right: 22px;
+    z-index: 20;
+    font-family: "Consolas", "SF Mono", "Courier New", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #141418;
+    background: #ffca3a;
+    border: 2px solid #141418;
+    box-shadow: 3px 3px 0 #141418;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: opacity 0.35s ease, transform 0.2s ease;
+    pointer-events: auto;
+  }
+  #sound-hint:hover {
+    background: #ff595e;
+    color: #faf7f0;
+    transform: translate(-1px, -1px);
+  }
+  #sound-hint.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Ultra-slim 3px Film Timeline & Single-Line Hover Controls */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  #hud-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 20px 5px 20px;
+    font-family: "Consolas", "SF Mono", "Helvetica Neue", "Microsoft YaHei", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #141418;
+    background: rgba(250, 247, 240, 0.9);
+    border-top: 1px solid rgba(20, 20, 24, 0.18);
+    opacity: 0.92;
+    transition: opacity 0.35s ease, color 0.25s ease, background 0.25s ease;
+    pointer-events: auto;
+  }
+  body.hud-idle #hud-bar {
+    opacity: 0.0;
+  }
+  #hud:hover #hud-bar,
+  body.hud-active #hud-bar {
+    opacity: 0.96;
+  }
+  body.hud-dark-bg #hud-bar {
+    color: #faf7f0;
+    background: rgba(8, 36, 71, 0.88);
+    border-top-color: rgba(250, 247, 240, 0.2);
+  }
+  body.hud-dark-bg #hud-bar button {
+    color: #faf7f0;
+  }
+  body.hud-dark-bg #hud-bar button:hover {
+    color: #ffca3a;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  #hud-bar button {
+    appearance: none;
+    background: none;
+    border: none;
+    color: #141418;
+    font: inherit;
+    letter-spacing: 0.14em;
+    cursor: pointer;
+    padding: 2px 0;
+  }
+  #hud-bar button:hover {
+    color: #ff595e;
+  }
+  #act-label {
+    color: #1a6fb5;
+    font-weight: 700;
+  }
+  body.hud-dark-bg #act-label {
+    color: #2ec4b6;
+  }
+
+  #progress-wrap {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(20, 20, 24, 0.2);
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  body.hud-dark-bg #progress-wrap {
+    background: rgba(250, 247, 240, 0.22);
+  }
+  #progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #ff595e;
+  }
+  .act-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #141418;
+    pointer-events: none;
+  }
+  body.hud-dark-bg .act-tick {
+    background: #faf7f0;
+  }
+
+  /* Strict Hide Rules for ?t= and ?clean=1 */
+  body.static-seek #sound-hint {
+    display: none !important;
+  }
+  body.static-seek #hud-bar {
+    display: none !important;
+  }
+  body.clean-mode #hud,
+  body.clean-mode #sound-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <button id="sound-hint" type="button">CLICK / [M] ENABLE CITY POP SCORE</button>
+
+  <div id="hud">
+    <div id="hud-bar">
+      <div class="hud-group">
+        <button id="btn-play" type="button">PAUSE</button>
+        <button id="btn-replay" type="button">REPLAY</button>
+        <span id="act-label">ACT I · 索特萨斯 · 建筑积木</span>
+      </div>
+      <div class="hud-group">
+        <span id="time-label">00:00 / 00:48</span>
+        <button id="btn-sound" type="button">SOUND: OFF</button>
+      </div>
+    </div>
+    <div id="progress-wrap" title="Seek timeline">
+      <div id="progress-fill"></div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 0. CONSTANTS, PALETTE & CONTRACT METADATA
+  // =========================================================================
+  const DURATION = 48.0;
+  window.FILM_DURATION = DURATION;
+
+  const PAL = {
+    cobalt:      '#1a6fb5',
+    cobaltMid:   '#145896',
+    cobaltDeep:  '#0e4178',
+    cobaltNight: '#082447',
+    coral:       '#ff595e',
+    coralDeep:   '#d4353c',
+    mint:        '#2ec4b6',
+    mintLight:   '#80ebe0',
+    mintDeep:    '#189488',
+    yellow:      '#ffca3a',
+    yellowDeep:  '#e5a514',
+    cream:       '#faf7f0',
+    creamDark:   '#ebe4d4',
+    black:       '#141418',
+    skyLight:    '#57a9e6',
+    pinkPop:     '#ff8fa3'
+  };
+
+  const ACTS = [
+    { t: 0.0,  end: 8.0,  id: 'act1', name: 'ACT I · 索特萨斯 · 建筑积木' },
+    { t: 8.0,  end: 16.0, id: 'act2', name: 'ACT II · 永井博 · 冬日泳池夜色' },
+    { t: 16.0, end: 24.0, id: 'act3', name: 'ACT III · 1980s 黑胶电台封面' },
+    { t: 24.0, end: 32.0, id: 'act4', name: 'ACT IV · 孟菲斯几何狂欢' },
+    { t: 32.0, end: 40.0, id: 'act5', name: 'ACT V · 霓虹海岸日出（硬边平涂）' },
+    { t: 40.0, end: 48.0, id: 'act6', name: 'ACT VI · 假日波普终帧海报' }
+  ];
+
+  window.__meta = {
+    id: '12_memphis_pop_2027',
+    title: '冬日棕榈 · 2027 孟菲斯波普',
+    englishTitle: 'MEMPHIS WINTER POP 2027',
+    style: 'Memphis Milano (Ettore Sottsass 1981) × Hiroshi Nagai 1980s City Pop',
+    duration: DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  const FONT_DISPLAY = '"Arial Black", "Helvetica Neue", "Impact", "Microsoft YaHei", "PingFang SC", sans-serif';
+  const FONT_SANS    = '"Helvetica Neue", "Arial", "Microsoft YaHei", "PingFang SC", sans-serif';
+  const FONT_MONO    = '"Consolas", "SF Mono", "Courier New", monospace';
+
+  // =========================================================================
+  // 1. DETERMINISTIC MATH, EASINGS & HASHING (ZERO Math.random!)
+  // =========================================================================
+  const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+  const clamp01 = (v) => v < 0 ? 0 : (v > 1 ? 1 : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp01((v - a) / (b - a));
+  const seg = (t, t0, t1) => clamp01((t - t0) / (t1 - t0));
+
+  const easeOutExpo = (x) => x >= 1 ? 1 : 1 - Math.pow(2, -10 * x);
+  const easeOutQuint = (x) => 1 - Math.pow(1 - x, 5);
+  const easeOutQuart = (x) => 1 - Math.pow(1 - x, 4);
+  const easeInOutQuart = (x) => x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  const easeInOutCubic = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const easeOutBack = (x) => {
+    const c1 = 1.42;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+  const easeInExpo = (x) => x <= 0 ? 0 : Math.pow(2, 10 * x - 10);
+
+  function hash1(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  // =========================================================================
+  // 2. CANVAS SETUP & STAGE METRICS
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let W = 1440;
+  let H = 900;
+  let DPR = 1;
+
+  // Virtual 1440x900 centered coordinate transform so every composition stays
+  // razor-balanced at 1440x900 AND 1920x1080 while backgrounds bleed full-screen
+  let S = 1;
+  let OX = 0;
+  let OY = 0;
+
+  function resizeCanvas() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth || 1440;
+    H = window.innerHeight || 900;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+
+    S = Math.min(W / 1440, H / 900);
+    OX = (W - 1440 * S) * 0.5;
+    OY = (H - 900 * S) * 0.5;
+  }
+
+  // =========================================================================
+  // 3. HARD-EDGE MEMPHIS & NAGAI VECTOR GRAPHICS PRIMITIVES (ZERO BLUR!)
+  // =========================================================================
+
+  function fillRectCrisp(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  }
+
+  function drawCheckerRect(x, y, w, h, cell, c1, c2, strokeColor, strokeW) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = c1;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = c2;
+    const cols = Math.ceil(w / cell) + 1;
+    const rows = Math.ceil(h / cell) + 1;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if ((r + c) % 2 === 0) {
+          ctx.fillRect(x + c * cell, y + r * cell, cell, cell);
+        }
+      }
+    }
+    ctx.restore();
+    if (strokeColor) {
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = strokeW || 3;
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
+  function drawDiagonalStripesClipped(clipFn, x, y, w, h, stripeW, bg, fg, angleDeg, offset) {
+    ctx.save();
+    clipFn();
+    ctx.clip();
+    ctx.fillStyle = bg;
+    ctx.fillRect(x - 10, y - 10, w + 20, h + 20);
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.5;
+    const diag = Math.hypot(w, h) + stripeW * 4;
+    ctx.translate(cx, cy);
+    ctx.rotate((angleDeg || 45) * Math.PI / 180);
+    ctx.fillStyle = fg;
+    const period = stripeW * 2;
+    const shift = ((offset || 0) % period + period) % period;
+    for (let px = -diag * 0.5 - period + shift; px < diag * 0.5 + period; px += period) {
+      ctx.fillRect(px, -diag * 0.5, stripeW, diag);
+    }
+    ctx.restore();
+  }
+
+  function drawStripedCircle(cx, cy, r, stripeW, bg, fg, angleDeg, strokeColor, strokeW, offset) {
+    drawDiagonalStripesClipped(() => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    }, cx - r, cy - r, r * 2, r * 2, stripeW, bg, fg, angleDeg, offset);
+    if (strokeColor) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = strokeW || 4;
+      ctx.stroke();
+    }
+  }
+
+  // Crisp extruded 3D hard-edge box (Memphis architectural block)
+  function drawExtrudedBlock(x, y, w, h, dx, dy, frontCol, sideCol, topCol, strokeCol, strokeW) {
+    const sw = strokeW !== undefined ? strokeW : 3.5;
+    ctx.save();
+    // Side face (right if dx > 0, left if dx < 0)
+    if (dx !== 0) {
+      const sx = dx > 0 ? x + w : x;
+      ctx.beginPath();
+      ctx.moveTo(sx, y);
+      ctx.lineTo(sx + dx, y + dy);
+      ctx.lineTo(sx + dx, y + h + dy);
+      ctx.lineTo(sx, y + h);
+      ctx.closePath();
+      ctx.fillStyle = sideCol;
+      ctx.fill();
+      if (strokeCol) {
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = sw;
+        ctx.lineJoin = 'miter';
+        ctx.stroke();
+      }
+    }
+    // Top or bottom face
+    if (dy !== 0) {
+      const sy = dy < 0 ? y : y + h;
+      ctx.beginPath();
+      ctx.moveTo(x, sy);
+      ctx.lineTo(x + dx, sy + dy);
+      ctx.lineTo(x + w + dx, sy + dy);
+      ctx.lineTo(x + w, sy);
+      ctx.closePath();
+      ctx.fillStyle = topCol;
+      ctx.fill();
+      if (strokeCol) {
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = sw;
+        ctx.lineJoin = 'miter';
+        ctx.stroke();
+      }
+    }
+    // Front face
+    ctx.fillStyle = frontCol;
+    ctx.fillRect(x, y, w, h);
+    if (strokeCol) {
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = sw;
+      ctx.strokeRect(x, y, w, h);
+    }
+    ctx.restore();
+  }
+
+  // Crisp Memphis zigzag / sawtooth ribbon
+  function drawZigzagRibbon(x0, y0, count, segW, amp, thickness, fillCol, strokeCol, phaseShift) {
+    ctx.save();
+    const ptsTop = [];
+    const ptsBot = [];
+    const shift = phaseShift || 0;
+    for (let i = 0; i <= count; i++) {
+      const px = x0 + i * segW;
+      const py = y0 + (i % 2 === 0 ? -amp : amp) * Math.cos(shift * 0 + 0);
+      ptsTop.push([px, py - thickness * 0.5]);
+      ptsBot.push([px, py + thickness * 0.5]);
+    }
+    ctx.beginPath();
+    ctx.moveTo(ptsTop[0][0], ptsTop[0][1]);
+    for (let i = 1; i < ptsTop.length; i++) ctx.lineTo(ptsTop[i][0], ptsTop[i][1]);
+    for (let i = ptsBot.length - 1; i >= 0; i--) ctx.lineTo(ptsBot[i][0], ptsBot[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    if (strokeCol) {
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 3.5;
+      ctx.lineJoin = 'miter';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Crisp stepped-sine wave line (Sottsass squiggle)
+  function drawMemphisSquiggle(x, y, length, amp, freq, phase, strokeW, color, shadowCol) {
+    ctx.save();
+    const drawCurve = (ox, oy, col) => {
+      ctx.beginPath();
+      const steps = 64;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const px = x + u * length + ox;
+        const py = y + Math.sin(u * Math.PI * 2 * freq + phase) * amp + oy;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.strokeStyle = col;
+      ctx.lineWidth = strokeW;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    };
+    if (shadowCol) drawCurve(5, 5, shadowCol);
+    drawCurve(0, 0, color);
+    ctx.restore();
+  }
+
+  // Crisp 3D hard-shadow / extruded graphic text
+  function drawPopText(text, x, y, opts) {
+    const {
+      font,
+      fill = PAL.black,
+      stroke = null,
+      strokeW = 4,
+      shadowCol = PAL.black,
+      shadowX = 6,
+      shadowY = 6,
+      extrudeSteps = 0,
+      extrudeCol = PAL.black,
+      align = 'left',
+      baseline = 'alphabetic'
+    } = opts;
+    ctx.save();
+    ctx.font = font;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+
+    if (extrudeSteps > 0) {
+      ctx.fillStyle = extrudeCol;
+      for (let i = extrudeSteps; i >= 1; i--) {
+        const rx = (shadowX / extrudeSteps) * i;
+        const ry = (shadowY / extrudeSteps) * i;
+        ctx.fillText(text, x + rx, y + ry);
+      }
+    } else if (shadowCol && (shadowX || shadowY)) {
+      ctx.fillStyle = shadowCol;
+      ctx.fillText(text, x + shadowX, y + shadowY);
+    }
+
+    if (stroke) {
+      ctx.lineWidth = strokeW;
+      ctx.strokeStyle = stroke;
+      ctx.lineJoin = 'round';
+      ctx.strokeText(text, x, y);
+    }
+    ctx.fillStyle = fill;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  // Crisp 4-point diamond star (zero radial glow)
+  function drawDiamondStar(cx, cy, r, color) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r);
+    ctx.lineTo(cx + r * 0.28, cy - r * 0.28);
+    ctx.lineTo(cx + r, cy);
+    ctx.lineTo(cx + r * 0.28, cy + r * 0.28);
+    ctx.lineTo(cx, cy + r);
+    ctx.lineTo(cx - r * 0.28, cy + r * 0.28);
+    ctx.lineTo(cx - r, cy);
+    ctx.lineTo(cx - r * 0.28, cy - r * 0.28);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Crisp Hiroshi Nagai geometric palm tree silhouette
+  function drawNagaiPalm(baseX, baseY, topX, topY, ctrlX, ctrlY, trunkBaseW, trunkTopW, scale, swayRad, color, rimColor) {
+    ctx.save();
+    // Draw curved tapering trunk
+    const steps = 18;
+    const leftPts = [];
+    const rightPts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const sx = mt * mt * baseX + 2 * mt * t * ctrlX + t * t * (topX + Math.sin(swayRad) * 14 * t);
+      const sy = mt * mt * baseY + 2 * mt * t * ctrlY + t * t * topY;
+      // Tangent
+      const tx = 2 * mt * (ctrlX - baseX) + 2 * t * (topX - ctrlX);
+      const ty = 2 * mt * (ctrlY - baseY) + 2 * t * (topY - ctrlY);
+      const len = Math.hypot(tx, ty) || 1;
+      const nx = -ty / len;
+      const ny = tx / len;
+      const halfW = lerp(trunkBaseW, trunkTopW, t) * 0.5;
+      leftPts.push([sx + nx * halfW, sy + ny * halfW]);
+      rightPts.push([sx - nx * halfW, sy - ny * halfW]);
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(leftPts[0][0], leftPts[0][1]);
+    for (let i = 1; i <= steps; i++) ctx.lineTo(leftPts[i][0], leftPts[i][1]);
+    for (let i = steps; i >= 0; i--) ctx.lineTo(rightPts[i][0], rightPts[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    // Subtle crisp moon-lit architectural rim highlight on right trunk edge
+    if (rimColor) {
+      ctx.beginPath();
+      ctx.moveTo(rightPts[2][0], rightPts[2][1]);
+      for (let i = 3; i <= steps; i++) ctx.lineTo(rightPts[i][0], rightPts[i][1]);
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    }
+
+    // Crown origin
+    const cx = topX + Math.sin(swayRad) * 14;
+    const cy = topY;
+
+    // 9 sculptural flat-painted geometric palm fronds with notched leaflets
+    const fronds = [
+      { ang: -2.65, len: 185, droop: 0.55, flip: -1 },
+      { ang: -2.18, len: 215, droop: 0.42, flip: -1 },
+      { ang: -1.72, len: 175, droop: 0.25, flip: -1 },
+      { ang: -1.28, len: 165, droop: 0.22, flip: 1 },
+      { ang: -0.78, len: 225, droop: 0.40, flip: 1 },
+      { ang: -0.32, len: 210, droop: 0.55, flip: 1 },
+      { ang:  0.14, len: 175, droop: 0.68, flip: 1 },
+      { ang:  2.75, len: 170, droop: 0.62, flip: -1 },
+      { ang:  2.30, len: 140, droop: 0.72, flip: -1 }
+    ];
+
+    ctx.fillStyle = color;
+    for (let f = 0; f < fronds.length; f++) {
+      const fr = fronds[f];
+      const ang = fr.ang + swayRad * (0.65 + (f % 3) * 0.2);
+      const L = fr.len * scale;
+      const tipX = cx + Math.cos(ang) * L;
+      const tipY = cy + Math.sin(ang) * L + L * fr.droop * 0.48;
+      const midX = (cx + tipX) * 0.5;
+      const midY = (cy + tipY) * 0.5 - L * 0.26;
+
+      // Central frond rib + sculpted sharp hanging palm leaflets
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(midX, midY, tipX, tipY);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(3, 5.5 * scale);
+      ctx.stroke();
+
+      const leafCount = 13;
+      for (let k = 1; k < leafCount; k++) {
+        const u = k / leafCount;
+        const mu = 1 - u;
+        const bx = mu * mu * cx + 2 * mu * u * midX + u * u * tipX;
+        const by = mu * mu * cy + 2 * mu * u * midY + u * u * tipY;
+        const leafLen = Math.sin(u * Math.PI) * 56 * scale;
+        const leafW = Math.max(4.5, 9 * scale * Math.sin(u * Math.PI));
+        // Point leaves downward with outward splay (classic Nagai palm fan)
+        const dirSign = Math.cos(ang) >= 0 ? 1 : -1;
+        const lAng = Math.PI * 0.52 - dirSign * (0.35 - u * 0.45);
+        const lx = bx + Math.cos(lAng) * leafLen;
+        const ly = by + Math.sin(lAng) * leafLen;
+        const perpX = -Math.sin(lAng) * leafW * 0.5;
+        const perpY =  Math.cos(lAng) * leafW * 0.5;
+
+        ctx.beginPath();
+        ctx.moveTo(bx - perpX, by - perpY);
+        ctx.lineTo(lx, ly);
+        ctx.lineTo(bx + perpX, by + perpY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Small crisp coconut cluster silhouette at crown
+    for (let c = 0; c < 3; c++) {
+      ctx.beginPath();
+      ctx.arc(cx + (c - 1) * 9 * scale, cy + 12 * scale + (c === 1 ? 5 * scale : 0), 7.5 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Deterministic Memphis Terrazzo field
+  function drawTerrazzo(x, y, w, h, seed, count) {
+    const colors = [PAL.coral, PAL.cobalt, PAL.mint, PAL.yellow, PAL.black, PAL.pinkPop];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    for (let i = 0; i < count; i++) {
+      const px = x + hash1(seed + i * 7.13) * w;
+      const py = y + hash1(seed + i * 13.71) * h;
+      const sz = 10 + hash1(seed + i * 19.3) * 22;
+      const rot = hash1(seed + i * 29.7) * Math.PI * 2;
+      const col = colors[Math.floor(hash1(seed + i * 41.1) * colors.length)];
+      const kind = Math.floor(hash1(seed + i * 53.9) * 3);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      if (kind === 0) {
+        // Sharp terrazzo triangle
+        ctx.moveTo(0, -sz * 0.65);
+        ctx.lineTo(sz * 0.58, sz * 0.5);
+        ctx.lineTo(-sz * 0.52, sz * 0.38);
+      } else if (kind === 1) {
+        // Irregular 4-sided terrazzo chip
+        ctx.moveTo(-sz * 0.5, -sz * 0.3);
+        ctx.lineTo(sz * 0.35, -sz * 0.52);
+        ctx.lineTo(sz * 0.55, sz * 0.32);
+        ctx.lineTo(-sz * 0.28, sz * 0.48);
+      } else {
+        // Crisp Memphis pill bar
+        ctx.rect(-sz * 0.55, -sz * 0.18, sz * 1.1, sz * 0.36);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // Deterministic Bacterio squiggle wallpaper pattern (Sottsass 1978/1981)
+  function drawBacterioField(x, y, w, h, seed, count, color, alpha) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.globalAlpha = alpha !== undefined ? alpha : 0.25;
+    ctx.strokeStyle = color || PAL.black;
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < count; i++) {
+      const px = x + hash1(seed + i * 11.3) * w;
+      const py = y + hash1(seed + i * 17.9) * h;
+      const rot = hash1(seed + i * 23.1) * Math.PI * 2;
+      const len = 18 + hash1(seed + i * 31.7) * 16;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(-len * 0.5, 0);
+      ctx.bezierCurveTo(-len * 0.2, -len * 0.45, len * 0.2, len * 0.45, len * 0.5, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 4. ACT I (0.0 – 8.0s): 《索特萨斯 · 建筑积木》 SOTTSASS ARCHITECTURAL TOTEM
+  // =========================================================================
+  function renderAct1(t) {
+    // Full-bleed pure cream background
+    fillRectCrisp(0, 0, W, H, PAL.cream);
+
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(S, S);
+
+    // Subtle crisp architectural drafting grid on cream paper
+    ctx.strokeStyle = 'rgba(20, 20, 24, 0.065)';
+    ctx.lineWidth = 1;
+    const gridReveal = easeOutExpo(seg(t, 0.0, 0.7));
+    for (let gx = 60; gx <= 1380; gx += 60) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, 900 * gridReveal);
+      ctx.stroke();
+    }
+    for (let gy = 60; gy <= 840; gy += 60) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(1440 * gridReveal, gy);
+      ctx.stroke();
+    }
+
+    // Layer 1: Bold architectural background color fields
+    // Right-bottom cobalt architectural field block (framed with crisp right margin matching top rule)
+    const fieldP = easeOutExpo(seg(t, 0.15, 1.1));
+    const cobaltW = 574 * fieldP;
+    const cobaltX = 1384 - cobaltW;
+    if (fieldP > 0.05) {
+      fillRectCrisp(cobaltX + 10, 522 + 10, cobaltW, 304, PAL.black);
+      fillRectCrisp(cobaltX, 522, cobaltW, 304, PAL.cobalt);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(cobaltX, 522, cobaltW, 304);
+    }
+
+    // Subtle terrazzo architectural strip behind left monument
+    const tzP = easeOutQuint(seg(t, 0.3, 1.2));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(56, 62, 710 * tzP, 118);
+    ctx.clip();
+    fillRectCrisp(56, 62, 710, 118, PAL.creamDark);
+    drawTerrazzo(56, 62, 710, 118, 101, 46);
+    ctx.restore();
+    if (tzP > 0.05) {
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(56, 62, 710 * tzP, 118);
+    }
+
+    // Top-right micro architectural catalogue index
+    const metaA = easeOutQuint(seg(t, 0.4, 1.1));
+    ctx.save();
+    ctx.globalAlpha = metaA;
+    ctx.fillStyle = PAL.black;
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.textAlign = 'right';
+    ctx.fillText('MEMPHIS MILANO // ETTORE SOTTSASS 1981 HOMAGE', 1384, 72);
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fillText('CAT. NO. MP-2027-01  ·  MILAN 45°27\'N  ×  TOKYO 35°41\'N', 1384, 94);
+    fillRectCrisp(980, 106, 404, 3, PAL.black);
+    ctx.restore();
+
+    // =====================================================================
+    // Layer 2: HERO MEMPHIS ARCHITECTURAL MONUMENT (Left / Center-Left)
+    // =====================================================================
+    const baseCX = 415;
+    const floorY = 786;
+
+    // 2A. Stepped Ziggurat Plinth rising from floor
+    const plinthP = easeOutBack(seg(t, 0.25, 1.05));
+    const plinthDrop = (1 - plinthP) * 140;
+    ctx.save();
+    ctx.translate(0, plinthDrop);
+    // Wide base slab (Black + Coral + Cream steps)
+    drawExtrudedBlock(125, floorY - 38, 580, 38, 16, -12, PAL.black, '#2d2d36', '#393944', PAL.black, 3.5);
+    drawExtrudedBlock(168, floorY - 78, 494, 40, 14, -10, PAL.coral, PAL.coralDeep, '#ff8084', PAL.black, 3.5);
+    drawExtrudedBlock(218, floorY - 110, 394, 32, 12, -9, PAL.cream, PAL.creamDark, '#ffffff', PAL.black, 3.5);
+    ctx.restore();
+
+    // 2B. Twin Checkerboard Architectural Pillars (Left & Right of Mint Arch)
+    const colLP = easeOutBack(seg(t, 0.65, 1.55));
+    const colRP = easeOutBack(seg(t, 0.85, 1.75));
+    const colBaseY = floorY - 110;
+    const colH = 385;
+
+    // Left Checkerboard Column
+    if (colLP > 0.01) {
+      const hL = colH * colLP;
+      const yL = colBaseY - hL;
+      // Solid 3D black shadow side
+      ctx.fillStyle = PAL.black;
+      ctx.beginPath();
+      ctx.moveTo(222, yL);
+      ctx.lineTo(238, yL - 12);
+      ctx.lineTo(238, colBaseY - 12);
+      ctx.lineTo(222, colBaseY);
+      ctx.closePath();
+      ctx.fill();
+      drawCheckerRect(156, yL, 66, hL, 22, PAL.cream, PAL.black, PAL.black, 4);
+      // Yellow cylindrical capital + coral sphere finial on left column
+      if (colLP > 0.72) {
+        const capP = easeOutBack(seg(t, 1.25, 1.85));
+        drawExtrudedBlock(146, yL - 28 * capP, 86, 28 * capP, 14, -10, PAL.yellow, PAL.yellowDeep, '#ffe082', PAL.black, 3.5);
+        ctx.beginPath();
+        ctx.arc(189, yL - 28 * capP - 26 * capP, 26 * capP, 0, Math.PI * 2);
+        ctx.fillStyle = PAL.coral;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = PAL.black;
+        ctx.stroke();
+      }
+    }
+
+    // Right Checkerboard Column
+    if (colRP > 0.01) {
+      const hR = (colH - 35) * colRP;
+      const yR = colBaseY - hR;
+      ctx.fillStyle = PAL.black;
+      ctx.beginPath();
+      ctx.moveTo(674, yR);
+      ctx.lineTo(690, yR - 12);
+      ctx.lineTo(690, colBaseY - 12);
+      ctx.lineTo(674, colBaseY);
+      ctx.closePath();
+      ctx.fill();
+      drawCheckerRect(608, yR, 66, hR, 22, PAL.cream, PAL.black, PAL.black, 4);
+      // Cobalt triangle pediment on right column
+      if (colRP > 0.72) {
+        const capP = easeOutBack(seg(t, 1.45, 2.05));
+        ctx.save();
+        ctx.translate(641, yR);
+        ctx.scale(capP, capP);
+        ctx.beginPath();
+        ctx.moveTo(-44, 0);
+        ctx.lineTo(44, 0);
+        ctx.lineTo(0, -68);
+        ctx.closePath();
+        ctx.fillStyle = PAL.cobalt;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = PAL.black;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 2C. Mint-Green Stepped Ziggurat Archway (薄荷绿阶梯拱门 — Centerpiece)
+    const archP = easeOutBack(seg(t, 0.95, 1.95));
+    if (archP > 0.01) {
+      ctx.save();
+      ctx.translate(baseCX, colBaseY);
+      ctx.scale(archP, archP);
+      ctx.translate(-baseCX, -colBaseY);
+
+      // Stepped outer ziggurat silhouette with hard black drop-shadow
+      const drawSteppedArch = (ox, oy, fill, stroke) => {
+        ctx.beginPath();
+        ctx.moveTo(246 + ox, colBaseY + oy);
+        ctx.lineTo(246 + ox, 470 + oy);
+        ctx.lineTo(276 + ox, 470 + oy);
+        ctx.lineTo(276 + ox, 434 + oy);
+        ctx.lineTo(308 + ox, 434 + oy);
+        ctx.lineTo(308 + ox, 398 + oy);
+        ctx.lineTo(342 + ox, 398 + oy);
+        ctx.lineTo(342 + ox, 366 + oy);
+        ctx.lineTo(488 + ox, 366 + oy);
+        ctx.lineTo(488 + ox, 398 + oy);
+        ctx.lineTo(522 + ox, 398 + oy);
+        ctx.lineTo(522 + ox, 434 + oy);
+        ctx.lineTo(554 + ox, 434 + oy);
+        ctx.lineTo(554 + ox, 470 + oy);
+        ctx.lineTo(584 + ox, 470 + oy);
+        ctx.lineTo(584 + ox, colBaseY + oy);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 4;
+          ctx.lineJoin = 'miter';
+          ctx.stroke();
+        }
+      };
+
+      // Extruded dark mint depth plane
+      drawSteppedArch(16, -12, PAL.mintDeep, PAL.black);
+      // Front bright mint arch body
+      drawSteppedArch(0, 0, PAL.mint, PAL.black);
+
+      // Inner semicircular Cobalt portal cutout inside the Mint Arch
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(318, colBaseY);
+      ctx.lineTo(318, 520);
+      ctx.arc(baseCX, 520, 97, Math.PI, 0, false);
+      ctx.lineTo(512, colBaseY);
+      ctx.closePath();
+      ctx.fillStyle = PAL.cobalt;
+      ctx.fill();
+      ctx.clip();
+
+      // Inside portal: crisp Nagai preview sky stripes & golden half-disc!
+      fillRectCrisp(318, 576, 194, 18, PAL.mintLight);
+      fillRectCrisp(318, 594, 194, 82, PAL.cobaltDeep);
+      ctx.beginPath();
+      ctx.arc(baseCX, 576, 48, Math.PI, 0, false);
+      ctx.fillStyle = PAL.yellow;
+      ctx.fill();
+      // Crisp horizontal white portal water dashes
+      fillRectCrisp(372, 612, 86, 5, PAL.cream);
+      fillRectCrisp(388, 628, 54, 4, PAL.mintLight);
+      fillRectCrisp(400, 642, 30, 4, PAL.yellow);
+      ctx.restore();
+
+      // Inner arch thick outline + recessed shadow inner rim
+      ctx.beginPath();
+      ctx.moveTo(318, colBaseY);
+      ctx.lineTo(318, 520);
+      ctx.arc(baseCX, 520, 97, Math.PI, 0, false);
+      ctx.lineTo(512, colBaseY);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+
+      // Cantilevered Carlton-style diagonal geometric arms (Sottsass 1981 signature!)
+      ctx.save();
+      ctx.translate(baseCX, 366);
+      // Left tilted coral beam
+      ctx.save();
+      ctx.rotate(-0.56);
+      drawExtrudedBlock(-165, -24, 165, 24, 8, -8, PAL.coral, PAL.coralDeep, '#ff8589', PAL.black, 3.5);
+      ctx.restore();
+      // Right tilted yellow beam
+      ctx.save();
+      ctx.rotate(0.56);
+      drawExtrudedBlock(0, -24, 165, 24, 8, -8, PAL.yellow, PAL.yellowDeep, '#ffe082', PAL.black, 3.5);
+      ctx.restore();
+      // Center keystone cap
+      drawExtrudedBlock(-38, -42, 76, 42, 10, -8, PAL.cream, PAL.creamDark, '#ffffff', PAL.black, 3.5);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    // 2D. Yellow Diagonal-Striped Medallion Disc (明黄斜条圆盘) — Hero floating accent top-center
+    const discP = easeOutBack(seg(t, 1.3, 2.2));
+    if (discP > 0.01) {
+      const discX = 415;
+      const discY = 232;
+      const discR = 96 * discP;
+      const rotDrift = clamp01((t - 2.2) / 5.2) * 32; // Smooth deliberate rotation during hold
+
+      // Solid coral offset backing disc
+      ctx.beginPath();
+      ctx.arc(discX + 14 * discP, discY + 12 * discP, discR, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.coral;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+
+      // Main yellow + black diagonal striped disc
+      drawStripedCircle(discX, discY, discR, 14, PAL.yellow, PAL.black, -42 + rotDrift, PAL.black, 4.5, 0);
+
+      // Crisp inner white bullseye core
+      ctx.beginPath();
+      ctx.arc(discX, discY, 24 * discP, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.cream;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+    }
+
+    // 2E. Coral-Red Zigzag Wave Ribbon (珊瑚红波浪折线) slicing dynamically across foreground
+    const zigP = easeOutExpo(seg(t, 1.75, 2.65));
+    if (zigP > 0.01) {
+      const gentleSlide = Math.sin(clamp01((t - 2.6) / 5.0) * Math.PI) * 14;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(86, 620, 650 * zigP, 160);
+      ctx.clip();
+      // Hard black drop shadow zigzag
+      drawZigzagRibbon(102 + gentleSlide + 8, 694 + 8, 12, 48, 22, 18, PAL.black, null, 0);
+      // Vivid coral foreground zigzag
+      drawZigzagRibbon(102 + gentleSlide, 694, 12, 48, 22, 18, PAL.coral, PAL.black, 0);
+      ctx.restore();
+
+      // Upper-right clean Memphis squiggle floating freely in open cream space (zero clip!)
+      ctx.save();
+      ctx.globalAlpha = zigP;
+      drawMemphisSquiggle(590, 240 + gentleSlide * 0.3, 152, 13, 3, (t - 2.0) * 0.7, 9, PAL.mint, PAL.black);
+      ctx.restore();
+    }
+
+    // =====================================================================
+    // Layer 3: MONUMENTAL ARCHITECTURAL TYPOGRAPHY ("MEMPHIS // 2027") — Right Side
+    // =====================================================================
+    const txt1P = easeOutExpo(seg(t, 2.05, 2.85));
+    const txt2P = easeOutBack(seg(t, 2.45, 3.25));
+    const txt3P = easeOutQuint(seg(t, 2.85, 3.55));
+
+    // Giant "MEMPHIS" with hard 3D extrusion
+    ctx.save();
+    ctx.globalAlpha = clamp01(txt1P * 1.4);
+    const tx1 = lerp(1460, 815, txt1P);
+    drawPopText('MEMPHIS', tx1, 286, {
+      font: `900 106px ${FONT_DISPLAY}`,
+      fill: PAL.black,
+      shadowCol: PAL.mint,
+      extrudeSteps: 8,
+      extrudeCol: PAL.mint,
+      shadowX: 8,
+      shadowY: 8
+    });
+    ctx.restore();
+
+    // Giant "// 2027" in Coral + Yellow extrusion + Black outline
+    ctx.save();
+    ctx.globalAlpha = clamp01(txt2P * 1.4);
+    const ty2 = lerp(475, 434, txt2P);
+    drawPopText('// 2027', 815, ty2, {
+      font: `900 134px ${FONT_DISPLAY}`,
+      fill: PAL.coral,
+      stroke: PAL.black,
+      strokeW: 6,
+      extrudeSteps: 10,
+      extrudeCol: PAL.black,
+      shadowX: 11,
+      shadowY: 11
+    });
+    ctx.restore();
+
+    // Crisp Subtitle Banner inside the Cobalt Right Block
+    ctx.save();
+    ctx.globalAlpha = txt3P;
+    const subY = lerp(572, 550, txt3P);
+    // Yellow graphic pill/bar tag
+    drawExtrudedBlock(840, subY, 510, 54, 8, 8, PAL.yellow, PAL.black, PAL.black, PAL.black, 3.5);
+    ctx.fillStyle = PAL.black;
+    ctx.font = `900 26px ${FONT_SANS}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('冬日棕榈 · 建筑波普贺岁展', 866, subY + 28);
+
+    // Architectural exhibition notes + 5-color swatch legend in cobalt block
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 13px ${FONT_MONO}`;
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText('ACT I  //  SOTTSASS ARCHITECTURAL TOTEM', 840, 654);
+    ctx.fillStyle = PAL.mintLight;
+    ctx.fillText('HARD-EDGE FLAT VECTOR  ·  ZERO BLUR  ·  48.0S FILM', 840, 678);
+
+    // 5-Color Official Palette Swatch Chips
+    const swatches = [
+      { c: PAL.cobalt, name: '#1A6FB5' },
+      { c: PAL.coral,  name: '#FF595E' },
+      { c: PAL.mint,   name: '#2EC4B6' },
+      { c: PAL.yellow, name: '#FFCA3A' },
+      { c: PAL.cream,  name: '#FAF7F0' }
+    ];
+    for (let i = 0; i < swatches.length; i++) {
+      const sx = 840 + i * 104;
+      const sy = 710;
+      fillRectCrisp(sx + 4, sy + 4, 88, 44, PAL.black);
+      fillRectCrisp(sx, sy, 88, 44, swatches[i].c);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx, sy, 88, 44);
+      ctx.fillStyle = PAL.cream;
+      ctx.font = `700 10px ${FONT_MONO}`;
+      ctx.fillText(swatches[i].name, sx, sy + 62);
+    }
+    ctx.restore();
+
+    ctx.restore(); // end 1440x900 stage transform
+
+    // =====================================================================
+    // TRANSITION 1 -> 2 (7.2s – 8.0s): Venetian Architectural Cobalt Louver Wipe
+    // =====================================================================
+    if (t > 7.15) {
+      const tp = seg(t, 7.15, 8.0);
+      const bands = 9;
+      const bandH = H / bands;
+      for (let i = 0; i < bands; i++) {
+        const localP = easeInOutQuart(clamp01((tp * 1.45) - i * 0.055));
+        const col = i < 3 ? PAL.cobaltNight : (i < 6 ? PAL.cobaltDeep : PAL.cobalt);
+        fillRectCrisp(0, i * bandH, W, bandH * localP + 1, col);
+        if (localP > 0.05 && localP < 0.98) {
+          fillRectCrisp(0, i * bandH + bandH * localP - 4, W, 4, PAL.yellow);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. ACT II (8.0 – 16.0s): 《永井博 · 冬日泳池夜色》 HIROSHI NAGAI POOLSIDE NIGHT
+  // =========================================================================
+  function renderAct2(lt) {
+    // Subtle cinema drift zoom during serene hold (8.5s -> 15.2s)
+    const drift = 1 + 0.028 * easeInOutCubic(seg(lt, 1.0, 7.2));
+
+    // Full-bleed sky & ground layers outside 1440x900 safe stage
+    fillRectCrisp(0, 0, W, H * 0.56, PAL.cobaltNight);
+    fillRectCrisp(0, H * 0.56, W, H * 0.44, PAL.cream);
+
+    ctx.save();
+    ctx.translate(OX + 720 * S, OY + 450 * S);
+    ctx.scale(S * drift, S * drift);
+    ctx.translate(-720, -450);
+
+    const horizonY = 472;
+
+    // =====================================================================
+    // Layer 1: HARD-EDGE STEPPED NAGAI COBALT NIGHT SKY (ZERO BLUR!)
+    // =====================================================================
+    fillRectCrisp(-120, -80, 1680, 185, PAL.cobaltNight);
+    fillRectCrisp(-120, 105, 1680, 125, PAL.cobaltDeep);
+    fillRectCrisp(-120, 230, 1680, 125, PAL.cobaltMid);
+    fillRectCrisp(-120, 355, 1680, horizonY - 355, PAL.cobalt);
+    // Razor-thin pale turquoise twilight glow strip right at the horizon (flat solid bar!)
+    fillRectCrisp(-120, horizonY - 14, 1680, 14, PAL.skyLight);
+
+    // Crisp Geometric Stars (pure flat circles & 4-point diamonds, deterministic)
+    const starFade = easeOutQuint(seg(lt, 0.2, 1.2));
+    ctx.save();
+    ctx.globalAlpha = starFade;
+    for (let i = 0; i < 34; i++) {
+      const sx = 60 + hash1(201 + i * 7.3) * 1320;
+      const sy = 28 + hash1(201 + i * 19.1) * 290;
+      const twinkle = 0.55 + 0.45 * Math.cos(lt * 2.2 + i * 1.7);
+      const col = i % 5 === 0 ? PAL.yellow : PAL.cream;
+      if (i % 4 === 0) {
+        drawDiamondStar(sx, sy, (4.5 + hash1(i * 11) * 4) * (0.75 + 0.25 * twinkle), col);
+      } else {
+        ctx.fillStyle = col;
+        const sr = (1.6 + hash1(i * 5) * 1.8) * (0.7 + 0.3 * twinkle);
+        ctx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2);
+      }
+    }
+    ctx.restore();
+
+    // Pure White Winter Moon (一轮纯白冬月 — crisp flat disc, ZERO fuzzy glow!)
+    const moonP = easeOutExpo(seg(lt, 0.4, 1.7));
+    const moonX = 1072;
+    const moonY = lerp(340, 174, moonP);
+    const moonR = 62;
+
+    // Crisp graphic orbital accent ring (flat vector hairline, NOT blur)
+    ctx.save();
+    ctx.globalAlpha = moonP * 0.28;
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR + 18, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.cream;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Pure crisp white full moon disc
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.cream;
+    ctx.fill();
+    // Subtle flat pale-blue crescent rim detail on left lower arc for editorial polish
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.arc(moonX + 10, moonY - 6, moonR, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
+
+    // Distant Crisp Horizontal Cloud Strips (Nagai flat graphic bands)
+    const cloudDrift = lt * 6;
+    fillRectCrisp(510 + cloudDrift, 296, 176, 8, PAL.skyLight);
+    fillRectCrisp(560 + cloudDrift, 304, 96, 5, PAL.cream);
+    fillRectCrisp(1165 - cloudDrift * 0.6, 268, 140, 7, PAL.skyLight);
+
+    // Distant Modernist Coastal Pavilion & Headland Silhouette on Horizon
+    const pavP = easeOutExpo(seg(lt, 0.25, 1.1));
+    ctx.save();
+    ctx.globalAlpha = pavP;
+    // Far left coastal headland silhouette
+    ctx.beginPath();
+    ctx.moveTo(-100, horizonY);
+    ctx.lineTo(220, horizonY - 36);
+    ctx.lineTo(440, horizonY - 12);
+    ctx.lineTo(540, horizonY);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cobaltNight;
+    ctx.fill();
+
+    // Iconic Nagai Modernist White-and-Glass Poolside Villa on right-back horizon
+    const vx = 780;
+    const vy = horizonY - 94;
+    // Villa main slab
+    fillRectCrisp(vx, vy, 490, 94, PAL.cream);
+    // Flat cantilevered modernist roofline + dark cobalt cast shadow underneath
+    fillRectCrisp(vx - 30, vy - 14, 550, 14, '#ffffff');
+    fillRectCrisp(vx - 18, vy, 526, 12, PAL.cobaltDeep);
+    // Glowing crisp flat modernist glass windows (warm yellow + cool mint interiors)
+    for (let w = 0; w < 6; w++) {
+      const wx = vx + 26 + w * 74;
+      fillRectCrisp(wx, vy + 24, 54, 52, w % 3 === 1 ? PAL.yellow : PAL.mintLight);
+      // Crisp window mullion cross
+      fillRectCrisp(wx + 25, vy + 24, 3, 52, PAL.cobaltNight);
+      fillRectCrisp(wx, vy + 49, 54, 3, PAL.cobaltNight);
+    }
+    // Modernist villa balcony parapet strip
+    fillRectCrisp(vx, horizonY - 18, 490, 18, PAL.creamDark);
+    fillRectCrisp(vx, horizonY - 18, 490, 3, PAL.cobaltNight);
+    ctx.restore();
+
+    // =====================================================================
+    // Layer 2: PURE WHITE POOL DECK + PRECISION PERSPECTIVE MINT TILE POOL
+    // =====================================================================
+    const deckP = easeOutQuart(seg(lt, 0.1, 0.9));
+
+    // White concrete pool terrace (from horizonY down to bottom)
+    fillRectCrisp(-120, horizonY, 1680, 520, PAL.cream);
+    // Crisp dark architectural trim separating villa/horizon and terrace
+    fillRectCrisp(-120, horizonY, 1680, 5, PAL.cobaltNight);
+
+    // Subtle concrete terrace expansion joints converging toward perspective vanishing point
+    const vpX = 760;
+    const vpY = 390;
+    ctx.strokeStyle = '#d5cec0';
+    ctx.lineWidth = 2;
+    for (let i = -5; i <= 6; i++) {
+      const bx = 720 + i * 240;
+      ctx.beginPath();
+      ctx.moveTo(lerp(vpX, bx, 0.17), horizonY + 5);
+      ctx.lineTo(bx, 960);
+      ctx.stroke();
+    }
+
+    // Hard-edge architectural cast shadows slashing cleanly across left white concrete deck
+    ctx.fillStyle = PAL.cobaltDeep;
+    ctx.beginPath();
+    ctx.moveTo(-120, 525);
+    ctx.lineTo(395, 525);
+    ctx.lineTo(275, 960);
+    ctx.lineTo(-120, 960);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp Bauhaus Coral-and-White Striped Pool Lounger on Open Upper-Center White Terrace (clear of ladder!)
+    const chairX = 592;
+    const chairY = 496;
+    // Cast shadow on concrete
+    ctx.fillStyle = PAL.cobalt;
+    ctx.beginPath();
+    ctx.moveTo(chairX + 8, chairY + 26);
+    ctx.lineTo(chairX + 126, chairY + 26);
+    ctx.lineTo(chairX + 102, chairY + 46);
+    ctx.lineTo(chairX - 14, chairY + 46);
+    ctx.closePath();
+    ctx.fill();
+    // Lounger legs
+    fillRectCrisp(chairX + 12, chairY + 12, 5, 22, PAL.black);
+    fillRectCrisp(chairX + 94, chairY + 12, 5, 22, PAL.black);
+    // Lounger mattress with coral & white stripes
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(chairX - 18, chairY - 16);
+    ctx.lineTo(chairX + 26, chairY + 8);
+    ctx.lineTo(chairX + 114, chairY + 8);
+    ctx.lineTo(chairX + 114, chairY + 20);
+    ctx.lineTo(chairX + 20, chairY + 20);
+    ctx.lineTo(chairX - 24, chairY - 6);
+    ctx.closePath();
+    ctx.fillStyle = PAL.coral;
+    ctx.fill();
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+    // White accent stripe on lounger
+    fillRectCrisp(chairX + 34, chairY + 11, 70, 5, PAL.cream);
+
+    // =====================================================================
+    // PRECISION ONE-POINT PERSPECTIVE MINT-TURQUOISE TILE POOL
+    // =====================================================================
+    // Outer white stone pool coping rim (trapezoid)
+    const pTopY = 540;
+    const pBotY = 890;
+    const pTL = 415;
+    const pTR = 1310;
+    const pBL = 175;
+    const pBR = 1480;
+
+    // Coping outer shadow edge
+    ctx.beginPath();
+    ctx.moveTo(pTL - 22, pTopY - 12);
+    ctx.lineTo(pTR + 26, pTopY - 12);
+    ctx.lineTo(pBR + 32, pBotY + 16);
+    ctx.lineTo(pBL - 36, pBotY + 16);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = PAL.cobaltMid;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Inner Recessed Pool Basin
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pTL, pTopY);
+    ctx.lineTo(pTR, pTopY);
+    ctx.lineTo(pBR, pBotY);
+    ctx.lineTo(pBL, pBotY);
+    ctx.closePath();
+    ctx.clip();
+
+    // Deep recessed pool wall along top & left rim (shows crisp depth!)
+    fillRectCrisp(pBL, pTopY, pBR - pBL, pBotY - pTopY, PAL.mint);
+
+    // Upper recessed pool coping wall (shaded deep mint/cobalt tile strip)
+    const wallH = 26;
+    fillRectCrisp(pTL - 40, pTopY, (pTR - pTL) + 120, wallH, PAL.mintDeep);
+    // Left angled recessed pool wall
+    ctx.beginPath();
+    ctx.moveTo(pTL, pTopY);
+    ctx.lineTo(pTL + 26, pTopY + wallH);
+    ctx.lineTo(pBL + 46, pBotY);
+    ctx.lineTo(pBL, pBotY);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fill();
+
+    // Crisp Two-Tone Pool Water Surface Plane (below top recessed wall)
+    const waterTopY = pTopY + wallH;
+    // Deeper cobalt-mint underwater band toward front for authentic depth (hard stepped bands, ZERO blur!)
+    fillRectCrisp(pBL, waterTopY, pBR - pBL, 80, PAL.mint);
+    fillRectCrisp(pBL, waterTopY + 80, pBR - pBL, 105, '#25b5a8');
+    fillRectCrisp(pBL, waterTopY + 185, pBR - pBL, 160, '#1da49c');
+
+    // Precision Perspective Tile Grid (mathematically exact converging grid!)
+    const gridDrawP = easeOutExpo(seg(lt, 0.35, 1.35));
+    ctx.strokeStyle = 'rgba(250, 247, 240, 0.44)';
+    ctx.lineWidth = 2;
+
+    // Perspective vertical tile lines (converging toward vpX, vpY)
+    const tileCols = 16;
+    for (let c = 0; c <= tileCols; c++) {
+      const u = c / tileCols;
+      const tx = lerp(pTL + 22, pTR, u);
+      const bx = lerp(pBL + 42, pBR, u);
+      ctx.beginPath();
+      ctx.moveTo(tx, waterTopY);
+      ctx.lineTo(lerp(tx, bx, gridDrawP), lerp(waterTopY, pBotY, gridDrawP));
+      ctx.stroke();
+    }
+    // Perspective horizontal tile rows (exponential foreshortening!)
+    const tileRows = 12;
+    for (let r = 0; r <= tileRows; r++) {
+      const v = r / tileRows;
+      // Perspective depth mapping: denser near top, wider near bottom
+      const py = lerp(waterTopY, pBotY, Math.pow(v, 1.48));
+      ctx.beginPath();
+      ctx.moveTo(pBL, py);
+      ctx.lineTo(lerp(pBL, pBR, gridDrawP), py);
+      ctx.stroke();
+    }
+
+    // Crisp recessed tile vertical joints on the upper coping wall
+    ctx.strokeStyle = 'rgba(250, 247, 240, 0.32)';
+    ctx.lineWidth = 1.5;
+    for (let c = 0; c <= 22; c++) {
+      const wx = lerp(pTL, pTR, c / 22);
+      ctx.beginPath();
+      ctx.moveTo(wx, pTopY);
+      ctx.lineTo(wx, waterTopY);
+      ctx.stroke();
+    }
+
+    // =====================================================================
+    // SHARP STEPPED WATER RIPPLES & MOON REFLECTION (Hiroshi Nagai Signature!)
+    // =====================================================================
+    // Crisp broken horizontal stepped bars reflecting the white winter moon directly under moonX!
+    const moonRefX = moonX - 18;
+    for (let i = 0; i < 14; i++) {
+      const v = i / 13;
+      const ry = waterTopY + 14 + Math.pow(v, 1.25) * 285;
+      const barW = (118 - v * 48) * (0.78 + 0.22 * Math.sin(i * 1.9 + lt * 1.6));
+      const barH = 4 + v * 5.5;
+      const shiftX = Math.sin(lt * 1.35 + i * 0.95) * (12 + v * 16);
+      fillRectCrisp(moonRefX - barW * 0.5 + shiftX, ry, barW, barH, PAL.cream);
+      // Crisp stepped mint-light twin bar offset slightly below
+      fillRectCrisp(moonRefX - barW * 0.35 - shiftX * 0.7, ry + barH + 2, barW * 0.72, barH * 0.65, PAL.mintLight);
+    }
+
+    // Sharp Stepped Geometric Zig-Ripples scattered cleanly across the pool surface
+    for (let w = 0; w < 22; w++) {
+      const v = hash1(310 + w * 9.7);
+      const ry = waterTopY + 18 + Math.pow(v, 1.3) * 290;
+      const rx = lerp(pBL + 90, pBR - 120, hash1(310 + w * 17.3));
+      const rw = 44 + hash1(310 + w * 23.1) * 90;
+      const rh = 3.5 + v * 3.5;
+      const driftX = Math.sin(lt * 1.1 + w * 1.4) * 14;
+      const col = w % 3 === 0 ? PAL.mintLight : (w % 3 === 1 ? PAL.cobalt : PAL.cream);
+      // Stepped two-tier graphic wave block
+      fillRectCrisp(rx + driftX, ry, rw, rh, col);
+      fillRectCrisp(rx + driftX + rw * 0.32, ry + rh, rw * 0.55, rh * 0.75, col);
+    }
+
+    // Dark cobalt pool corner reflection under the modernist villa
+    ctx.fillStyle = 'rgba(14, 65, 120, 0.28)';
+    ctx.fillRect(pTL + 360, waterTopY, 540, 26);
+
+    ctx.restore(); // end pool clip
+
+    // Crisp pool inner rim outline
+    ctx.beginPath();
+    ctx.moveTo(pTL, pTopY);
+    ctx.lineTo(pTR, pTopY);
+    ctx.lineTo(pBR, pBotY);
+    ctx.lineTo(pBL, pBotY);
+    ctx.closePath();
+    ctx.strokeStyle = PAL.cobaltNight;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Minimalist Chrome/White Stainless Steel Pool Ladder dipping into left edge of pool
+    const lx = 445;
+    const ly = 532;
+    ctx.save();
+    ctx.strokeStyle = PAL.cream;
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    // Back rail + front rail
+    for (let r = 0; r < 2; r++) {
+      const ox = r * 42;
+      ctx.beginPath();
+      ctx.moveTo(lx + ox, ly + 8);
+      ctx.lineTo(lx + ox, ly - 38);
+      ctx.arc(lx + ox + 16, ly - 38, 16, Math.PI, 0, false);
+      ctx.lineTo(lx + ox + 32, ly + 72);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 9.5;
+      ctx.stroke();
+      ctx.strokeStyle = PAL.cream;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+    }
+    // Ladder rungs underwater
+    fillRectCrisp(lx + 32, ly + 28, 42, 5, PAL.cream);
+    fillRectCrisp(lx + 32, ly + 52, 42, 5, PAL.mintLight);
+    ctx.restore();
+
+    // =====================================================================
+    // Layer 3: FOREGROUND GEOMETRIC FLAT-PAINTED PALM SILHOUETTES
+    // =====================================================================
+    const palmIn = easeOutExpo(seg(lt, 0.45, 1.55));
+    const sway = Math.sin(lt * 0.85) * 0.045;
+
+    // Left Hero Twin Palms framing the twilight pool
+    ctx.save();
+    ctx.translate((1 - palmIn) * -140, 0);
+    // Tall arching foreground palm #1
+    drawNagaiPalm(130, 920, 265, 225, 125, 530, 38, 14, 1.12, sway, PAL.black, PAL.cobalt);
+    // Secondary shorter companion palm #2
+    drawNagaiPalm(42, 920, 128, 368, 52, 620, 30, 12, 0.88, -sway * 0.8 + 0.03, PAL.black, PAL.cobaltMid);
+    ctx.restore();
+
+    // Far-right framing tall palm rising along edge
+    ctx.save();
+    ctx.translate((1 - palmIn) * 140, 0);
+    drawNagaiPalm(1385, 920, 1272, 232, 1385, 550, 36, 13, 1.04, -sway * 0.9, PAL.black, PAL.skyLight);
+    ctx.restore();
+
+    // =====================================================================
+    // Editorial Minimalist Typography in Open Upper-Center Night Sky (Zero Palm Overlap!)
+    // =====================================================================
+    const titleP = easeOutQuint(seg(lt, 0.9, 1.8));
+    ctx.save();
+    ctx.globalAlpha = titleP;
+    const tx = lerp(420, 466, titleP);
+    // Micro museum header
+    ctx.fillStyle = PAL.mintLight;
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ACT II  //  HIROSHI NAGAI HOMAGE  ·  PACIFIC WINTER NIGHT', tx, 98);
+
+    // Crisp bold flat white title with dark cobalt hard shadow
+    drawPopText('WINTER POOL', tx, 170, {
+      font: `900 66px ${FONT_DISPLAY}`,
+      fill: PAL.cream,
+      shadowCol: PAL.black,
+      shadowX: 6,
+      shadowY: 6
+    });
+
+    // Razor-sharp mint accent bar & Chinese subtitle
+    fillRectCrisp(tx, 190, 210 * titleP, 4, PAL.mint);
+    fillRectCrisp(tx + 218, 190, 44 * titleP, 4, PAL.yellow);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 22px ${FONT_SANS}`;
+    ctx.fillText('冬日泳池夜色 · 1982—2027', tx, 226);
+    ctx.restore();
+
+    ctx.restore(); // end stage transform
+
+    // =====================================================================
+    // TRANSITION 2 -> 3 (15.1s – 16.0s): Diagonal Album Sleeve Curtain Wipe
+    // =====================================================================
+    if (lt > 7.1) {
+      const tp = easeInOutQuart(seg(lt, 7.1, 8.0));
+      const sweepX = lerp(-360, W + 360, tp);
+      ctx.save();
+      // Cream backing sweep
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(sweepX, 0);
+      ctx.lineTo(sweepX - 240, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fillStyle = PAL.cream;
+      ctx.fill();
+      // Bold coral & yellow leading stripes
+      ctx.beginPath();
+      ctx.moveTo(sweepX, 0);
+      ctx.lineTo(sweepX + 44, 0);
+      ctx.lineTo(sweepX - 196, H);
+      ctx.lineTo(sweepX - 240, H);
+      ctx.closePath();
+      ctx.fillStyle = PAL.coral;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(sweepX + 44, 0);
+      ctx.lineTo(sweepX + 64, 0);
+      ctx.lineTo(sweepX - 176, H);
+      ctx.lineTo(sweepX - 196, H);
+      ctx.closePath();
+      ctx.fillStyle = PAL.yellow;
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 6. ACT III (16.0 – 24.0s): 《1980s 黑胶电台封面》 CITY POP 12" VINYL SLEEVE
+  // =========================================================================
+  function renderAct3(lt) {
+    // Full-bleed Studio Backdrop: Cream top, Mint architectural table bottom
+    fillRectCrisp(0, 0, W, H, PAL.cream);
+    fillRectCrisp(0, OY + 645 * S, W, H - (OY + 645 * S) + 4, PAL.mint);
+
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(S, S);
+
+    // Layer 1: Crisp Memphis Studio Wall & Radio Frequency Calibration Strip
+    // Diagonal Cobalt graphic backing panel on upper-right
+    const bgBlockP = easeOutExpo(seg(lt, 0.0, 0.8));
+    fillRectCrisp(1440 - 490 * bgBlockP, 0, 490 * bgBlockP, 645, PAL.cobalt);
+    if (bgBlockP > 0.05) {
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(1440 - 490 * bgBlockP, 0);
+      ctx.lineTo(1440 - 490 * bgBlockP, 645);
+      ctx.stroke();
+    }
+
+    // Crisp horizontal checkerboard studio shelf trim at y=632
+    drawCheckerRect(-120, 632, 1680, 26, 13, PAL.cream, PAL.black, PAL.black, 3);
+
+    // Top Radio Tuner Header Bar (FM 80.7 MHz)
+    fillRectCrisp(56, 38, 1328, 3, PAL.black);
+    ctx.fillStyle = PAL.black;
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ACT III  //  TOKYO BAY FM 80.7 MHz  ·  12" STEREO LP EDITION', 56, 28);
+    ctx.fillStyle = PAL.cream;
+    ctx.textAlign = 'right';
+    ctx.fillText('33 1/3 RPM  ·  WINTER GROOVE 2027  ·  HI-FI ANALOG', 1384, 28);
+
+    // Subtle crisp Memphis dots on left wall
+    ctx.fillStyle = 'rgba(20, 20, 24, 0.14)';
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 4; c++) {
+        ctx.beginPath();
+        ctx.arc(76 + c * 28, 108 + r * 28, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // =====================================================================
+    // Layer 2: 12-INCH BLACK MICROGROOVE VINYL SLIDING OUT FROM RIGHT OF SLEEVE
+    // =====================================================================
+    const sleeveIn = easeOutExpo(seg(lt, 0.05, 0.95));
+    const sleeveX = lerp(-540, 210, sleeveIn);
+    const sleeveY = 92;
+    const sleeveSize = 516;
+
+    // Vinyl slide-out progression (glides smoothly out from inside the sleeve!)
+    const vinylSlide = easeOutExpo(seg(lt, 0.85, 3.0));
+    const vinylCX = sleeveX + sleeveSize * 0.52 + vinylSlide * 468;
+    const vinylCY = sleeveY + sleeveSize * 0.5;
+    const vinylR  = 244;
+
+    // Draw emerging 12" vinyl disc BEHIND the paper sleeve
+    if (vinylSlide > 0.005) {
+      ctx.save();
+      // Hard graphic drop shadow beneath vinyl
+      ctx.beginPath();
+      ctx.arc(vinylCX + 14, vinylCY + 14, vinylR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(20, 20, 24, 0.35)';
+      ctx.fill();
+
+      // Main 12-inch Deep Black Vinyl Disc
+      ctx.beginPath();
+      ctx.arc(vinylCX, vinylCY, vinylR, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.black;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#2d2d36';
+      ctx.stroke();
+
+      // Crisp Flat Vector Specular Sheen Wedges (rotating smoothly at 33 1/3 RPM — NO soft blur!)
+      const spinAng = lt * 0.85;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(vinylCX, vinylCY, vinylR - 4, 0, Math.PI * 2);
+      ctx.clip();
+
+      const drawSheenWedge = (startA, sweepA, alpha) => {
+        ctx.beginPath();
+        ctx.moveTo(vinylCX, vinylCY);
+        ctx.arc(vinylCX, vinylCY, vinylR, startA, startA + sweepA);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(250, 247, 240, ${alpha})`;
+        ctx.fill();
+      };
+      drawSheenWedge(-0.95 + Math.sin(spinAng) * 0.06, 0.32, 0.11);
+      drawSheenWedge(-0.82 + Math.sin(spinAng) * 0.06, 0.10, 0.16);
+      drawSheenWedge(Math.PI - 0.95 + Math.sin(spinAng) * 0.06, 0.32, 0.11);
+      drawSheenWedge(Math.PI - 0.82 + Math.sin(spinAng) * 0.06, 0.10, 0.16);
+
+      // Razor-Sharp Concentric Microgrooves (pure stroked circles!)
+      for (let gr = 104; gr <= vinylR - 10; gr += 4.5) {
+        const isTrackGap = (gr > 144 && gr < 149) || (gr > 192 && gr < 197);
+        ctx.beginPath();
+        ctx.arc(vinylCX, vinylCY, gr, 0, Math.PI * 2);
+        ctx.strokeStyle = isTrackGap ? '#3a3a48' : (gr % 9 < 4.5 ? '#23232d' : '#1b1b23');
+        ctx.lineWidth = isTrackGap ? 2.2 : 1.1;
+        ctx.stroke();
+      }
+      // Rotating track index dot on outer rim so spin motion reads crisply
+      const rimDotX = vinylCX + Math.cos(spinAng) * (vinylR - 16);
+      const rimDotY = vinylCY + Math.sin(spinAng) * (vinylR - 16);
+      ctx.fillStyle = PAL.mint;
+      ctx.fillRect(rimDotX - 3, rimDotY - 3, 6, 6);
+      ctx.restore();
+
+      // Center Coral-Red Circular Record Label (中央珊瑚红圆标 — SIDE A // WINTER GROOVE 2027)
+      const labelR = 92;
+      ctx.save();
+      ctx.translate(vinylCX, vinylCY);
+      // Gentle playful spin-settle so around t=20s (lt=4s) label text is crisp, horizontal, 100% legible!
+      const labelRot = Math.sin(lt * 0.7) * 0.06;
+      ctx.rotate(labelRot);
+
+      // Coral red base disc
+      ctx.beginPath();
+      ctx.arc(0, 0, labelR, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.coral;
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = PAL.cream;
+      ctx.stroke();
+
+      // Inner graphic yellow & black City Pop label bands
+      ctx.beginPath();
+      ctx.arc(0, 0, labelR - 10, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Top yellow semicircular label cap accent
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, labelR - 12, 0, Math.PI * 2);
+      ctx.clip();
+      fillRectCrisp(-labelR, -labelR, labelR * 2, 46, PAL.yellow);
+      fillRectCrisp(-labelR, -labelR + 46, labelR * 2, 3, PAL.black);
+      ctx.restore();
+
+      // Crisp Label Typography: "SIDE A // WINTER GROOVE 2027"
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PAL.black;
+      ctx.font = `900 16px ${FONT_DISPLAY}`;
+      ctx.fillText('SIDE A', 0, -56);
+
+      ctx.fillStyle = PAL.cream;
+      ctx.font = `900 13.5px ${FONT_MONO}`;
+      ctx.fillText('// WINTER GROOVE', 0, 26);
+
+      ctx.fillStyle = PAL.yellow;
+      ctx.font = `900 22px ${FONT_DISPLAY}`;
+      ctx.fillText('2027', 0, 48);
+
+      ctx.fillStyle = PAL.black;
+      ctx.font = `700 8px ${FONT_MONO}`;
+      ctx.fillText('33⅓ RPM · STEREO', 0, 67);
+
+      // Center Spindle Hole
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.cream;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+
+      ctx.restore(); // end label
+      ctx.restore(); // end vinyl
+    }
+
+    // =====================================================================
+    // HERO 12-INCH JAPANESE CITY POP RECORD SLEEVE (Front Left-Center)
+    // =====================================================================
+    ctx.save();
+    // Crisp solid black album sleeve shadow
+    fillRectCrisp(sleeveX + 14, sleeveY + 14, sleeveSize, sleeveSize, PAL.black);
+
+    // Sleeve base white cardstock
+    fillRectCrisp(sleeveX, sleeveY, sleeveSize, sleeveSize, PAL.cream);
+
+    // Inside artwork clipped to sleeve
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sleeveX, sleeveY, sleeveSize, sleeveSize);
+    ctx.clip();
+
+    // Cover Art Painting (Authentic 1980s City Pop Coastal Resort Illustration!)
+    const artX = sleeveX + 22;
+    const artY = sleeveY + 22;
+    const artW = sleeveSize - 44;
+    const artH = 342;
+
+    // Sky layers (Cobalt -> SkyLight -> Yellow horizon)
+    fillRectCrisp(artX, artY, artW, 130, PAL.cobalt);
+    fillRectCrisp(artX, artY + 130, artW, 68, PAL.skyLight);
+    fillRectCrisp(artX, artY + 198, artW, 44, PAL.yellow);
+
+    // Crisp Coral Sun on Album Cover
+    ctx.beginPath();
+    ctx.arc(artX + artW * 0.64, artY + 216, 62, Math.PI, 0, false);
+    ctx.fillStyle = PAL.coral;
+    ctx.fill();
+
+    // Flat Mint & Cobalt Ocean on Cover
+    fillRectCrisp(artX, artY + 242, artW, 42, PAL.mint);
+    fillRectCrisp(artX, artY + 284, artW, 58, PAL.cobaltDeep);
+    // Stepped white wave reflections on cover sea
+    for (let k = 0; k < 5; k++) {
+      fillRectCrisp(artX + 248 - k * 14, artY + 252 + k * 14, 96 - k * 14, 5, PAL.cream);
+    }
+
+    // Miniature geometric Nagai palm tree silhouette inside album cover
+    drawNagaiPalm(artX + 382, artY + 344, artX + 332, artY + 112, artX + 388, artY + 220, 18, 7, 0.56, Math.sin(lt * 0.9) * 0.03, PAL.black, null);
+
+    // Minimalist white modernist sail on cover horizon
+    ctx.beginPath();
+    ctx.moveTo(artX + 190, artY + 242);
+    ctx.lineTo(artX + 212, artY + 206);
+    ctx.lineTo(artX + 216, artY + 242);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cream;
+    ctx.fill();
+
+    // Crisp artwork border
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(artX, artY, artW, artH);
+
+    // Album Sleeve Bottom Typography Block (Clean 1980s Japanese LP layout — generous right margin!)
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = PAL.coral;
+    ctx.font = `700 11.5px ${FONT_MONO}`;
+    ctx.fillText('MEMPHIS RECORDS TOKYO  //  STEREO MP-2027', sleeveX + 114, sleeveY + 394);
+
+    drawPopText('WINTER GROOVE', sleeveX + 112, sleeveY + 441, {
+      font: `900 34px ${FONT_DISPLAY}`,
+      fill: PAL.black,
+      shadowCol: PAL.yellow,
+      shadowX: 3.5,
+      shadowY: 3.5
+    });
+
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `700 17px ${FONT_SANS}`;
+    ctx.fillText('冬日棕榈 · 1980s 都市波普限定盘', sleeveX + 114, sleeveY + 476);
+
+    // Iconic Japanese Yellow OBI Strip (帯) wrapped down the left flank of the LP sleeve!
+    const obiX = sleeveX + 22;
+    const obiW = 74;
+    fillRectCrisp(obiX, sleeveY, obiW, sleeveSize, PAL.yellow);
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(obiX, sleeveY);
+    ctx.lineTo(obiX, sleeveY + sleeveSize);
+    ctx.moveTo(obiX + obiW, sleeveY);
+    ctx.lineTo(obiX + obiW, sleeveY + sleeveSize);
+    ctx.stroke();
+
+    // Red top box on OBI strip
+    fillRectCrisp(obiX, sleeveY + 22, obiW, 56, PAL.coral);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `900 13px ${FONT_DISPLAY}`;
+    ctx.textAlign = 'center';
+    ctx.fillText('STEREO', obiX + obiW * 0.5, sleeveY + 46);
+    ctx.font = `700 11px ${FONT_MONO}`;
+    ctx.fillText('SIDE A/B', obiX + obiW * 0.5, sleeveY + 64);
+
+    // Vertical Japanese-style stacked characters on OBI strip
+    const obiChars = ['冬', '日', '棕', '榈', '特', '别', '盘'];
+    ctx.fillStyle = PAL.black;
+    ctx.font = `900 28px ${FONT_SANS}`;
+    for (let c = 0; c < obiChars.length; c++) {
+      ctx.fillText(obiChars[c], obiX + obiW * 0.5, sleeveY + 124 + c * 40);
+    }
+
+    // Price & catalog stamp at bottom of OBI
+    fillRectCrisp(obiX + 8, sleeveY + 414, obiW - 16, 3, PAL.black);
+    ctx.font = `900 14px ${FONT_MONO}`;
+    ctx.fillText('¥2,800', obiX + obiW * 0.5, sleeveY + 444);
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `700 11px ${FONT_MONO}`;
+    ctx.fillText('MP-27', obiX + obiW * 0.5, sleeveY + 472);
+
+    ctx.restore(); // end sleeve clip
+
+    // Thick crisp sleeve outer frame
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 4.5;
+    ctx.strokeRect(sleeveX, sleeveY, sleeveSize, sleeveSize);
+    ctx.restore();
+
+    // =====================================================================
+    // Layer 3: RAZOR-SHARP GEOMETRIC SOUNDWAVE BARS + TONEARM ACCENT
+    // =====================================================================
+    // Crisp Modernist Turntable Tonearm Silhouette entering from upper right
+    const armP = easeOutBack(seg(lt, 1.8, 2.9));
+    if (armP > 0.01) {
+      ctx.save();
+      ctx.translate(1310, 126);
+      ctx.rotate(lerp(-0.48, 0.24, armP));
+      // Pivot housing
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.yellow;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.black;
+      ctx.fill();
+      // Crisp straight geometric arm tube
+      fillRectCrisp(-6, 20, 12, 238, PAL.cream);
+      ctx.strokeRect(-6, 20, 12, 238);
+      // Angled coral headshell cartridge
+      ctx.translate(0, 258);
+      ctx.rotate(0.42);
+      fillRectCrisp(-12, 0, 24, 44, PAL.coral);
+      ctx.strokeRect(-12, 0, 24, 44);
+      ctx.restore();
+    }
+
+    // NOW SPINNING Radio Readout in lower-right mint deck area & Razor-Sharp Soundwave Bars
+    const eqReveal = easeOutExpo(seg(lt, 0.6, 1.5));
+    const eqX = 92;
+    const eqW = 1256;
+    const eqBaseY = 824;
+    const barCount = 42;
+    const gap = 8;
+    const barW = (eqW - gap * (barCount - 1)) / barCount;
+
+    // 120 BPM beat phase (exact sync with Web Audio score!)
+    const beatF = lt * 2.0; // 2 beats per second
+    const kickPulse = Math.pow(1 - (beatF % 1), 3.0);
+    const snarePulse = Math.pow(1 - ((beatF + 0.5) % 1), 3.5);
+    const sixteenth = Math.floor(lt * 8.0);
+
+    // Crisp horizontal audio baseline & labels
+    ctx.fillStyle = PAL.black;
+    ctx.font = `900 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('SPECTRUM ANALYZER // 120 BPM CITY POP SLAP GROOVE', eqX, 686);
+    ctx.textAlign = 'right';
+    ctx.fillText('ON AIR     STEREO L/R', eqX + eqW, 686);
+    // Crisp vector coral ON-AIR LED dot
+    ctx.beginPath();
+    ctx.arc(eqX + eqW - 92, 682, 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.coral;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = PAL.black;
+    ctx.stroke();
+
+    const barColors = [PAL.cobalt, PAL.coral, PAL.yellow, PAL.cream, PAL.black];
+    const segH = 12;
+    const segGap = 4;
+    for (let i = 0; i < barCount; i++) {
+      const norm = i / (barCount - 1);
+      // Musical frequency envelope: bass heavy on left, mid funk groove center, hi-hat sparkle right
+      const bassEnv = Math.exp(-Math.pow((norm - 0.14) / 0.18, 2)) * (0.45 + 0.55 * kickPulse);
+      const midEnv  = Math.exp(-Math.pow((norm - 0.50) / 0.25, 2)) * (0.35 + 0.65 * snarePulse);
+      const hiEnv   = Math.exp(-Math.pow((norm - 0.85) / 0.18, 2)) * (0.30 + 0.55 * ((sixteenth + i) % 2 === 0 ? 1 : 0.35));
+      const wave    = 0.22 + 0.28 * Math.abs(Math.sin(lt * 5.2 + i * 0.42));
+      const amp     = clamp01((bassEnv + midEnv + hiEnv + wave * 0.5) * eqReveal);
+      const numSegs = Math.max(2, Math.round(amp * 8));
+
+      const bx = eqX + i * (barW + gap);
+      for (let s = 0; s < numSegs; s++) {
+        const sy = eqBaseY - (s + 1) * (segH + segGap);
+        const col = s >= 6 ? PAL.coral : (s >= 4 ? PAL.yellow : (s >= 2 ? PAL.cream : PAL.cobalt));
+        // Hard-edge crisp segmented LED blocks (zero glow!)
+        fillRectCrisp(bx + 3, sy + 3, barW, segH, PAL.black);
+        fillRectCrisp(bx, sy, barW, segH, col);
+        ctx.strokeStyle = PAL.black;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, sy, barW, segH);
+      }
+    }
+
+    ctx.restore(); // end stage transform
+
+    // =====================================================================
+    // TRANSITION 3 -> 4 (23.2s – 24.0s): Golden-Ratio Architectural Mullion Snap
+    // =====================================================================
+    if (lt > 7.2) {
+      const tp = easeInOutQuart(seg(lt, 7.2, 8.0));
+      // Vertical and horizontal thick black mullions slamming across screen
+      const vx1 = W * 0.382;
+      const vx2 = W * 0.78;
+      const hy1 = H * 0.382;
+      const hy2 = H * 0.72;
+      fillRectCrisp(0, 0, W * tp, hy1, PAL.cream);
+      fillRectCrisp(W - W * tp, hy1, W * tp, H - hy1, PAL.cobalt);
+      fillRectCrisp(vx1 - 6, 0, 12, H * tp, PAL.black);
+      fillRectCrisp(vx2 - 6, H * (1 - tp), 12, H * tp, PAL.black);
+      fillRectCrisp(0, hy1 - 6, W * tp, 12, PAL.black);
+      fillRectCrisp(W * (1 - tp), hy2 - 6, W * tp, 12, PAL.black);
+    }
+  }
+
+  // =========================================================================
+  // 7. ACT IV (24.0 – 32.0s): 《孟菲斯几何狂欢》 GOLDEN-RATIO MEMPHIS CARNIVAL
+  // =========================================================================
+  function renderAct4(lt) {
+    fillRectCrisp(0, 0, W, H, PAL.cream);
+
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(S, S);
+
+    // Golden-ratio grid coordinates on 1440x900 (phi = 0.618 / 0.382)
+    // Margin: 36px crisp black frame
+    const M = 32;
+    const gx0 = M, gx1 = 496, gx2 = 1136, gx3 = 1440 - M;
+    const gy0 = M, gy1 = 326, gy2 = 636, gy3 = 860;
+
+    const gridP = easeOutExpo(seg(lt, 0.0, 0.85));
+    const beatBounce = Math.pow(1 - ((lt * 2.0) % 1), 4);
+
+    // -----------------------------------------------------------------
+    // CHAMBER A (Top-Left: gx0..gx1, gy0..gy1) — Terrazzo Triangles (水磨石三角)
+    // -----------------------------------------------------------------
+    fillRectCrisp(gx0, gy0, gx1 - gx0, gy1 - gy0, PAL.cream);
+    drawTerrazzo(gx0, gy0, gx1 - gx0, gy1 - gy0, 404, 68);
+    // Bold floating cobalt right-triangle accent inside Chamber A
+    const triP = easeOutBack(seg(lt, 0.3, 1.1));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(gx0, gy0, gx1 - gx0, gy1 - gy0);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(gx0 + 28, gy1 - 24);
+    ctx.lineTo(gx0 + 28 + 150 * triP, gy1 - 24);
+    ctx.lineTo(gx0 + 28, gy1 - 24 - 132 * triP);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = PAL.black;
+    ctx.stroke();
+    ctx.restore();
+
+    // -----------------------------------------------------------------
+    // CHAMBER B (Top-Center: gx1..gx2, gy0..gy1) — Isometric Stepped Staircase (等距台阶)
+    // -----------------------------------------------------------------
+    fillRectCrisp(gx1, gy0, gx2 - gx1, gy1 - gy0, PAL.cobalt);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(gx1, gy0, gx2 - gx1, gy1 - gy0);
+    ctx.clip();
+    // Crisp isometric ziggurat staircase climbing diagonally left->right
+    const steps = 6;
+    const stepW = 86;
+    const stepH = 44;
+    const activeStep = Math.floor(lt * 2.0) % steps;
+    for (let s = 0; s < steps; s++) {
+      const sp = easeOutBack(seg(lt, 0.25 + s * 0.09, 0.85 + s * 0.09));
+      const sx = gx1 + 52 + s * stepW;
+      const sy = gy1 - (s + 1) * stepH * sp;
+      const isLit = (s === activeStep);
+      drawExtrudedBlock(
+        sx, sy, stepW + 6, (s + 1) * stepH * sp + 20,
+        22, -16,
+        isLit ? PAL.yellow : PAL.cream,
+        PAL.mint,
+        isLit ? PAL.coral : PAL.yellow,
+        PAL.black, 3.5
+      );
+    }
+    ctx.restore();
+
+    // -----------------------------------------------------------------
+    // CHAMBER C (Right Tall Column: gx2..gx3, gy0..gy2) — Diagonal-Striped Pillar (斜线柱)
+    // -----------------------------------------------------------------
+    ctx.save();
+    drawDiagonalStripesClipped(() => {
+      ctx.beginPath();
+      ctx.rect(gx2, gy0, gx3 - gx2, gy2 - gy0);
+    }, gx2, gy0, gx3 - gx2, gy2 - gy0, 18, PAL.yellow, PAL.black, -45, lt * 18);
+    // Bold vertical central cream + coral architectural shaft inside striped chamber
+    const shaftP = easeOutExpo(seg(lt, 0.4, 1.2));
+    const pillarH = 430 * shaftP;
+    drawExtrudedBlock(gx2 + 78, gy2 - 60 - pillarH, 112, pillarH, 14, -12, PAL.cream, PAL.mint, PAL.coral, PAL.black, 4);
+    // Floating coral sphere crowning the diagonal pillar
+    const sphY = gy2 - 60 - pillarH - 52 - beatBounce * 10;
+    ctx.beginPath();
+    ctx.arc(gx2 + 134, sphY, 44 * shaftP, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.coral;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = PAL.black;
+    ctx.stroke();
+    ctx.restore();
+
+    // -----------------------------------------------------------------
+    // CHAMBER D (Mid-Left: gx0..gx1, gy1..gy2) — Nested Semicircular Arches (半圆拱)
+    // -----------------------------------------------------------------
+    fillRectCrisp(gx0, gy1, gx1 - gx0, gy2 - gy1, PAL.coral);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(gx0, gy1, gx1 - gx0, gy2 - gy1);
+    ctx.clip();
+    const archCX = (gx0 + gx1) * 0.5;
+    const archBase = gy2;
+    const archRings = [
+      { r: 210, c: PAL.cream },
+      { r: 168, c: PAL.black },
+      { r: 126, c: PAL.mint },
+      { r: 84,  c: PAL.yellow },
+      { r: 44,  c: PAL.cobalt }
+    ];
+    for (let i = 0; i < archRings.length; i++) {
+      const rp = easeOutBack(seg(lt, 0.35 + i * 0.1, 1.05 + i * 0.1));
+      ctx.beginPath();
+      ctx.arc(archCX, archBase, archRings[i].r * rp, Math.PI, 0, false);
+      ctx.closePath();
+      ctx.fillStyle = archRings[i].c;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // -----------------------------------------------------------------
+    // CHAMBER E (Center Hero Chamber: gx1..gx2, gy1..gy2) — Bacterio Cream Field
+    // -----------------------------------------------------------------
+    fillRectCrisp(gx1, gy1, gx2 - gx1, gy2 - gy1, PAL.cream);
+    drawBacterioField(gx1, gy1, gx2 - gx1, gy2 - gy1, 707, 42, PAL.cobalt, 0.22);
+
+    // -----------------------------------------------------------------
+    // CHAMBER F (Bottom-Left: gx0..gx1, gy2..gy3) — Classic Checkerboard Floor
+    // -----------------------------------------------------------------
+    drawCheckerRect(gx0, gy2, gx1 - gx0, gy3 - gy2, 32, PAL.cream, PAL.black, PAL.black, 4);
+    // Yellow wedge & coral dot riding over checkerboard
+    ctx.beginPath();
+    ctx.arc(gx0 + 108, (gy2 + gy3) * 0.5, 52, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.yellow;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = PAL.black;
+    ctx.stroke();
+
+    // -----------------------------------------------------------------
+    // CHAMBER G (Bottom-Center + Right: gx1..gx3, gy2..gy3) — Mint Sunburst + Catalogue
+    // -----------------------------------------------------------------
+    fillRectCrisp(gx1, gy2, gx3 - gx1, gy3 - gy2, PAL.mint);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(gx1, gy2, gx3 - gx1, gy3 - gy2);
+    ctx.clip();
+    // Quarter-sunburst striped disc rising in bottom-right corner
+    drawStripedCircle(gx3 - 26, gy3 + 10, 175, 14, PAL.yellow, PAL.coral, -25 + lt * 12, PAL.black, 4.5, 0);
+    ctx.restore();
+
+    // Crisp micro-typography in Bottom-Right Mint Chamber
+    ctx.fillStyle = PAL.black;
+    ctx.font = `900 13px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ACT IV  //  GOLDEN RATIO MEMPHIS CARNIVAL  (φ = 1.618)', gx1 + 28, gy3 - 18);
+
+    // =====================================================================
+    // STRUCTURAL BLACK ARCHITECTURAL MULLIONS (6px Crisp Grid)
+    // =====================================================================
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 7;
+    ctx.strokeRect(gx0, gy0, gx3 - gx0, gy3 - gy0);
+    ctx.beginPath();
+    ctx.moveTo(gx1, gy0); ctx.lineTo(gx1, gy3);
+    ctx.moveTo(gx2, gy0); ctx.lineTo(gx2, gy2);
+    ctx.moveTo(gx0, gy1); ctx.lineTo(gx2, gy1);
+    ctx.moveTo(gx0, gy2); ctx.lineTo(gx3, gy2);
+    ctx.stroke();
+
+    // =====================================================================
+    // Layer 2: MONUMENTAL STAGGERED DISPLAY TYPOGRAPHY — "HAPPY / NEW / YEAR"
+    // =====================================================================
+    // Beat 1 (lt=0.75s): "HAPPY" slamming across Upper-Left / Center-Top
+    const happyP = easeOutBack(seg(lt, 0.7, 1.45));
+    if (happyP > 0.01) {
+      ctx.save();
+      ctx.translate(388, 178);
+      ctx.scale(happyP, happyP);
+      // Bold Yellow architectural plaque with thick black extrusion
+      drawExtrudedBlock(-275, -72, 550, 132, 12, 12, PAL.yellow, PAL.black, PAL.black, PAL.black, 5);
+      drawPopText('HAPPY', 0, 26, {
+        font: `900 116px ${FONT_DISPLAY}`,
+        fill: PAL.black,
+        shadowCol: PAL.coral,
+        shadowX: 6,
+        shadowY: 6,
+        align: 'center'
+      });
+      ctx.restore();
+    }
+
+    // Beat 2 (lt=1.7s): "NEW" slamming into Hero Center Chamber
+    const newP = easeOutBack(seg(lt, 1.65, 2.35));
+    if (newP > 0.01) {
+      ctx.save();
+      ctx.translate(816, 482);
+      ctx.scale(newP, newP);
+      drawExtrudedBlock(-256, -86, 512, 166, 14, 14, PAL.cobalt, PAL.black, PAL.black, PAL.black, 5);
+      drawPopText('NEW', 0, 44, {
+        font: `900 148px ${FONT_DISPLAY}`,
+        fill: PAL.cream,
+        stroke: PAL.black,
+        strokeW: 6,
+        extrudeSteps: 8,
+        extrudeCol: PAL.black,
+        shadowX: 9,
+        shadowY: 9,
+        align: 'center'
+      });
+      ctx.restore();
+    }
+
+    // Beat 3 (lt=2.6s): "YEAR" slamming across Lower-Center / Mint Chamber + "27" Seal
+    const yearP = easeOutBack(seg(lt, 2.55, 3.25));
+    if (yearP > 0.01) {
+      ctx.save();
+      ctx.translate(778, 728);
+      ctx.scale(yearP, yearP);
+      drawExtrudedBlock(-268, -66, 536, 126, 12, 12, PAL.coral, PAL.black, PAL.black, PAL.black, 5);
+      drawPopText('YEAR', 0, 28, {
+        font: `900 116px ${FONT_DISPLAY}`,
+        fill: PAL.cream,
+        stroke: PAL.black,
+        strokeW: 5,
+        shadowCol: PAL.black,
+        shadowX: 7,
+        shadowY: 7,
+        align: 'center'
+      });
+      ctx.restore();
+
+      // Circular "27" Pop Stamp bridging Chamber C & G
+      ctx.save();
+      ctx.translate(1152, 650);
+      ctx.scale(yearP, yearP);
+      ctx.rotate(-0.14 + Math.sin(lt * 1.4) * 0.05);
+      ctx.beginPath();
+      ctx.arc(8, 8, 66, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.black;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 66, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.yellow;
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+      drawPopText('27', 0, 22, {
+        font: `900 66px ${FONT_DISPLAY}`,
+        fill: PAL.black,
+        align: 'center'
+      });
+      ctx.restore();
+    }
+
+    // =====================================================================
+    // Layer 3: FOREGROUND FLOATING MEMPHIS ACCENTS BRIDGING CHAMBERS
+    // =====================================================================
+    const accP = easeOutExpo(seg(lt, 2.9, 3.6));
+    if (accP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = accP;
+      // Coral sawtooth lightning zigzag crossing left-center border
+      drawZigzagRibbon(382, 622, 6, 36, 16, 14, PAL.yellow, PAL.black, 0);
+      // Mint squiggle floating near top-right corner
+      drawMemphisSquiggle(932, 86, 152, 13, 3, lt * 1.2, 8.5, PAL.mint, PAL.black);
+      ctx.restore();
+    }
+
+    ctx.restore(); // end stage transform
+
+    // =====================================================================
+    // TRANSITION 4 -> 5 (31.1s – 32.0s): 4-Layer Hard-Edge Sunrise Sky Curtain Wipe
+    // =====================================================================
+    if (lt > 7.1) {
+      const tp = seg(lt, 7.1, 8.0);
+      const bandColors = [PAL.cobalt, PAL.mint, PAL.coral, PAL.yellow];
+      const bandHeights = [H * 0.19, H * 0.16, H * 0.15, H * 0.15];
+      let cy = 0;
+      for (let i = 0; i < 4; i++) {
+        const bp = easeInOutQuart(clamp01(tp * 1.35 - i * 0.09));
+        const bw = W * bp;
+        fillRectCrisp(W - bw, cy, bw + 2, bandHeights[i] + 2, bandColors[i]);
+        cy += bandHeights[i];
+      }
+      // Sea plane sweeping from bottom
+      const seaP = easeInOutQuart(clamp01(tp * 1.25 - 0.15));
+      fillRectCrisp(0, cy, W, (H - cy) * seaP + 2, PAL.cobaltDeep);
+    }
+  }
+
+  // =========================================================================
+  // 8. ACT V (32.0 – 40.0s): 《霓虹海岸日出（硬边平涂版）》 HARD-EDGE COASTAL SUNRISE
+  // =========================================================================
+  function renderAct5(lt) {
+    const horizonY = 532;
+    const screenHoriz = OY + horizonY * S;
+
+    // Full-bleed 4 crisp flat-painted sky bands extending edge-to-edge (ZERO blur!)
+    const b1 = OY + 148 * S;
+    const b2 = OY + 280 * S;
+    const b3 = OY + 408 * S;
+    fillRectCrisp(0, 0, W, Math.max(0, b1), PAL.cobalt);
+    fillRectCrisp(0, b1, W, b2 - b1, PAL.mint);
+    fillRectCrisp(0, b2, W, b3 - b2, PAL.coral);
+    fillRectCrisp(0, b3, W, screenHoriz - b3 + 2, PAL.yellow);
+
+    // Full-bleed Crisp Flat Ocean below horizon
+    fillRectCrisp(0, screenHoriz, W, H - screenHoriz + 4, PAL.cobalt);
+    fillRectCrisp(0, OY + 640 * S, W, H - (OY + 640 * S) + 4, PAL.cobaltDeep);
+
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(S, S);
+
+    // =====================================================================
+    // Layer 1: 4-LAYER HARD-EDGE SKY BANDS + GIANT RISING WINTER SUN
+    // =====================================================================
+    // Razor-sharp graphic pin-stripes right along the sky band transitions (authentic 1980s print!)
+    fillRectCrisp(-160, 148 - 4, 1760, 4, PAL.skyLight);
+    fillRectCrisp(-160, 280 - 4, 1760, 4, PAL.mintLight);
+    fillRectCrisp(-160, 408 - 4, 1760, 4, '#ff8589');
+
+    // Iconic 1980s Flat White Elongated Graphic Clouds drifting serenely across Cobalt & Mint sky
+    const cDrift = lt * 8;
+    const drawFlatCloud = (cx, cy, w, h, col) => {
+      ctx.fillStyle = col;
+      // Stepped crisp flat cloud bars (Hiroshi Nagai / Eizin Suzuki geometric clouds)
+      fillRectCrisp(cx, cy, w, h, col);
+      fillRectCrisp(cx + w * 0.16, cy - h * 0.72, w * 0.54, h * 0.74, col);
+      fillRectCrisp(cx + w * 0.34, cy - h * 1.25, w * 0.24, h * 0.56, col);
+    };
+    drawFlatCloud(960 + cDrift, 118, 220, 14, PAL.cream);
+    drawFlatCloud(1120 - cDrift * 0.5, 226, 250, 15, PAL.cream);
+    drawFlatCloud(180 + cDrift * 0.7, 246, 170, 11, PAL.mintLight);
+
+    // GIANT RISING WINTER SUN emerging majestically from the sea horizon!
+    const sunRise = easeOutQuart(seg(lt, 0.2, 3.6));
+    const sunCX = 615;
+    const sunR = 178;
+    const sunCY = lerp(horizonY + 145, horizonY - 42, sunRise);
+
+    ctx.save();
+    // Clip sun cleanly above the sea horizon line!
+    ctx.beginPath();
+    ctx.rect(-160, -100, 1760, horizonY + 100);
+    ctx.clip();
+
+    // Crisp outer pure-white solar halo ring (hard-edge flat vector ring, ZERO blur!)
+    ctx.beginPath();
+    ctx.arc(sunCX, sunCY, sunR + 18, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.cream;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Main Giant Sun Disc (Pure radiant Cream-White outer + Bright Yellow inner core)
+    ctx.beginPath();
+    ctx.arc(sunCX, sunCY, sunR, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.cream;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(sunCX, sunCY, sunR - 22, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.yellow;
+    ctx.fill();
+
+    // Classic 1980s City Pop horizontal graphic sun-cuts clearly visible across lower third above horizon
+    const cuts = [
+      { dy: -36, h: 5 },
+      { dy: -16, h: 7 },
+      { dy: 6,   h: 10 },
+      { dy: 30,  h: 13 }
+    ];
+    for (let k = 0; k < cuts.length; k++) {
+      fillRectCrisp(sunCX - sunR - 10, sunCY + cuts[k].dy, sunR * 2 + 20, cuts[k].h, PAL.coral);
+    }
+    ctx.restore(); // end sun clip
+
+    // =====================================================================
+    // Layer 2: CRISP FLAT OCEAN, STEPPED SUN REFLECTION & MINIMALIST SAILBOATS
+    // =====================================================================
+    // Ocean depth tiers (hard-edge bands!)
+    fillRectCrisp(-160, horizonY, 1760, 48, PAL.cobalt);
+    fillRectCrisp(-160, horizonY + 48, 1760, 66, PAL.cobaltMid);
+    fillRectCrisp(-160, horizonY + 114, 1760, 260, PAL.cobaltDeep);
+    // Razor-sharp horizon highlight line
+    fillRectCrisp(-160, horizonY, 1760, 3, PAL.cream);
+
+    // Inverted Geometric Sun-Pillar Reflection shimmering across the ocean in crisp stepped bars
+    for (let i = 0; i < 15; i++) {
+      const v = i / 14;
+      const ry = horizonY + 10 + Math.pow(v, 1.32) * 218;
+      const rw = lerp(310, 44, v) * sunRise * (0.86 + 0.14 * Math.sin(lt * 2.1 + i * 1.1));
+      const rh = 4.5 + v * 5.5;
+      const ox = Math.sin(lt * 1.4 + i * 0.85) * (8 + v * 14);
+      const col = i % 3 === 0 ? PAL.cream : (i % 3 === 1 ? PAL.yellow : PAL.coral);
+      fillRectCrisp(sunCX - rw * 0.5 + ox, ry, rw, rh, col);
+    }
+
+    // Crisp Horizontal Mint Wave Accent Dashes across Ocean
+    for (let w = 0; w < 14; w++) {
+      const wx = 80 + hash1(520 + w * 13.7) * 1240;
+      const wy = horizonY + 26 + hash1(520 + w * 7.9) * 175;
+      const ww = 48 + hash1(520 + w * 19.3) * 86;
+      const shift = Math.sin(lt * 1.0 + w) * 12;
+      fillRectCrisp(wx + shift, wy, ww, 4, w % 2 === 0 ? PAL.mint : PAL.skyLight);
+    }
+
+    // Distant Crisp White Geometric Sailboats gliding serenely on the horizon
+    const sailDrift = lt * 9;
+    const drawSailboat = (bx, by, sc) => {
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.scale(sc, sc);
+      // Main triangle sail
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, -48);
+      ctx.lineTo(28, 0);
+      ctx.closePath();
+      ctx.fillStyle = PAL.cream;
+      ctx.fill();
+      // Jib triangle sail
+      ctx.beginPath();
+      ctx.moveTo(-4, 0);
+      ctx.lineTo(-4, -36);
+      ctx.lineTo(-22, 0);
+      ctx.closePath();
+      ctx.fillStyle = PAL.mintLight;
+      ctx.fill();
+      // Crisp coral hull
+      ctx.beginPath();
+      ctx.moveTo(-26, 2);
+      ctx.lineTo(32, 2);
+      ctx.lineTo(24, 10);
+      ctx.lineTo(-18, 10);
+      ctx.closePath();
+      ctx.fillStyle = PAL.coral;
+      ctx.fill();
+      ctx.restore();
+    };
+    drawSailboat(255 + sailDrift, horizonY - 2, 0.95);
+    drawSailboat(1268 - sailDrift * 0.6, horizonY - 2, 0.72);
+
+    // Subtle graphic palm fronds dipping from top-right edge for seaside villa framing
+    drawNagaiPalm(1475, 580, 1392, 145, 1460, 340, 28, 12, 0.84, Math.sin(lt * 0.9) * 0.035, PAL.black, PAL.cobalt);
+
+    // =====================================================================
+    // Layer 3: FOREGROUND MINIMALIST WHITE BALCONY RAILING & TWO CHAMPAGNE FLUTES
+    // =====================================================================
+    const railP = easeOutExpo(seg(lt, 0.15, 1.1));
+    const railSlideY = (1 - railP) * 180;
+
+    ctx.save();
+    ctx.translate(0, railSlideY);
+
+    const railTopY = 678;
+    const deckFloorY = 824;
+
+    // White Modernist Balcony Balustrade Posts (Vertical crisp columns with cobalt underside shadow)
+    for (let px = 40; px <= 1400; px += 156) {
+      // Shadow side
+      fillRectCrisp(px + 12, railTopY + 14, 7, deckFloorY - railTopY, PAL.cobaltDeep);
+      // Pure white column
+      fillRectCrisp(px, railTopY + 14, 14, deckFloorY - railTopY, PAL.cream);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(px, railTopY + 14, 14, deckFloorY - railTopY);
+    }
+
+    // Two Clean Horizontal White Mid-Rails
+    for (const ry of [734, 782]) {
+      fillRectCrisp(-160, ry + 7, 1760, 5, PAL.cobaltDeep);
+      fillRectCrisp(-160, ry, 1760, 8, PAL.cream);
+      ctx.strokeStyle = PAL.black;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-160, ry, 1760, 8);
+    }
+
+    // Broad Minimalist White Balcony Top Handrail Ledge (where the champagne flutes toast!)
+    fillRectCrisp(-160, railTopY + 20, 1760, 12, PAL.cobaltNight);
+    fillRectCrisp(-160, railTopY, 1760, 22, PAL.cream);
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(-160, railTopY, 1760, 22);
+
+    // White Terrace Floor Slab at very bottom
+    fillRectCrisp(-160, deckFloorY, 1760, 130, PAL.cream);
+    fillRectCrisp(-160, deckFloorY, 1760, 4, PAL.black);
+    // Crisp coral & mint modernist balcony floor accent stripes
+    fillRectCrisp(-160, deckFloorY + 22, 1760, 8, PAL.mint);
+    fillRectCrisp(-160, deckFloorY + 38, 1760, 5, PAL.cobalt);
+
+    // -----------------------------------------------------------------
+    // TWO GRAPHIC CHAMPAGNE HIGH-STEM FLUTE SILHOUETTES (两只香槟高脚杯剪影)
+    // Positioned gracefully on right-center balcony ledge, rising & clinking!
+    // -----------------------------------------------------------------
+    const fluteIn = easeOutBack(seg(lt, 1.15, 2.25));
+    // Celebratory clink gesture peaking cleanly around t=35.4s (lt=3.4s) and holding poised at t=36.0s (lt=4.0s)!
+    const toastLift = easeInOutCubic(seg(lt, 2.3, 3.35));
+    const clinkHold = easeOutBack(seg(lt, 2.5, 3.45));
+
+    const drawChampagneFlute = (cx, baseY, tiltRad, scale) => {
+      ctx.save();
+      ctx.translate(cx, baseY);
+      ctx.scale(scale, scale);
+      ctx.rotate(tiltRad);
+
+      // Base foot (ellipse flattened crisp vector)
+      ctx.fillStyle = PAL.black;
+      ctx.beginPath();
+      ctx.moveTo(-36, 0);
+      ctx.lineTo(36, 0);
+      ctx.lineTo(24, -8);
+      ctx.lineTo(-24, -8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Long ultra-slender stem
+      fillRectCrisp(-3.5, -138, 7, 132, PAL.black);
+
+      // Sculpted Tulip Champagne Flute Bowl Silhouette
+      ctx.beginPath();
+      ctx.moveTo(-4, -135);
+      ctx.bezierCurveTo(-24, -144, -27, -198, -22, -268);
+      ctx.lineTo(22, -268);
+      ctx.bezierCurveTo(27, -198, 24, -144, 4, -135);
+      ctx.closePath();
+      ctx.fillStyle = PAL.black;
+      ctx.fill();
+
+      // Crisp Champagne Golden Liquid Plane inside the silhouette (graphic cutout window!)
+      ctx.beginPath();
+      ctx.moveTo(-17, -234);
+      ctx.lineTo(17, -234);
+      ctx.bezierCurveTo(18, -190, 14, -156, 0, -148);
+      ctx.bezierCurveTo(-14, -156, -18, -190, -17, -234);
+      ctx.closePath();
+      ctx.fillStyle = PAL.yellow;
+      ctx.fill();
+
+      // Crisp White Rim Highlight & Vertical Specular Stripe (pure hard-edge vector!)
+      fillRectCrisp(-19, -266, 38, 4, PAL.cream);
+      fillRectCrisp(-12, -254, 4.5, 76, PAL.cream);
+      // Crisp coral accent sparkle dot inside champagne
+      ctx.fillStyle = PAL.cream;
+      ctx.fillRect(4, -222, 4, 4);
+      ctx.fillRect(-3, -204, 3.5, 3.5);
+      ctx.fillRect(6, -184, 3, 3);
+
+      ctx.restore();
+    };
+
+    if (fluteIn > 0.01) {
+      // Grounded solidly on the crisp white balcony top handrail (zero awkward mid-air float!)
+      const fBaseY = railTopY + 4;
+      const leftX  = lerp(956, 975, clinkHold);
+      const rightX = lerp(1118, 1097, clinkHold);
+      const tiltL  = lerp(0.0, 0.092, clinkHold);
+      const tiltR  = lerp(0.0, -0.092, clinkHold);
+
+      // Subtle flat shadow foot pads anchoring both glasses to the white handrail ledge
+      fillRectCrisp(leftX - 38, railTopY + 1, 76, 6, PAL.cobaltMid);
+      fillRectCrisp(rightX - 38, railTopY + 1, 76, 6, PAL.cobaltMid);
+
+      drawChampagneFlute(leftX, fBaseY, tiltL, fluteIn);
+      drawChampagneFlute(rightX, fBaseY, tiltR, fluteIn);
+
+      // Crisp Graphic Clink Starburst & Rising Flat Champagne Bubbles (ZERO blur!)
+      const clinkBurst = seg(lt, 3.25, 3.85);
+      if (clinkBurst > 0.01) {
+        const clinkX = 1036;
+        const clinkY = fBaseY - 268;
+        // Crisp 8-ray graphic starburst lines radiating from the rim touch point
+        const rayGrow = easeOutExpo(seg(lt, 3.25, 3.9));
+        ctx.save();
+        ctx.strokeStyle = PAL.cream;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'square';
+        for (let r = 0; r < 8; r++) {
+          const ang = (r / 8) * Math.PI * 2 + 0.2;
+          const r0 = 14 + rayGrow * 12;
+          const r1 = 22 + rayGrow * 38;
+          ctx.beginPath();
+          ctx.moveTo(clinkX + Math.cos(ang) * r0, clinkY + Math.sin(ang) * r0);
+          ctx.lineTo(clinkX + Math.cos(ang) * r1, clinkY + Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+        drawDiamondStar(clinkX, clinkY - 10, 18 * rayGrow, PAL.yellow);
+        ctx.restore();
+      }
+
+      // Deterministic Crisp Flat Bubbles floating gently upward from the two flutes
+      const bubbleStart = seg(lt, 2.0, 2.6);
+      if (bubbleStart > 0.01) {
+        for (let b = 0; b < 12; b++) {
+          const cycle = ((lt * 0.42 + hash1(610 + b * 7.7)) % 1);
+          const bx = (b % 2 === 0 ? leftX + 26 : rightX - 26) + Math.sin(cycle * 6 + b) * 14;
+          const by = (fBaseY - 266) - cycle * 148;
+          const br = (3.5 + hash1(610 + b * 13.1) * 4.5) * (1 - cycle * 0.4) * bubbleStart;
+          ctx.beginPath();
+          ctx.arc(bx, by, br, 0, Math.PI * 2);
+          ctx.fillStyle = b % 3 === 0 ? PAL.yellow : PAL.cream;
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = PAL.black;
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore(); // end foreground railing slide
+
+    // =====================================================================
+    // Crisp Dawn Editorial Typography (Top-Left Open Cobalt Sky)
+    // =====================================================================
+    const txtP = easeOutExpo(seg(lt, 0.7, 1.6));
+    ctx.save();
+    ctx.globalAlpha = txtP;
+    const tx = lerp(36, 74, txtP);
+    ctx.fillStyle = PAL.yellow;
+    ctx.font = `900 12px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ACT V  //  FIRST DAWN OF 2027  ·  06:48 JST  ·  HARD-EDGE EDITION', tx, 64);
+
+    drawPopText('COASTAL DAWN', tx, 134, {
+      font: `900 68px ${FONT_DISPLAY}`,
+      fill: PAL.cream,
+      shadowCol: PAL.black,
+      shadowX: 6,
+      shadowY: 6
+    });
+
+    // Crisp subtitle pill in upper mint band (auto-measured generous symmetrical padding!)
+    const subStr = '霓虹海岸日出 · 敬 2027 第一缕晨光';
+    ctx.font = `900 20px ${FONT_SANS}`;
+    const subW = Math.ceil(ctx.measureText(subStr).width) + 44;
+    drawExtrudedBlock(tx, 174, subW, 44, 6, 6, PAL.cream, PAL.black, PAL.black, PAL.black, 3);
+    ctx.fillStyle = PAL.black;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(subStr, tx + 22, 197);
+    ctx.restore();
+
+    ctx.restore(); // end stage transform
+
+    // =====================================================================
+    // TRANSITION 5 -> 6 (39.1s – 40.0s): Memphis Checkerboard Poster Clamp
+    // =====================================================================
+    if (lt > 7.1) {
+      const tp = easeInOutQuart(seg(lt, 7.1, 8.0));
+      const sideW = W * 0.5 * tp;
+      drawCheckerRect(0, 0, sideW, H, 28, PAL.cream, PAL.black, PAL.black, 4);
+      drawCheckerRect(W - sideW, 0, sideW, H, 28, PAL.cream, PAL.black, PAL.black, 4);
+    }
+  }
+
+  // =========================================================================
+  // 9. ACT VI (40.0 – 48.0s): 《假日波普终帧海报》 1980s TOKYO DESIGN EXHIBITION POSTER
+  // =========================================================================
+  function renderAct6(lt) {
+    // Full-bleed Pure Museum Cream Poster Stock
+    fillRectCrisp(0, 0, W, H, PAL.cream);
+
+    ctx.save();
+    ctx.translate(OX, OY);
+    ctx.scale(S, S);
+
+    // =====================================================================
+    // Layer 1: BLACK-AND-WHITE CHECKERBOARD POSTER SIDEBARS + EXHIBITION HEADER/FOOTER
+    // =====================================================================
+    const borderP = easeOutExpo(seg(lt, 0.0, 0.9));
+    const railW = 92;
+    const leftX = lerp(-railW, 38, borderP);
+    const rightX = lerp(1440, 1440 - 38 - railW, borderP);
+
+    // Left & Right Classic Memphis Checkerboard Sidebars (黑白棋盘边栏)
+    drawCheckerRect(leftX, 34, railW, 824, 23, PAL.cream, PAL.black, PAL.black, 4.5);
+    drawCheckerRect(rightX, 34, railW, 824, 23, PAL.cream, PAL.black, PAL.black, 4.5);
+
+    // Top Exhibition Header Strip (between checkerboards)
+    const innerX = 152;
+    const innerW = 1440 - 304;
+    fillRectCrisp(innerX, 34, innerW, 40, PAL.black);
+    ctx.fillStyle = PAL.cream;
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('TOKYO × MILANO DESIGN EXHIBITION  //  FILM NO. 12', innerX + 18, 54);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAL.yellow;
+    ctx.fillText('MEMPHIS WINTER POP 2027  ·  COLLECTOR PRINT', innerX + innerW - 18, 54);
+
+    // Bottom Exhibition Footer Strip (safely above 3px HUD rail!)
+    fillRectCrisp(innerX, 818, innerW, 40, PAL.cream);
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(innerX, 818, innerW, 40);
+    ctx.fillStyle = PAL.black;
+    ctx.font = `700 12px ${FONT_MONO}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('ETTORE SOTTSASS (1981)  ×  HIROSHI NAGAI (1982)', innerX + 18, 838);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = PAL.coral;
+    ctx.fillText('WINTER PALM EDITION  //  00:48 FINALE', innerX + innerW - 18, 838);
+
+    // =====================================================================
+    // CENTRAL COBALT CLEAR-SKY ARCHITECTURAL POSTER BLOCK (钴蓝晴空块)
+    // =====================================================================
+    const boxP = easeOutExpo(seg(lt, 0.25, 1.25));
+    const bx = innerX + 18;
+    const by = 98;
+    const bw = innerW - 36;
+    const bh = 696;
+
+    ctx.save();
+    // Center-expand cleanly with crisp backing plates
+    ctx.translate(bx + bw * 0.5, by + bh * 0.5);
+    ctx.scale(boxP, boxP);
+    ctx.translate(-(bx + bw * 0.5), -(by + bh * 0.5));
+
+    // Layered Mint & Yellow offset backing poster frames (Memphis multi-plane aesthetic!)
+    fillRectCrisp(bx + 18, by + 18, bw, bh, PAL.black);
+    fillRectCrisp(bx + 10, by + 10, bw, bh, PAL.yellow);
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(bx + 10, by + 10, bw, bh);
+
+    // Main Cobalt Clear-Sky Field
+    fillRectCrisp(bx, by, bw, bh, PAL.cobalt);
+
+    // Clipped Scenic Graphic Elements Inside the Cobalt Sky Block
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(bx, by, bw, bh);
+    ctx.clip();
+
+    // Subtle crisp graphic upper sky strip & mint turquoise resort water strip at bottom of cobalt block
+    fillRectCrisp(bx, by, bw, 96, PAL.cobaltMid);
+    fillRectCrisp(bx, by + bh - 122, bw, 122, PAL.mint);
+    fillRectCrisp(bx, by + bh - 122, bw, 6, PAL.cream);
+
+    // Crisp horizontal perspective white pool-tile lines inside bottom mint band
+    ctx.strokeStyle = 'rgba(250, 247, 240, 0.42)';
+    ctx.lineWidth = 2;
+    for (let r = 1; r <= 4; r++) {
+      const py = by + bh - 122 + r * 26;
+      ctx.beginPath();
+      ctx.moveTo(bx, py);
+      ctx.lineTo(bx + bw, py);
+      ctx.stroke();
+    }
+    for (let c = 0; c <= 12; c++) {
+      const pxTop = lerp(bx + 60, bx + bw - 60, c / 12);
+      const pxBot = lerp(bx - 80, bx + bw + 80, c / 12);
+      ctx.beginPath();
+      ctx.moveTo(pxTop, by + bh - 122);
+      ctx.lineTo(pxBot, by + bh);
+      ctx.stroke();
+    }
+
+    // Giant Bright Yellow Half-Sun Medallion with diagonal stripes behind center horizon
+    const sunP = easeOutBack(seg(lt, 0.75, 1.7));
+    if (sunP > 0.01) {
+      drawStripedCircle(720, by + bh - 122, 165 * sunP, 13, PAL.yellow, PAL.coral, -35 + lt * 4, PAL.black, 4.5, 0);
+      // Cleanly re-mask bottom mint pool band over lower half of sun
+      fillRectCrisp(bx, by + bh - 122, bw, 122, PAL.mint);
+      fillRectCrisp(bx, by + bh - 122, bw, 5, PAL.black);
+      // Crisp stepped cream sun-reflection bars on mint pool band
+      for (let k = 0; k < 5; k++) {
+        const rw = 210 - k * 34;
+        fillRectCrisp(720 - rw * 0.5, by + bh - 102 + k * 19, rw, 7, k % 2 === 0 ? PAL.cream : PAL.yellow);
+      }
+    }
+
+    // Twin Minimalist Geometric Palm Silhouettes framing lower-left & lower-right corners cleanly (zero text overlap!)
+    const palmP = easeOutExpo(seg(lt, 0.9, 1.9));
+    const gentleSway = Math.sin(lt * 0.8) * 0.03;
+    ctx.save();
+    ctx.translate((1 - palmP) * -100, 0);
+    drawNagaiPalm(bx + 36, by + bh + 20, bx + 84, by + 408, bx + 28, by + 540, 24, 9, 0.66, gentleSway, PAL.black, PAL.skyLight);
+    ctx.restore();
+    ctx.save();
+    ctx.translate((1 - palmP) * 100, 0);
+    drawNagaiPalm(bx + bw - 36, by + bh + 20, bx + bw - 84, by + 408, bx + bw - 28, by + 540, 24, 9, 0.66, -gentleSway, PAL.black, PAL.skyLight);
+    ctx.restore();
+
+    // Crisp Flat White Graphic Clouds in Upper Sky
+    fillRectCrisp(bx + 68, by + 114, 152, 12, PAL.cream);
+    fillRectCrisp(bx + 96, by + 104, 82, 10, PAL.cream);
+    fillRectCrisp(bx + bw - 224, by + 124, 162, 12, PAL.cream);
+    fillRectCrisp(bx + bw - 188, by + 114, 84, 10, PAL.cream);
+
+    // Crisp Memphis Coral/Yellow Zigzag Accents & Diamond Sparkles cleanly ABOVE typography
+    const zigP = easeOutExpo(seg(lt, 1.3, 2.1));
+    if (zigP > 0.01) {
+      drawMemphisSquiggle(bx + 64, by + 158, 128 * zigP, 10, 2.5, lt * 0.7, 7, PAL.coral, PAL.black);
+      drawMemphisSquiggle(bx + bw - 192, by + 158, 128 * zigP, 10, 2.5, -lt * 0.7, 7, PAL.yellow, PAL.black);
+      drawDiamondStar(bx + 290, by + 132, 12 * zigP, PAL.yellow);
+      drawDiamondStar(bx + bw - 290, by + 138, 14 * zigP, PAL.cream);
+      drawDiamondStar(720, by + 128, 10 * zigP, PAL.mintLight);
+    }
+
+    ctx.restore(); // end cobalt block clip
+
+    // Thick Crisp Black Poster Border
+    ctx.strokeStyle = PAL.black;
+    ctx.lineWidth = 5;
+    ctx.strokeRect(bx, by, bw, bh);
+
+    // =====================================================================
+    // Layer 3: MONUMENTAL 3D-SHADOW FLAT TYPOGRAPHY
+    // 「2027 · 万事胜意 / GOOD VIBES ONLY」
+    // =====================================================================
+    const hero1P = easeOutBack(seg(lt, 1.25, 2.15));
+    const hero2P = easeOutBack(seg(lt, 1.85, 2.75));
+    const sealP  = easeOutBack(seg(lt, 2.45, 3.25));
+
+    // Top micro graphic badge with pure vector diamond stars
+    if (hero1P > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = clamp01(hero1P);
+      drawExtrudedBlock(720 - 188, by + 32, 376, 36, 5, 5, PAL.cream, PAL.black, PAL.black, PAL.black, 3);
+      drawDiamondStar(720 - 160, by + 50, 8, PAL.coral);
+      drawDiamondStar(720 + 160, by + 50, 8, PAL.coral);
+      ctx.fillStyle = PAL.black;
+      ctx.font = `900 14px ${FONT_MONO}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WINTER PALM POP EXHIBITION', 720, by + 51);
+      ctx.restore();
+    }
+
+    // HERO LINE 1: Massive 3D-Extruded "2027 · 万事胜意" (generous breathing room around all edges!)
+    if (hero1P > 0.01) {
+      ctx.save();
+      ctx.translate(720, by + 260);
+      ctx.scale(hero1P, hero1P);
+      drawPopText('2027 · 万事胜意', 0, 24, {
+        font: `900 102px ${FONT_DISPLAY}`,
+        fill: PAL.yellow,
+        stroke: PAL.black,
+        strokeW: 7,
+        extrudeSteps: 11,
+        extrudeCol: PAL.black,
+        shadowX: 11,
+        shadowY: 11,
+        align: 'center'
+      });
+      drawPopText('2027 · 万事胜意', -2, 22, {
+        font: `900 102px ${FONT_DISPLAY}`,
+        fill: PAL.cream,
+        stroke: PAL.black,
+        strokeW: 6,
+        shadowCol: PAL.coral,
+        shadowX: 6,
+        shadowY: 6,
+        align: 'center'
+      });
+      ctx.restore();
+    }
+
+    // HERO LINE 2: Bold Ribbon Banner "GOOD VIBES ONLY"
+    if (hero2P > 0.01) {
+      ctx.save();
+      ctx.translate(720, by + 394);
+      ctx.scale(hero2P, hero2P);
+      // Vivid Coral Ribbon Box with hard Black 3D Shadow
+      drawExtrudedBlock(-356, -48, 712, 96, 12, 12, PAL.coral, PAL.black, PAL.black, PAL.black, 5);
+      // Yellow & Mint geometric corner accent squares on ribbon
+      fillRectCrisp(-340, -32, 15, 15, PAL.yellow);
+      fillRectCrisp(325, -32, 15, 15, PAL.yellow);
+      fillRectCrisp(-340, 17, 15, 15, PAL.mint);
+      fillRectCrisp(325, 17, 15, 15, PAL.mint);
+
+      drawPopText('GOOD VIBES ONLY', 0, 19, {
+        font: `900 54px ${FONT_DISPLAY}`,
+        fill: PAL.cream,
+        stroke: PAL.black,
+        strokeW: 4,
+        shadowCol: PAL.black,
+        shadowX: 5,
+        shadowY: 5,
+        align: 'center'
+      });
+      ctx.restore();
+    }
+
+    // Crisp Collector Exhibition Seal Stamp on lower-right corner of cobalt block
+    if (sealP > 0.01) {
+      ctx.save();
+      ctx.translate(bx + bw - 134, by + bh - 178);
+      ctx.scale(sealP, sealP);
+      ctx.rotate(-0.18 + Math.sin(lt * 0.9) * 0.04);
+      ctx.beginPath();
+      ctx.arc(6, 6, 56, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.black;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.yellow;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = PAL.black;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.coral;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.black;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 13px ${FONT_MONO}`;
+      ctx.fillText('HAPPY', 0, -16);
+      ctx.font = `900 22px ${FONT_DISPLAY}`;
+      ctx.fillText('2027', 0, 4);
+      ctx.font = `700 10px ${FONT_MONO}`;
+      ctx.fillText('MILANO×TOKYO', 0, 24);
+      ctx.restore();
+    }
+
+    ctx.restore(); // end box expand
+    ctx.restore(); // end stage transform
+  }
+
+  // =========================================================================
+  // 10. MASTER DETERMINISTIC RENDERER `renderAt(sec)`
+  // =========================================================================
+  function renderAt(sec) {
+    const t = clamp(Number(sec) || 0, 0, DURATION);
+
+    ctx.save();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    if (t < 8.0) {
+      renderAct1(t);
+    } else if (t < 16.0) {
+      renderAct2(t - 8.0);
+    } else if (t < 24.0) {
+      renderAct3(t - 16.0);
+    } else if (t < 32.0) {
+      renderAct4(t - 24.0);
+    } else if (t < 40.0) {
+      renderAct5(t - 32.0);
+    } else {
+      renderAct6(t - 40.0);
+    }
+
+    ctx.restore();
+    updateHUD(t);
+  }
+
+  // =========================================================================
+  // 11. PURE WEB AUDIO API 1980s TATSURO YAMASHITA / CITY POP SYNTH SCORE
+  //     120 BPM (8th/16th grid) · Slap Funk Bass + DX7 FM EPiano + Crisp Hats
+  // =========================================================================
+  let audioCtx = null;
+  let masterGain = null;
+  let noiseBuffer = null;
+  let soundEnabled = false;
+  let lastAudioSec = 0;
+
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.34;
+      masterGain.connect(audioCtx.destination);
+
+      // Pre-generate deterministic white noise buffer for crisp 80s snare/hi-hat
+      const len = audioCtx.sampleRate * 0.5;
+      noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (hash1(999 + i * 0.37) * 2 - 1);
+      }
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return true;
+  }
+
+  function midiToFreq(m) {
+    return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  // Bright Yamaha DX7-style FM Electric Piano (glassy tine attack + warm sine body)
+  function playFMEPiano(when, midiNotes, dur, vel) {
+    if (!audioCtx || !masterGain) return;
+    const g = (vel || 0.22) / Math.sqrt(midiNotes.length);
+    for (let i = 0; i < midiNotes.length; i++) {
+      const f = midiToFreq(midiNotes[i]);
+      const car = audioCtx.createOscillator();
+      const mod = audioCtx.createOscillator();
+      const modGain = audioCtx.createGain();
+      const env = audioCtx.createGain();
+
+      car.type = 'sine';
+      car.frequency.setValueAtTime(f, when);
+      mod.type = 'sine';
+      mod.frequency.setValueAtTime(f * 2.0, when); // classic glassy 2:1 FM ratio
+
+      modGain.gain.setValueAtTime(f * 3.2, when);
+      modGain.gain.exponentialRampToValueAtTime(f * 0.25, when + 0.14);
+      modGain.gain.exponentialRampToValueAtTime(1.0, when + dur);
+
+      env.gain.setValueAtTime(0.0001, when);
+      env.gain.linearRampToValueAtTime(g, when + 0.008);
+      env.gain.exponentialRampToValueAtTime(g * 0.45, when + 0.18);
+      env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+      mod.connect(modGain);
+      modGain.connect(car.frequency);
+      car.connect(env);
+      env.connect(masterGain);
+
+      car.start(when);
+      mod.start(when);
+      car.stop(when + dur + 0.03);
+      mod.stop(when + dur + 0.03);
+    }
+  }
+
+  // Punchy 1980s City Pop Slap Funk Bass (Thumb slap + resonant filter pop)
+  function playSlapBass(when, midi, dur, isPop, vel) {
+    if (!audioCtx || !masterGain) return;
+    const f = midiToFreq(midi);
+    const osc = audioCtx.createOscillator();
+    const sub = audioCtx.createOscillator();
+    const flt = audioCtx.createBiquadFilter();
+    const env = audioCtx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(f, when);
+    sub.type = 'triangle';
+    sub.frequency.setValueAtTime(f, when);
+
+    flt.type = 'lowpass';
+    flt.Q.setValueAtTime(isPop ? 6.5 : 4.0, when);
+    flt.frequency.setValueAtTime(isPop ? 2900 : 1800, when);
+    flt.frequency.exponentialRampToValueAtTime(220, when + (isPop ? 0.09 : 0.075));
+
+    const v = vel || 0.30;
+    env.gain.setValueAtTime(0.0001, when);
+    env.gain.linearRampToValueAtTime(v, when + 0.005);
+    env.gain.exponentialRampToValueAtTime(v * 0.5, when + 0.09);
+    env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+    osc.connect(flt);
+    sub.connect(flt);
+    flt.connect(env);
+    env.connect(masterGain);
+
+    osc.start(when);
+    sub.start(when);
+    osc.stop(when + dur + 0.02);
+    sub.stop(when + dur + 0.02);
+  }
+
+  // Crisp 1980s Linndrum-style Kick
+  function playKick(when, vel) {
+    if (!audioCtx || !masterGain) return;
+    const osc = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(148, when);
+    osc.frequency.exponentialRampToValueAtTime(46, when + 0.085);
+    env.gain.setValueAtTime(vel || 0.44, when);
+    env.gain.exponentialRampToValueAtTime(0.0001, when + 0.19);
+    osc.connect(env);
+    env.connect(masterGain);
+    osc.start(when);
+    osc.stop(when + 0.21);
+  }
+
+  // Crisp 1980s Snare
+  function playSnare(when, vel) {
+    if (!audioCtx || !masterGain || !noiseBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.setValueAtTime(2400, when);
+    hp.Q.setValueAtTime(0.9, when);
+    const nEnv = audioCtx.createGain();
+    nEnv.gain.setValueAtTime((vel || 0.24), when);
+    nEnv.gain.exponentialRampToValueAtTime(0.0001, when + 0.14);
+    src.connect(hp);
+    hp.connect(nEnv);
+    nEnv.connect(masterGain);
+    src.start(when);
+    src.stop(when + 0.16);
+
+    // Body tone
+    const body = audioCtx.createOscillator();
+    const bEnv = audioCtx.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(198, when);
+    body.frequency.exponentialRampToValueAtTime(118, when + 0.06);
+    bEnv.gain.setValueAtTime((vel || 0.24) * 0.7, when);
+    bEnv.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
+    body.connect(bEnv);
+    bEnv.connect(masterGain);
+    body.start(when);
+    body.stop(when + 0.1);
+  }
+
+  // Crisp Sparkling Hi-Hat (Closed / Open)
+  function playHiHat(when, open, vel) {
+    if (!audioCtx || !masterGain || !noiseBuffer) return;
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const hp = audioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.setValueAtTime(7200, when);
+    const env = audioCtx.createGain();
+    const dur = open ? 0.18 : 0.045;
+    env.gain.setValueAtTime(vel || 0.11, when);
+    env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    src.connect(hp);
+    hp.connect(env);
+    env.connect(masterGain);
+    src.start(when);
+    src.stop(when + dur + 0.01);
+  }
+
+  // Bright Crystal Bell / Champagne Clink Chime
+  function playCrystalChime(when, midi, dur, vel) {
+    if (!audioCtx || !masterGain) return;
+    const f = midiToFreq(midi);
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const env = audioCtx.createGain();
+    osc1.type = 'sine';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(f, when);
+    osc2.frequency.setValueAtTime(f * 2.756, when);
+    env.gain.setValueAtTime(0.0001, when);
+    env.gain.linearRampToValueAtTime(vel || 0.16, when + 0.005);
+    env.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    osc1.connect(env);
+    osc2.connect(env);
+    env.connect(masterGain);
+    osc1.start(when);
+    osc2.start(when);
+    osc1.stop(when + dur + 0.02);
+    osc2.stop(when + dur + 0.02);
+  }
+
+  // 4-bar Royal Road City Pop Progression (D Major: Gmaj9 -> A13 -> F#m9 -> Bm9)
+  const CHORD_PROG = [
+    { root: 43, chord: [55, 59, 62, 66, 69] }, // Bar 0: Gmaj9
+    { root: 45, chord: [57, 61, 64, 67, 71] }, // Bar 1: A13
+    { root: 42, chord: [54, 57, 61, 64, 68] }, // Bar 2: F#m9
+    { root: 47, chord: [59, 62, 66, 69, 73] }  // Bar 3: Bm9
+  ];
+  const DAWN_PROG = [
+    { root: 40, chord: [52, 55, 59, 62, 66] }, // Em9
+    { root: 45, chord: [57, 61, 64, 67, 71] }, // A13
+    { root: 42, chord: [54, 57, 61, 64, 69] }, // F#m11
+    { root: 50, chord: [62, 66, 69, 73, 76] }  // Dmaj9 (bright sunlit resolution!)
+  ];
+
+  // Schedule 16th-note step events deterministically between prevSec and currSec
+  function triggerCityPopStep(stepIdx, when) {
+    // 120 BPM => 8 steps (16th notes) per second; 16 steps = 1 bar (2.0s); 64 steps = 1 Act (8.0s)
+    const actIdx = Math.floor(stepIdx / 64);
+    const barInAct = Math.floor((stepIdx % 64) / 16);
+    const s = stepIdx % 16; // 16th note inside bar [0..15]
+
+    const prog = (actIdx >= 4) ? DAWN_PROG : CHORD_PROG;
+    const harm = prog[barInAct];
+
+    // Special champagne glass crystal clink at t=35.375s (step 283)
+    if (stepIdx === 283) {
+      playCrystalChime(when, 86, 0.85, 0.18);
+      playCrystalChime(when + 0.03, 93, 0.95, 0.14);
+    }
+
+    // Act Finale (Act VI: 40–48s, steps 320..383): Joyful closing fanfare + radiant Dmaj9 hold
+    if (actIdx === 5) {
+      if (stepIdx === 320) {
+        playFMEPiano(when, [62, 66, 69, 73, 76, 81], 2.2, 0.30);
+        playSlapBass(when, 38, 0.8, false, 0.34);
+        playKick(when, 0.45);
+        playHiHat(when, true, 0.14);
+      } else if (stepIdx < 352) {
+        // Light celebratory 4-second groove resolving at t=44.0s
+        if (s === 0 || s === 6 || s === 10) playKick(when, 0.34);
+        if (s === 4 || s === 12) playSnare(when, 0.20);
+        if (s % 2 === 0) playHiHat(when, s === 14, 0.09);
+        if (s === 0 || s === 6) playFMEPiano(when, harm.chord, 0.55, 0.22);
+        if (s === 0 || s === 3 || s === 10) playSlapBass(when, harm.root + (s === 10 ? 12 : 0), 0.22, s === 10, 0.26);
+      } else if (stepIdx === 352) {
+        // Iconic Finale Resolution Chord at t=44.0s (Dmaj9 sparkle hold!)
+        playFMEPiano(when, [50, 57, 62, 66, 69, 73, 76], 3.8, 0.32);
+        playSlapBass(when, 38, 1.5, false, 0.30);
+        playCrystalChime(when + 0.08, 86, 1.6, 0.13);
+        playCrystalChime(when + 0.20, 90, 1.8, 0.12);
+        playCrystalChime(when + 0.34, 93, 2.0, 0.11);
+      }
+      return;
+    }
+
+    // 1. Crisp Hi-Hat Groove across Acts I–V
+    if (actIdx === 0) {
+      // Act I: Light architectural pulse
+      if (s % 2 === 0) playHiHat(when, s === 14, s % 4 === 0 ? 0.10 : 0.06);
+    } else if (actIdx === 1) {
+      // Act II: Smooth Nagai night-pool breeze ride
+      if (s % 2 === 0) playHiHat(when, s === 10, 0.065);
+    } else {
+      // Act III, IV, V: Full sparkling 16th-note City Pop hat
+      playHiHat(when, s === 14, s % 4 === 0 ? 0.11 : (s % 2 === 0 ? 0.075 : 0.045));
+    }
+
+    // 2. Kick & Snare Pattern
+    const fullGroove = (actIdx === 2 || actIdx === 3 || actIdx === 4 || (actIdx === 0 && barInAct >= 2));
+    if (fullGroove) {
+      if (s === 0 || s === 6 || s === 10) playKick(when, actIdx === 3 ? 0.44 : 0.38);
+      if (s === 4 || s === 12) playSnare(when, actIdx === 3 ? 0.26 : 0.22);
+    } else if (actIdx === 1) {
+      // Silky poolside half-time pulse
+      if (s === 0 || s === 10) playKick(when, 0.30);
+      if (s === 4 || s === 12) playSnare(when, 0.13);
+    }
+
+    // 3. Bright FM Electric Piano 7th / 9th Chords
+    if (actIdx === 1) {
+      // Lush sustained Nagai chords + high sparkle bell arpeggio
+      if (s === 0) playFMEPiano(when, harm.chord, 1.85, 0.24);
+      if (s === 6 || s === 12) {
+        const arpNote = harm.chord[(s / 2) % harm.chord.length] + 12;
+        playCrystalChime(when, arpNote, 0.45, 0.09);
+      }
+    } else if (actIdx === 3) {
+      // Act IV Memphis Carnival syncopated punchy stabs!
+      if (s === 0 || s === 3 || s === 6 || s === 11) {
+        playFMEPiano(when, harm.chord, s === 11 ? 0.42 : 0.26, 0.27);
+      }
+    } else {
+      // Classic Yamashita-style upbeat syncopated comping
+      if (s === 0 || s === 6 || s === 11) {
+        playFMEPiano(when, harm.chord, s === 0 ? 0.65 : 0.38, 0.24);
+      }
+    }
+
+    // 4. Slap Funk Bassline with Octave Pops!
+    const bassOn = (actIdx >= 1 || barInAct >= 1);
+    if (bassOn) {
+      const r = harm.root;
+      if (s === 0) playSlapBass(when, r, 0.24, false, 0.31);
+      else if (s === 3) playSlapBass(when, r + 12, 0.16, true, 0.26); // crisp octave slap pop!
+      else if (s === 6) playSlapBass(when, r, 0.20, false, 0.28);
+      else if (s === 10) playSlapBass(when, r + 7, 0.18, false, 0.25);
+      else if (s === 13 && (actIdx === 2 || actIdx === 3)) playSlapBass(when, r + 12, 0.14, true, 0.24);
+      else if (s === 14) playSlapBass(when, r + 10, 0.16, false, 0.23);
+    }
+
+    // 5. Crisp Transition Sparkle Run at end of each Act (barInAct === 3, s === 12..15)
+    if (barInAct === 3 && s >= 12) {
+      const runNotes = [74, 78, 81, 86]; // D5 F#5 A5 D6
+      playCrystalChime(when, runNotes[s - 12], 0.42, 0.12);
+    }
+  }
+
+  function processAudioWindow(prevSec, currSec) {
+    if (!soundEnabled || !audioCtx) return;
+    if (currSec <= prevSec) return;
+    const stepDur = 0.125; // 120 BPM 16th note
+    const startStep = Math.floor(prevSec / stepDur) + 1;
+    const endStep = Math.floor(currSec / stepDur);
+    const now = audioCtx.currentTime;
+    for (let st = startStep; st <= endStep; st++) {
+      if (st >= 0 && st < Math.floor(DURATION / stepDur)) {
+        const offset = Math.max(0, st * stepDur - prevSec);
+        triggerCityPopStep(st, now + Math.min(0.08, offset));
+      }
+    }
+  }
+
+  // =========================================================================
+  // 12. PLAYBACK ENGINE, HUD SYNC & PUBLIC CONTRACT INTERFACE
+  // =========================================================================
+  const btnPlay = document.getElementById('btn-play');
+  const btnReplay = document.getElementById('btn-replay');
+  const btnSound = document.getElementById('btn-sound');
+  const soundHint = document.getElementById('sound-hint');
+  const actLabel = document.getElementById('act-label');
+  const timeLabel = document.getElementById('time-label');
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressFill = document.getElementById('progress-fill');
+
+  // Inject crisp Act marker ticks onto the 3px progress rail
+  for (let i = 1; i < ACTS.length; i++) {
+    const tickEl = document.createElement('div');
+    tickEl.className = 'act-tick';
+    tickEl.style.left = `${(ACTS[i].t / DURATION) * 100}%`;
+    progressWrap.appendChild(tickEl);
+  }
+
+  let currentSec = 0;
+  let isPlaying = false;
+  let rafId = null;
+  let lastPerfMs = null;
+  let idleTimer = null;
+
+  function formatMMSS(sec) {
+    const s = Math.floor(clamp(sec, 0, DURATION));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function updateHUD(sec) {
+    let actIdx = 0;
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t - 0.0001) {
+        actIdx = i;
+        break;
+      }
+    }
+    actLabel.textContent = ACTS[actIdx].name;
+    timeLabel.textContent = `${formatMMSS(sec)} / 00:48`;
+    progressFill.style.width = `${(sec / DURATION) * 100}%`;
+    btnPlay.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = soundEnabled ? 'SOUND: ON' : 'SOUND: OFF';
+
+    // Harmonize HUD contrast on dark cobalt scenes (Act II night pool)
+    const darkBg = (sec >= 8.0 && sec < 16.0);
+    document.body.classList.toggle('hud-dark-bg', darkBg);
+  }
+
+  function bumpHudActivity() {
+    document.body.classList.remove('hud-idle');
+    document.body.classList.add('hud-active');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      document.body.classList.remove('hud-active');
+      if (isPlaying) document.body.classList.add('hud-idle');
+    }, 2400);
+  }
+
+  function tick(nowMs) {
+    if (!isPlaying) return;
+    if (lastPerfMs === null) lastPerfMs = nowMs;
+    const dt = Math.min(0.1, Math.max(0, (nowMs - lastPerfMs) / 1000));
+    lastPerfMs = nowMs;
+
+    const prev = currentSec;
+    currentSec = Math.min(DURATION, currentSec + dt);
+    processAudioWindow(prev, currentSec);
+    renderAt(currentSec);
+
+    if (currentSec >= DURATION) {
+      isPlaying = false;
+      updateHUD(currentSec);
+      document.body.classList.remove('hud-idle');
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function setSound(enable) {
+    if (enable) {
+      if (!ensureAudioContext()) return;
+      soundEnabled = true;
+      soundHint.classList.add('hidden');
+      lastAudioSec = currentSec;
+    } else {
+      soundEnabled = false;
+    }
+    updateHUD(currentSec);
+  }
+
+  window.__seek = function (sec) {
+    const clamped = clamp(Number(sec) || 0, 0, DURATION);
+    isPlaying = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastPerfMs = null;
+    currentSec = clamped;
+    lastAudioSec = clamped;
+    renderAt(currentSec);
+  };
+
+  window.__play = function () {
+    if (currentSec >= DURATION) currentSec = 0;
+    if (isPlaying) return;
+    isPlaying = true;
+    lastPerfMs = null;
+    lastAudioSec = currentSec - 0.001;
+    updateHUD(currentSec);
+    bumpHudActivity();
+    rafId = requestAnimationFrame(tick);
+  };
+
+  window.__pause = function () {
+    isPlaying = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastPerfMs = null;
+    updateHUD(currentSec);
+    document.body.classList.remove('hud-idle');
+  };
+
+  window.renderAt = renderAt;
+
+  // Event bindings
+  btnPlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isPlaying) window.__pause();
+    else window.__play();
+  });
+
+  btnReplay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.__seek(0);
+    window.__play();
+  });
+
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSound(!soundEnabled);
+  });
+
+  soundHint.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSound(true);
+    if (!isPlaying && currentSec < DURATION) window.__play();
+  });
+
+  progressWrap.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const rect = progressWrap.getBoundingClientRect();
+    const ratio = clamp01((e.clientX - rect.left) / rect.width);
+    const wasPlaying = isPlaying;
+    window.__seek(ratio * DURATION);
+    if (wasPlaying) window.__play();
+  });
+
+  canvas.addEventListener('click', () => {
+    bumpHudActivity();
+    if (!soundEnabled) {
+      setSound(true);
+    } else {
+      if (isPlaying) window.__pause();
+      else window.__play();
+    }
+  });
+
+  window.addEventListener('mousemove', bumpHudActivity);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (isPlaying) window.__pause();
+      else window.__play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      setSound(!soundEnabled);
+    } else if (e.key === 'r' || e.key === 'R') {
+      window.__seek(0);
+      window.__play();
+    } else if (e.key === 'ArrowRight') {
+      window.__seek(currentSec + 2);
+    } else if (e.key === 'ArrowLeft') {
+      window.__seek(currentSec - 2);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderAt(currentSec);
+  });
+
+  // =========================================================================
+  // 13. INITIALIZATION & QUERY PARAMS (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  function init() {
+    resizeCanvas();
+
+    const params = new URLSearchParams(window.location.search);
+    const cleanParam = params.get('clean');
+    const tParam = params.get('t');
+    const autoplayParam = params.get('autoplay');
+
+    if (cleanParam === '1' || cleanParam === 'true') {
+      document.body.classList.add('clean-mode');
+    }
+
+    if (tParam !== null && tParam !== '' && !isNaN(Number(tParam))) {
+      document.body.classList.add('static-seek');
+      soundHint.classList.add('hidden');
+      window.__seek(Number(tParam));
+      return;
+    }
+
+    if (autoplayParam === '0') {
+      window.__seek(0);
+      return;
+    }
+
+    window.__seek(0);
+    window.__play();
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    init();
+    document.fonts.ready.then(() => renderAt(currentSec));
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

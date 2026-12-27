@@ -1,0 +1,2357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>鹤舞新春 · 2027 极简东方构成 — GEOMETRIC CRANE &amp; SUN</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #f6f2e8;
+    color: #141414;
+    font-family: "Noto Serif SC", "STSong", "Songti SC", "SimSun", Georgia, serif;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* Minimalist Exhibition Sound Prompt (Top Right) */
+  #sound-hint {
+    position: fixed;
+    top: 18px;
+    right: 24px;
+    z-index: 20;
+    font-family: "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 10px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: rgba(20, 20, 20, 0.56);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(20, 20, 20, 0.22);
+    padding: 3px 0 4px 0;
+    cursor: pointer;
+    transition: opacity 0.5s ease, color 0.35s ease, border-color 0.35s ease;
+    pointer-events: auto;
+  }
+  #sound-hint:hover {
+    color: #d92b24;
+    border-color: #d92b24;
+  }
+  #sound-hint.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Ultra-slim Bottom Film Bar (3px progress rail + single-line hover controls) */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  #hud-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 24px 8px 24px;
+    font-family: "Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: rgba(20, 20, 20, 0.72);
+    background: linear-gradient(to top, rgba(246, 242, 232, 0.88), rgba(246, 242, 232, 0));
+    opacity: 0.92;
+    transition: opacity 0.45s ease, color 0.35s ease, background 0.35s ease;
+    pointer-events: auto;
+  }
+  body.hud-idle #hud-bar {
+    opacity: 0.14;
+  }
+  #hud:hover #hud-bar,
+  body.hud-active #hud-bar {
+    opacity: 0.96;
+  }
+  body.hud-dark-bg #hud-bar {
+    color: rgba(246, 242, 232, 0.92);
+    background: linear-gradient(to top, rgba(22, 44, 78, 0.88), rgba(22, 44, 78, 0));
+  }
+  body.hud-gold-bg #hud-bar {
+    color: rgba(20, 20, 20, 0.84);
+    background: linear-gradient(to top, rgba(190, 146, 54, 0.72), rgba(190, 146, 54, 0));
+  }
+  body.static-seek #sound-hint {
+    display: none !important;
+  }
+  body.hud-dark-bg #hud-bar button {
+    color: rgba(246, 242, 232, 0.86);
+  }
+  body.hud-dark-bg #hud-bar button:hover {
+    color: #ffffff;
+  }
+  body.hud-dark-bg #progress-wrap {
+    background: rgba(246, 242, 232, 0.22);
+  }
+  body.hud-dark-bg .act-tick {
+    background: rgba(246, 242, 232, 0.55);
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  #hud-bar button {
+    appearance: none;
+    background: none;
+    border: none;
+    padding: 2px 0;
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(20, 20, 20, 0.76);
+    cursor: pointer;
+    transition: color 0.2s ease;
+  }
+  #hud-bar button:hover {
+    color: #d92b24;
+  }
+  #act-label {
+    font-family: "Noto Serif SC", "STSong", "Songti SC", serif;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    font-weight: 500;
+  }
+  #time-label {
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    opacity: 0.78;
+  }
+
+  /* 3px Progress Rail with Act Ticks */
+  #progress-wrap {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(20, 20, 20, 0.14);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: height 0.2s ease;
+  }
+  #progress-wrap:hover {
+    height: 5px;
+  }
+  #progress-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #d92b24;
+    pointer-events: none;
+  }
+  .act-tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(20, 20, 20, 0.34);
+    pointer-events: none;
+  }
+
+  /* Clean capture mode (?clean=1) */
+  body.clean-mode #hud,
+  body.clean-mode #sound-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<button id="sound-hint" type="button">CLICK / [M] ENABLE SCORE</button>
+
+<div id="hud">
+  <div id="hud-bar">
+    <div class="hud-group">
+      <button id="btn-play" type="button">PAUSE</button>
+      <span id="act-label">Act I · 和纸留白 · 初雪</span>
+    </div>
+    <div class="hud-group">
+      <span id="time-label">00:00 / 00:48</span>
+      <button id="btn-sound" type="button">SOUND: OFF</button>
+      <button id="btn-replay" type="button">REPLAY</button>
+    </div>
+  </div>
+  <div id="progress-wrap" title="Seek timeline">
+    <div id="progress-fill"></div>
+    <div class="act-tick" style="left: 16.6667%"></div>
+    <div class="act-tick" style="left: 33.3333%"></div>
+    <div class="act-tick" style="left: 50%"></div>
+    <div class="act-tick" style="left: 66.6667%"></div>
+    <div class="act-tick" style="left: 83.3333%"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. FILM CONTRACT & PALETTE (Ikko Tanaka × Kenya Hara × Rimpa Modernism)
+  // =========================================================================
+  const DURATION = 48.0;
+  window.FILM_DURATION = DURATION;
+
+  const ACTS = [
+    { t: 0,  name: 'Act I · 和纸留白 · 初雪' },
+    { t: 8,  name: 'Act II · 田中一光 · 几何仙鹤' },
+    { t: 16, name: 'Act III · 松竹梅 · 三色构成' },
+    { t: 24, name: 'Act IV · 海波与旭日' },
+    { t: 32, name: 'Act V · 金箔屏风 · 岁首大字' },
+    { t: 40, name: 'Act VI · 归于极简 · 二零二七' }
+  ];
+
+  window.__meta = {
+    id: '05_tanaka_2027',
+    title: '鹤舞新春 · 2027 极简东方构成',
+    subtitle: 'GEOMETRIC CRANE & SUN',
+    style: 'Ikko Tanaka × Kenya Hara × Rimpa Gold Screen Modernism',
+    duration: DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  const C = {
+    washi:      '#f6f2e8',
+    washiLight: '#fbf9f3',
+    washiIvory: '#ece5d4',
+    washiStone: '#e2d9c5',
+    vermilion:  '#d92b24',
+    indigo:     '#162c4e',
+    pine:       '#1c5c3e',
+    ink:        '#141414',
+    gold:       '#c89b3c',
+    goldLight:  '#d4ab51',
+    goldDeep:   '#b1852d'
+  };
+
+  const FONT_SERIF = '"Noto Serif SC", "STZhongsong", "STSong", "Songti SC", "SimSun", Georgia, serif';
+  const FONT_SERIF_LIGHT = '"Noto Serif SC", "STSong", "Songti SC", "SimSun", Georgia, serif';
+  const FONT_SANS = '"Helvetica Neue", "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif';
+
+  // =========================================================================
+  // 2. CURATED ARCHITECTURAL EASING (Zero random jitter, strict poise & Ma)
+  // =========================================================================
+  const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const seg = (sec, t0, t1) => clamp01((sec - t0) / (t1 - t0));
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  const easeOutExpo = t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeOutQuint = t => 1 - Math.pow(1 - t, 5);
+  const easeOutQuart = t => 1 - Math.pow(1 - t, 4);
+  const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+  const easeInOutQuart = t => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
+  const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+  // =========================================================================
+  // 3. DETERMINISTIC STATIC WASHI & GOLD LEAF TEXTURE PATTERNS (Baked Once)
+  // =========================================================================
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  let washiPatternCanvas = null;
+  let goldPatternCanvas = null;
+
+  function initPaperTextures() {
+    // Subtle Echizen Washi handmade paper tooth (ultra-fine static fibers)
+    const wc = document.createElement('canvas');
+    wc.width = 256;
+    wc.height = 256;
+    const wctx = wc.getContext('2d');
+    wctx.fillStyle = C.washi;
+    wctx.fillRect(0, 0, 256, 256);
+
+    const rng = mulberry32(202705);
+    // Micro paper speckles
+    for (let i = 0; i < 650; i++) {
+      const x = rng() * 256;
+      const y = rng() * 256;
+      const w = 1 + rng() * 1.5;
+      const h = 1 + rng() * 1.2;
+      wctx.fillStyle = rng() > 0.5 ? 'rgba(182, 168, 142, 0.08)' : 'rgba(255, 255, 255, 0.22)';
+      wctx.fillRect(x, y, w, h);
+    }
+    // Fine Kozo mulberry silk fibers
+    wctx.lineWidth = 0.7;
+    for (let i = 0; i < 64; i++) {
+      const x = rng() * 256;
+      const y = rng() * 256;
+      const len = 8 + rng() * 18;
+      const ang = (rng() - 0.5) * 1.4;
+      wctx.strokeStyle = rng() > 0.45 ? 'rgba(170, 154, 126, 0.075)' : 'rgba(255, 253, 246, 0.18)';
+      wctx.beginPath();
+      wctx.moveTo(x, y);
+      wctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      wctx.stroke();
+    }
+    washiPatternCanvas = wc;
+
+    // Subtle Rimpa Matte Gold Leaf (Kinpaku) foil square tiling
+    const gc = document.createElement('canvas');
+    gc.width = 240;
+    gc.height = 240;
+    const gctx = gc.getContext('2d');
+    gctx.fillStyle = C.gold;
+    gctx.fillRect(0, 0, 240, 240);
+
+    const grng = mulberry32(202799);
+    // 2x2 gold leaf foil squares per tile (120px each) with ultra-subtle handmade Kanazawa leaf tone
+    const tileColors = ['#c89b3c', '#ca9e3f', '#c69939', '#c99d3e'];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 2; col++) {
+        gctx.fillStyle = tileColors[row * 2 + col];
+        gctx.fillRect(col * 120, row * 120, 120, 120);
+        // Subtle overlapped foil seam (flat, whisper-fine)
+        gctx.strokeStyle = 'rgba(255, 244, 205, 0.085)';
+        gctx.lineWidth = 1;
+        gctx.strokeRect(col * 120 + 0.5, row * 120 + 0.5, 119, 119);
+        gctx.strokeStyle = 'rgba(110, 76, 14, 0.065)';
+        gctx.beginPath();
+        gctx.moveTo(col * 120, row * 120 + 119.5);
+        gctx.lineTo(col * 120 + 120, row * 120 + 119.5);
+        gctx.stroke();
+      }
+    }
+    // Ultra-fine matte metallic leaf tooth
+    for (let i = 0; i < 420; i++) {
+      const x = grng() * 240;
+      const y = grng() * 240;
+      gctx.fillStyle = grng() > 0.5 ? 'rgba(255, 246, 214, 0.06)' : 'rgba(115, 80, 18, 0.05)';
+      gctx.fillRect(x, y, 1.5, 1.5);
+    }
+    goldPatternCanvas = gc;
+  }
+
+  // =========================================================================
+  // 4. TYPOGRAPHY & DRAWING PRIMITIVES
+  // =========================================================================
+  function fillWashiBg(ctx, W, H) {
+    if (washiPatternCanvas) {
+      ctx.fillStyle = ctx.createPattern(washiPatternCanvas, 'repeat');
+    } else {
+      ctx.fillStyle = C.washi;
+    }
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function fillGoldBg(ctx, W, H) {
+    if (goldPatternCanvas) {
+      ctx.fillStyle = ctx.createPattern(goldPatternCanvas, 'repeat');
+    } else {
+      ctx.fillStyle = C.gold;
+    }
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Crisp vertical CJK typography with calibrated spacing & punctuation centering
+  function drawVerticalText(ctx, text, x, y, fontSize, step, color, weight = 400, alpha = 1) {
+    if (alpha <= 0.001) return;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${fontSize}px ${FONT_SERIF}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const chars = Array.from(text);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      if (ch === ' ' || ch === '　') continue;
+      const cy = y + i * step;
+      if (ch === '·' || ch === '・') {
+        ctx.beginPath();
+        ctx.arc(x, cy, Math.max(1.5, fontSize * 0.085), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillText(ch, x, cy);
+      }
+    }
+    ctx.restore();
+  }
+
+  // Crisp horizontally tracked text (museum captions & exhibition titles)
+  function drawTrackedText(ctx, text, x, y, fontSize, tracking, color, fontStack, weight = 400, align = 'center', alpha = 1) {
+    if (alpha <= 0.001) return;
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    ctx.fillStyle = color;
+    ctx.font = `${weight} ${fontSize}px ${fontStack}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    const chars = Array.from(text);
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+
+    let curX = x;
+    if (align === 'center') curX = x - totalW / 2;
+    else if (align === 'right') curX = x - totalW;
+
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], curX, y);
+      curX += widths[i] + tracking;
+    }
+    ctx.restore();
+  }
+
+  // Subtle vertical folding-screen (Byobu) crease seams across the full height
+  function drawByobuSeams(ctx, W, H, count, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    for (let i = 1; i < count; i++) {
+      const sx = Math.round((W / count) * i) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, 0);
+      ctx.lineTo(sx, H);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Crisp architectural registration crop-mark (+)
+  function drawCropMark(ctx, x, y, size, color) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - size, y);
+    ctx.lineTo(x + size, y);
+    ctx.moveTo(x, y - size);
+    ctx.lineTo(x, y + size);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 5. ACT I (0–8s): 《和纸留白 · 初雪》 — Kenya Hara Ma & 5 Minimal Squares
+  // =========================================================================
+  function renderAct1(ctx, W, H, cx, cy, u, t) {
+    fillWashiBg(ctx, W, H);
+    drawByobuSeams(ctx, W, H, 5, 'rgba(20, 20, 20, 0.045)');
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(u, u);
+
+    // Subtle exhibition framing hairlines (top-right index only)
+    const idxReveal = easeOutCubic(seg(t, 0.4, 1.4));
+    drawTrackedText(ctx, '01 / 06', 640, -352, 12, 3.2, 'rgba(20, 20, 20, 0.46)', FONT_SANS, 500, 'right', idxReveal);
+    drawTrackedText(ctx, '2026 — 2027', 640, -330, 10, 2.8, 'rgba(20, 20, 20, 0.34)', FONT_SANS, 400, 'right', idxReveal);
+
+    // Subtle golden-ratio horizontal breath line spanning gently in center-right
+    const lineP = easeOutExpo(seg(t, 0.25, 1.8));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20, 20, 20, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-660, 290);
+    ctx.lineTo(lerp(-660, 660, lineP), 290);
+    ctx.stroke();
+    ctx.restore();
+
+    // 5 Minimalist White / Matte-Gold Geometric Squares (Fibonacci scale proportions)
+    // Carefully arranged in an asymmetric upper-right / center field preserving 75%+ sacred Ma
+    const squares = [
+      // { x, y, size, t0, t1, drop, fill, stroke, strokeW }
+      { x: 148,  y: -96,  size: 184, t0: 0.45, t1: 2.05, drop: 190, fill: C.washiIvory, stroke: '#d6ccb4', strokeW: 1.2 },
+      { x: 350,  y: -206, size: 112, t0: 1.05, t1: 2.55, drop: 160, fill: C.gold,       stroke: null,      strokeW: 0   },
+      { x: 254,  y:  66,  size: 72,  t0: 1.60, t1: 3.00, drop: 140, fill: C.washiLight, stroke: 'rgba(20, 20, 20, 0.24)', strokeW: 1.1 },
+      { x: 468,  y: -14,  size: 46,  t0: 2.10, t1: 3.35, drop: 120, fill: C.washiStone, stroke: '#cfc4aa', strokeW: 1.0 },
+      { x: 6,    y:  88,  size: 30,  t0: 2.55, t1: 3.65, drop: 100, fill: C.gold,       stroke: null,      strokeW: 0   }
+    ];
+
+    for (let i = 0; i < squares.length; i++) {
+      const sq = squares[i];
+      const p = easeOutQuint(seg(t, sq.t0, sq.t1));
+      const alpha = easeOutCubic(seg(t, sq.t0, sq.t0 + 0.55));
+      if (alpha <= 0.001) continue;
+
+      const curY = sq.y - sq.drop * (1 - p);
+
+      // Hair-thin vertical descent plumb-line that fades cleanly as the square settles
+      const guideAlpha = (1 - p) * 0.16 * alpha;
+      if (guideAlpha > 0.003) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(20, 20, 20, ${guideAlpha})`;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(sq.x, curY - sq.size / 2 - 140);
+        ctx.lineTo(sq.x, curY - sq.size / 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = sq.fill;
+      ctx.fillRect(sq.x - sq.size / 2, curY - sq.size / 2, sq.size, sq.size);
+      if (sq.stroke) {
+        ctx.strokeStyle = sq.stroke;
+        ctx.lineWidth = sq.strokeW;
+        ctx.strokeRect(sq.x - sq.size / 2 + 0.5, curY - sq.size / 2 + 0.5, sq.size - 1, sq.size - 1);
+      }
+      ctx.restore();
+    }
+
+    // Subtle registration marks anchoring the geometric field
+    const markAlpha = easeOutCubic(seg(t, 2.2, 3.4)) * 0.25;
+    if (markAlpha > 0.002) {
+      drawCropMark(ctx, 148 - 92, -96 - 92, 7, `rgba(20, 20, 20, ${markAlpha})`);
+      drawCropMark(ctx, 468 + 23, -14 + 23, 6, `rgba(20, 20, 20, ${markAlpha})`);
+    }
+
+    // Bottom-Left Refined Vertical Songti Colophon: 「二零二六 · 岁暮」
+    const textP = easeOutExpo(seg(t, 1.2, 2.6));
+    const textSlideY = (1 - textP) * 24;
+    const textAlpha = easeOutCubic(seg(t, 1.2, 2.2));
+
+    // Primary vertical title
+    drawVerticalText(ctx, '二零二六·岁暮', -585, -8 + textSlideY, 31, 41, C.ink, 400, textAlpha);
+
+    // Secondary delicate vertical caption beside it
+    const subAlpha = easeOutCubic(seg(t, 1.9, 3.0));
+    drawVerticalText(ctx, '和纸留白·初雪', -532, 68 + (1 - subAlpha) * 14, 13, 22, 'rgba(20, 20, 20, 0.54)', 300, subAlpha);
+
+    // Tiny vermilion square Hanko seal beneath secondary column
+    const sealP = easeOutExpo(seg(t, 2.6, 3.4));
+    if (sealP > 0.005) {
+      const sx = -532;
+      const sy = 236;
+      const ss = 16;
+      ctx.save();
+      ctx.globalAlpha = sealP;
+      ctx.fillStyle = C.vermilion;
+      ctx.fillRect(sx - ss / 2, sy - ss / 2, ss, ss);
+      // Tiny geometric white square notch inside the seal
+      ctx.strokeStyle = C.washi;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(sx - 4, sy - 4, 8, 8);
+      ctx.restore();
+    }
+
+    // Minimalist English museum footer
+    drawTrackedText(ctx, 'ACT I   WASHI & FIRST SNOW', -602, 336, 10.5, 3.2, 'rgba(20, 20, 20, 0.44)', FONT_SANS, 500, 'left', subAlpha);
+
+    ctx.restore();
+
+    // Opening shoji curtain subtle reveal (0.0s - 0.85s)
+    if (t < 0.9) {
+      const openP = easeInOutQuart(seg(t, 0.0, 0.85));
+      ctx.save();
+      ctx.fillStyle = C.washiIvory;
+      const halfW = (W / 2) * (1 - openP);
+      ctx.fillRect(0, 0, halfW, H);
+      ctx.fillRect(W - halfW, 0, halfW, H);
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(halfW, 0); ctx.lineTo(halfW, H);
+      ctx.moveTo(W - halfW, 0); ctx.lineTo(W - halfW, H);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Exit transition (7.3s - 8.0s): Crisp Fusuma sliding screen wipe from right to left
+    if (t > 7.3) {
+      const wipeP = easeInOutQuart(seg(t, 7.3, 8.0));
+      const edgeX = W * (1 - wipeP);
+      ctx.save();
+      fillWashiBg(ctx, W, H); // clip to incoming panel
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(edgeX, 0, W - edgeX, H);
+      ctx.clip();
+      fillWashiBg(ctx, W, H);
+      // Crisp Indigo architectural leading band
+      ctx.fillStyle = C.indigo;
+      ctx.fillRect(edgeX, 0, 14, H);
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(edgeX + 14, 0, 3, H);
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 6. ACT II (8–16s): 《田中一光 · 几何仙鹤》 — Ikko Tanaka Geometric Crane
+  //    Constructed purely from Semicircles, Right Triangles, Red Circle & Sumi Planes
+  // =========================================================================
+  function renderAct2(ctx, W, H, cx, cy, u, t) {
+    fillWashiBg(ctx, W, H);
+    drawByobuSeams(ctx, W, H, 6, 'rgba(20, 20, 20, 0.04)');
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(u, u);
+
+    // -- LAYER 1: Ikko Tanaka Architectural Color-Field Plinth behind the Crane --
+    // Indigo monolithic vertical/horizontal field + Matte Gold flank panel
+    const bgP1 = easeOutExpo(seg(t, 0.05, 1.05));
+    const bgP2 = easeOutExpo(seg(t, 0.28, 1.25));
+
+    // Main Deep Indigo field: x: [-340 .. +250], y: [-290 .. +265]
+    ctx.save();
+    ctx.fillStyle = C.indigo;
+    const indigoH = 555 * bgP1;
+    ctx.fillRect(-340, 265 - indigoH, 590, indigoH);
+    ctx.restore();
+
+    // Adjacent Matte Gold Rimpa bar: x: [+250 .. +410], y: [-290 .. +95]
+    ctx.save();
+    ctx.fillStyle = C.gold;
+    const goldH = 385 * bgP2;
+    ctx.fillRect(250, -290, 160, goldH);
+    ctx.restore();
+
+    // Crisp Pine Green small corner anchor block (Ikko Tanaka 4-color equilibrium)
+    const bgP3 = easeOutExpo(seg(t, 0.55, 1.35));
+    ctx.save();
+    ctx.fillStyle = C.pine;
+    const pineW = 160 * bgP3;
+    ctx.fillRect(250, 95, pineW, 170);
+    ctx.restore();
+
+    // Subtle geometric construction grid lines across the indigo field
+    const gridAlpha = easeOutCubic(seg(t, 0.8, 1.6)) * 0.14;
+    if (gridAlpha > 0.002) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(246, 242, 232, ${gridAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-340, 0); ctx.lineTo(250, 0);
+      ctx.moveTo(-45, -290); ctx.lineTo(-45, 265);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // -- LAYER 2: THE MODERNIST GEOMETRIC RED-CROWNED CRANE (丹顶鹤) --
+    // Gentle poised glide after assembly (zero jitter, barely perceptible majestic float)
+    const holdP = easeInOutCubic(seg(t, 3.6, 7.2));
+    const glideX = lerp(0, -14, holdP);
+    const glideY = lerp(0, -10, holdP);
+
+    ctx.save();
+    ctx.translate(glideX, glideY);
+
+    // Module A: Far / Upper Wing — Giant Pure White Quarter-Circle soaring upward-right
+    // + Warm Ivory folded plane + 2 bold flush Sumi Black geometric feather facets
+    const pWingFar = easeOutExpo(seg(t, 1.15, 2.35));
+    const pFeathFar = easeOutExpo(seg(t, 1.65, 2.65));
+    if (pWingFar > 0.001) {
+      ctx.save();
+      ctx.translate(-56, -4);
+      ctx.rotate(lerp(0.38, 0, pWingFar));
+      ctx.globalAlpha = easeOutCubic(seg(t, 1.15, 1.65));
+
+      // Monumental pure white quarter-circle wing (r = 256)
+      ctx.fillStyle = C.washiLight;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 256, -Math.PI * 0.56, -Math.PI * 0.08, false);
+      ctx.closePath();
+      ctx.fill();
+
+      // Secondary warm-ivory folded inner facet (sharp origami plane)
+      ctx.fillStyle = C.washiIvory;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(132, -218);
+      ctx.lineTo(246, -64);
+      ctx.closePath();
+      ctx.fill();
+
+      // Clean Ikko Tanaka Sumi Black wingtip facets (flush aerodynamic geometry, zero sawtooth!)
+      if (pFeathFar > 0.001) {
+        ctx.save();
+        ctx.fillStyle = C.ink;
+        const slide = (1 - pFeathFar) * 44;
+        // Upper dark geometric wingtip band
+        ctx.beginPath();
+        ctx.moveTo(132 + slide, -218 - slide * 0.2);
+        ctx.lineTo(222 + slide, -172 - slide * 0.2);
+        ctx.lineTo(182 + slide, -112 - slide * 0.2);
+        ctx.closePath();
+        ctx.fill();
+        // Lower interlocking dark right-triangle plane
+        ctx.beginPath();
+        ctx.moveTo(180 + slide, -124 - slide * 0.15);
+        ctx.lineTo(258 + slide, -92 - slide * 0.15);
+        ctx.lineTo(212 + slide, -38 - slide * 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Module B: Trailing Slender Legs (2 razor-sharp Sumi Black parallel lines)
+    const pLegs = easeOutExpo(seg(t, 1.05, 1.95));
+    if (pLegs > 0.001) {
+      ctx.save();
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'butt';
+      ctx.beginPath();
+      ctx.moveTo(114, 92);
+      ctx.lineTo(lerp(114, 344, pLegs), lerp(92, 166, pLegs));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(96, 108);
+      ctx.lineTo(lerp(96, 316, pLegs), lerp(108, 184, pLegs));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Module C: Sumi Black Tail Bustle (Crisp geometric semicircle + folded black triangle)
+    const pTail = easeOutExpo(seg(t, 0.95, 1.85));
+    if (pTail > 0.001) {
+      ctx.save();
+      const tx = (1 - pTail) * 68;
+      const ty = (1 - pTail) * 34;
+      ctx.translate(tx, ty);
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.moveTo(46, 32);
+      ctx.lineTo(208, 86);
+      ctx.lineTo(144, 152);
+      ctx.lineTo(36, 108);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(116, 78);
+      ctx.arc(116, 78, 78, 0.10, Math.PI * 0.56, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Module D: Torso — Pure White Semicircle anchored cleanly at center
+    const pBody = easeOutExpo(seg(t, 0.72, 1.68));
+    if (pBody > 0.001) {
+      ctx.save();
+      ctx.translate(0, (1 - pBody) * 86);
+      ctx.globalAlpha = easeOutCubic(seg(t, 0.72, 1.25));
+      ctx.translate(-24, 32);
+      ctx.rotate(-0.22);
+      ctx.fillStyle = C.washiLight;
+      ctx.beginPath();
+      ctx.arc(0, 0, 120, 0, Math.PI, false);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-120, 0);
+      ctx.lineTo(120, 0);
+      ctx.lineTo(56, -42);
+      ctx.lineTo(-96, -22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Module E: Near / Sweeping Foreground Wing — Monumental White Quarter-Circle & Folded Sumi Primaries
+    // Sweeps seamlessly across the Deep Indigo / Matte Gold boundary with architectural poise
+    const pWingNear = easeOutExpo(seg(t, 1.38, 2.55));
+    const pFeathNear = easeOutExpo(seg(t, 1.92, 2.85));
+    if (pWingNear > 0.001) {
+      ctx.save();
+      ctx.translate(-26, 26);
+      ctx.rotate(lerp(-0.34, 0, pWingNear));
+      ctx.globalAlpha = easeOutCubic(seg(t, 1.38, 1.88));
+
+      // Broad pure white geometric wing body (clean triangular arch + sweeping quarter-circle)
+      ctx.fillStyle = C.washiLight;
+      ctx.beginPath();
+      ctx.moveTo(-10, 4);
+      ctx.lineTo(228, -172);
+      ctx.lineTo(352, -74);
+      ctx.lineTo(246, 114);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle ivory origami fold facet along inner trailing wing
+      ctx.fillStyle = C.washiIvory;
+      ctx.beginPath();
+      ctx.moveTo(8, 12);
+      ctx.lineTo(308, -26);
+      ctx.lineTo(246, 114);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bold sculptural Sumi Black primary feather planes (3 interlocking crisp geometric steps)
+      if (pFeathNear > 0.001) {
+        ctx.save();
+        ctx.fillStyle = C.ink;
+        const sl = (1 - pFeathNear) * 52;
+        // Primary Plane 1 (sweeping outer blade across the Gold panel)
+        ctx.beginPath();
+        ctx.moveTo(228 + sl, -172);
+        ctx.lineTo(408 + sl, -98);
+        ctx.lineTo(318 + sl, -34);
+        ctx.closePath();
+        ctx.fill();
+        // Primary Plane 2 (central bold triangular blade)
+        ctx.beginPath();
+        ctx.moveTo(278 + sl, -68);
+        ctx.lineTo(406 + sl, -18);
+        ctx.lineTo(286 + sl, 48);
+        ctx.closePath();
+        ctx.fill();
+        // Primary Plane 3 (lower anchor feather meeting the Pine panel)
+        ctx.beginPath();
+        ctx.moveTo(244 + sl, 18);
+        ctx.lineTo(364 + sl, 58);
+        ctx.lineTo(238 + sl, 118);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Module F: Sleek Continuous Geometric Neck (Seamless white lower neck -> razor 45° cut -> Sumi Black neck)
+    const pNeck = easeOutExpo(seg(t, 1.55, 2.55));
+    if (pNeck > 0.001) {
+      ctx.save();
+      const nx = lerp(-86, 0, pNeck);
+      const ny = lerp(-52, 0, pNeck);
+      ctx.translate(nx, ny);
+      ctx.globalAlpha = easeOutCubic(seg(t, 1.55, 2.0));
+
+      // Continuous sleek white chest-to-neck column bridging smoothly from torso
+      ctx.fillStyle = C.washiLight;
+      ctx.beginPath();
+      ctx.moveTo(-132, 34);
+      ctx.lineTo(-222, -38);
+      ctx.lineTo(-194, -68);
+      ctx.lineTo(-76, -6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Seamless Sumi Black upper neck band meeting the white collar cleanly (ZERO gap!)
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.moveTo(-222, -38);
+      ctx.lineTo(-300, -104);
+      ctx.lineTo(-272, -134);
+      ctx.lineTo(-194, -68);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Module G: Sculpted Pure White Circular Head & Razor Matte Gold Right-Triangle Beak
+    // Gold Beak pierces boldly outside x = -340 into the pristine Echizen Washi margin!
+    const pHead = easeOutExpo(seg(t, 2.15, 2.95));
+    if (pHead > 0.001) {
+      ctx.save();
+      const hx = lerp(-60, 0, pHead);
+      ctx.translate(hx, 0);
+      ctx.globalAlpha = easeOutCubic(seg(t, 2.15, 2.55));
+
+      // Matte Gold razor beak (long crisp narrow triangle breaking across the Indigo edge!)
+      ctx.fillStyle = C.gold;
+      ctx.beginPath();
+      ctx.moveTo(-318, -134);
+      ctx.lineTo(-452, -120);
+      ctx.lineTo(-318, -106);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pure white crisp circular head (iconic Tanaka clarity!)
+      ctx.fillStyle = C.washiLight;
+      ctx.beginPath();
+      ctx.arc(-294, -120, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp Sumi Black geometric throat triangle joining circular head seamlessly to black neck
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.moveTo(-300, -96);
+      ctx.lineTo(-266, -104);
+      ctx.lineTo(-280, -82);
+      ctx.closePath();
+      ctx.fill();
+
+      // Minimalist geometric eye dot
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.arc(-306, -122, 4.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Module H: THE RED CROWN (丹顶) — Pure Japan Vermilion Solid Circle (#d92b24)
+    // Climax drop at t = 3.0s..3.78s (absolute sec 11.0..11.78s)
+    const pCrown = easeOutExpo(seg(t, 3.0, 3.78));
+    if (pCrown > 0.001) {
+      const cyCrown = lerp(-248, -158, pCrown);
+      const rCrown = lerp(4, 23, easeOutCubic(seg(t, 3.0, 3.55)));
+      ctx.save();
+      ctx.fillStyle = C.vermilion;
+      ctx.beginPath();
+      ctx.arc(-291, cyCrown, rCrown, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore(); // end crane glide group
+
+    // -- LAYER 3: Exhibition Typography & Registration Marks --
+    const typoA = easeOutCubic(seg(t, 1.8, 2.9));
+    // Far-left vertical column on pristine Washi margin
+    drawVerticalText(ctx, '几何仙鹤', -602, -210, 36, 48, C.ink, 600, typoA);
+    drawVerticalText(ctx, '致敬田中一光', -550, -196, 13, 22, 'rgba(20, 20, 20, 0.52)', 300, typoA);
+
+    // Crisp vermilion square accent beneath far-left colophon
+    if (typoA > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = typoA;
+      ctx.fillStyle = C.vermilion;
+      ctx.fillRect(-609, 2, 14, 14);
+      ctx.restore();
+    }
+
+    // Far-right top index
+    drawTrackedText(ctx, '02 / 06', 640, -352, 12, 3.2, 'rgba(20, 20, 20, 0.48)', FONT_SANS, 500, 'right', typoA);
+    drawTrackedText(ctx, 'IKKO TANAKA HOMAGE', 640, -330, 10, 2.8, 'rgba(20, 20, 20, 0.36)', FONT_SANS, 400, 'right', typoA);
+
+    // Bottom museum caption bar under the color field
+    drawTrackedText(ctx, 'ACT II   GEOMETRIC CRANE IN FLIGHT', -340, 326, 11, 3.4, 'rgba(20, 20, 20, 0.56)', FONT_SANS, 500, 'left', typoA);
+    drawTrackedText(ctx, 'SEMICIRCLE · TRIANGLE · VERMILION POINT', 410, 326, 10, 2.6, 'rgba(20, 20, 20, 0.38)', FONT_SANS, 400, 'right', typoA);
+
+    // Subtle registration marks at plinth corners
+    if (typoA > 0.01) {
+      drawCropMark(ctx, -340, -290, 9, `rgba(20, 20, 20, ${0.32 * typoA})`);
+      drawCropMark(ctx, 410, 265, 9, `rgba(20, 20, 20, ${0.32 * typoA})`);
+    }
+
+    ctx.restore();
+
+    // Exit transition (7.25s - 8.0s): Three vertical Byobu screen panels folding smoothly into Act III
+    if (t > 7.25) {
+      const p = easeInOutQuart(seg(t, 7.25, 8.0));
+      const panels = 3;
+      const pw = W / panels;
+      ctx.save();
+      for (let i = 0; i < panels; i++) {
+        const curW = pw * p;
+        const px = i * pw;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px, 0, curW, H);
+        ctx.clip();
+        fillWashiBg(ctx, W, H);
+        ctx.strokeStyle = 'rgba(200, 155, 60, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(px + curW - 1, 0);
+        ctx.lineTo(px + curW - 1, H);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 7. ACT III (16–24s): 《松竹梅 · 三色构成》 — Kyoto Modernism Triptych Screen
+  //    Left: Pine (Concentric Tokiwa Green Arcs)
+  //    Center: Bamboo (Vertical Deep Indigo Culms & Nodes)
+  //    Right: Plum (Vermilion 5-Petal Geometric Dot Matrix)
+  // =========================================================================
+  function renderAct3(ctx, W, H, cx, cy, u, t) {
+    fillWashiBg(ctx, W, H);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(u, u);
+
+    // Top gallery header bar
+    const headA = easeOutCubic(seg(t, 0.2, 1.2));
+    drawTrackedText(ctx, 'ACT III   SHŌCHIKUBAI TRIPTYCH', -640, -352, 11, 3.2, 'rgba(20, 20, 20, 0.5)', FONT_SANS, 500, 'left', headA);
+    drawTrackedText(ctx, '03 / 06', 640, -352, 12, 3.2, 'rgba(20, 20, 20, 0.5)', FONT_SANS, 500, 'right', headA);
+
+    // Three stately museum folding-screen panels
+    const panelW = 396;
+    const panelH = 574;
+    const gap = 36;
+    const panelTop = -295;
+    const panelXs = [-(panelW + gap) - panelW / 2, -panelW / 2, panelW / 2 + gap];
+
+    const p1 = easeOutExpo(seg(t, 0.15, 1.45));
+    const p2 = easeOutExpo(seg(t, 0.95, 2.25));
+    const p3 = easeOutExpo(seg(t, 1.75, 3.05));
+    const reveals = [p1, p2, p3];
+
+    // Helper: draw crisp museum panel frame & Matte Gold plinth rule
+    function drawPanelShell(idx, px, reveal) {
+      ctx.save();
+      const curH = panelH * reveal;
+      ctx.beginPath();
+      ctx.rect(px, panelTop, panelW, curH);
+      ctx.clip();
+
+      // Subtle ivory silk-mount ground inside each folding screen leaf
+      ctx.fillStyle = C.washiLight;
+      ctx.fillRect(px, panelTop, panelW, panelH);
+
+      // Subtle vertical silk seam center line
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.04)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px + panelW / 2, panelTop);
+      ctx.lineTo(px + panelW / 2, panelTop + panelH);
+      ctx.stroke();
+
+      // Crisp Matte Gold architectural border
+      ctx.strokeStyle = 'rgba(200, 155, 60, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(px + 1, panelTop + 1, panelW - 2, panelH - 2);
+
+      // Inner ultra-fine dark ink double-frame
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.14)';
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(px + 9, panelTop + 9, panelW - 18, panelH - 18);
+
+      return ctx;
+    }
+
+    // ---------------- PANEL 1 (LEFT): 松 · PINE (Tokiwa Green Concentric Arcs) ----------------
+    {
+      const px = panelXs[0];
+      const pcx = px + panelW / 2;
+      drawPanelShell(0, px, reveals[0]);
+
+      // Bottom Matte Gold architectural plinth base
+      const baseP = easeOutExpo(seg(t, 0.35, 1.25));
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(px + 10, panelTop + panelH - 74 * baseP - 10, panelW - 20, 74 * baseP);
+
+      // Stark Sumi Black geometric pine trunk rising from gold plinth
+      const trunkP = easeOutExpo(seg(t, 0.45, 1.35));
+      ctx.fillStyle = C.ink;
+      const trunkH = 320 * trunkP;
+      ctx.fillRect(pcx - 11, panelTop + panelH - 84 - trunkH, 22, trunkH);
+
+      // Three majestic stacked tiers of concentric Tokiwa Pine Green semicircular boughs
+      const tiers = [
+        { y: panelTop + 448, rOuter: 158, rings: 5, t0: 0.65, t1: 1.75 },
+        { y: panelTop + 312, rOuter: 126, rings: 4, t0: 0.95, t1: 2.00 },
+        { y: panelTop + 202, rOuter: 90,  rings: 3, t0: 1.25, t1: 2.25 }
+      ];
+
+      for (let ti = 0; ti < tiers.length; ti++) {
+        const tr = tiers[ti];
+        const tp = easeOutExpo(seg(t, tr.t0, tr.t1));
+        if (tp <= 0.002) continue;
+
+        const sweep = Math.PI * tp;
+        const startAng = Math.PI + (Math.PI - sweep) / 2;
+        const endAng = startAng + sweep;
+
+        // Draw crisp concentric alternating Pine Green & Washi arcs from outer to inner
+        const bandW = 19;
+        for (let r = 0; r < tr.rings; r++) {
+          const rad = tr.rOuter - r * bandW;
+          if (rad <= 8) break;
+          ctx.fillStyle = (r % 2 === 0) ? C.pine : C.washiLight;
+          ctx.beginPath();
+          ctx.moveTo(pcx, tr.y);
+          ctx.arc(pcx, tr.y, rad, startAng, endAng, false);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Core solid Pine Green semicircle
+        const coreR = Math.max(12, tr.rOuter - tr.rings * bandW);
+        ctx.fillStyle = C.pine;
+        ctx.beginPath();
+        ctx.moveTo(pcx, tr.y);
+        ctx.arc(pcx, tr.y, coreR, startAng, endAng, false);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp flat baseline bar under each bough tier
+        ctx.fillStyle = C.pine;
+        ctx.fillRect(pcx - tr.rOuter * tp, tr.y - 2, tr.rOuter * 2 * tp, 3);
+      }
+
+      // Panel Kanji Header: 松
+      const k1A = easeOutCubic(seg(t, 1.15, 2.0));
+      drawTrackedText(ctx, '松', pcx, panelTop + 56, 40, 0, C.pine, FONT_SERIF, 700, 'center', k1A);
+      drawTrackedText(ctx, 'PINE · TOKIWA', pcx, panelTop + panelH - 44, 10, 3.0, C.washiLight, FONT_SANS, 600, 'center', k1A);
+
+      ctx.restore();
+    }
+
+    // ---------------- PANEL 2 (CENTER): 竹 · BAMBOO (Deep Indigo Vertical Culms) ----------------
+    {
+      const px = panelXs[1];
+      const pcx = px + panelW / 2;
+      drawPanelShell(1, px, reveals[1]);
+
+      // 5 architectural Deep Indigo vertical bamboo culms calibrated strictly beneath kanji 「竹」
+      // Max total culm height <= 345px so every culm clears panelTop + 125 with generous museum breathing air!
+      const culms = [
+        { x: px + 76,  w: 22, segs: [70, 62, 56, 50],       t0: 1.15, leaves: [{ seg: 2, dir: 1 }] },
+        { x: px + 138, w: 30, segs: [82, 74, 66, 60],       t0: 1.32, leaves: [{ seg: 1, dir: 1 }, { seg: 3, dir: -1 }] },
+        { x: px + 206, w: 36, segs: [76, 70, 64, 58, 52],   t0: 1.48, leaves: [{ seg: 2, dir: 1 }, { seg: 4, dir: -1 }] },
+        { x: px + 276, w: 26, segs: [78, 70, 62, 56],       t0: 1.64, leaves: [{ seg: 1, dir: -1 }, { seg: 3, dir: 1 }] },
+        { x: px + 332, w: 18, segs: [66, 58, 52],           t0: 1.78, leaves: [{ seg: 2, dir: -1 }] }
+      ];
+
+      const floorY = panelTop + panelH - 76;
+
+      // Subtle Indigo horizon plinth bar
+      const base2P = easeOutExpo(seg(t, 1.05, 1.95));
+      ctx.fillStyle = C.indigo;
+      ctx.fillRect(px + 10, floorY, (panelW - 20) * base2P, 66);
+
+      for (let ci = 0; ci < culms.length; ci++) {
+        const cm = culms[ci];
+        let curBottom = floorY - 6;
+
+        for (let si = 0; si < cm.segs.length; si++) {
+          const segH = cm.segs[si];
+          const sp = easeOutExpo(seg(t, cm.t0 + si * 0.13, cm.t0 + si * 0.13 + 0.62));
+          if (sp <= 0.002) {
+            curBottom -= (segH + 9);
+            continue;
+          }
+
+          const drawH = segH * sp;
+          ctx.fillStyle = C.indigo;
+          ctx.fillRect(cm.x - cm.w / 2, curBottom - drawH, cm.w, drawH);
+
+          // Crisp Matte Gold bamboo node ring atop each segment
+          if (sp > 0.72) {
+            const nodeA = clamp01((sp - 0.72) / 0.28);
+            ctx.save();
+            ctx.globalAlpha = nodeA;
+            ctx.fillStyle = C.gold;
+            ctx.fillRect(cm.x - cm.w / 2 - 4, curBottom - drawH - 4, cm.w + 8, 3.2);
+            ctx.restore();
+          }
+
+          // Sharp 45° geometric bamboo leaf triangles sprouting neatly within inner panel margins
+          for (let li = 0; li < cm.leaves.length; li++) {
+            const lf = cm.leaves[li];
+            if (lf.seg === si) {
+              const lp = easeOutExpo(seg(t, cm.t0 + si * 0.15 + 0.32, cm.t0 + si * 0.15 + 0.98));
+              if (lp > 0.01) {
+                ctx.save();
+                ctx.translate(cm.x + lf.dir * (cm.w / 2 + 2), curBottom - segH - 2);
+                ctx.scale(lf.dir * lp * 0.84, lp * 0.84);
+                ctx.fillStyle = C.pine;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(34, -22);
+                ctx.lineTo(50, -4);
+                ctx.lineTo(16, 6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = C.indigo;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(22, -40);
+                ctx.lineTo(31, -24);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+              }
+            }
+          }
+
+          curBottom -= (segH + 9);
+        }
+      }
+
+      // Panel Kanji Header: 竹
+      const k2A = easeOutCubic(seg(t, 1.9, 2.75));
+      drawTrackedText(ctx, '竹', pcx, panelTop + 56, 40, 0, C.indigo, FONT_SERIF, 700, 'center', k2A);
+      drawTrackedText(ctx, 'BAMBOO · DEEP INDIGO', pcx, panelTop + panelH - 43, 10, 3.0, C.washiLight, FONT_SANS, 600, 'center', k2A);
+
+      ctx.restore();
+    }
+
+    // ---------------- PANEL 3 (RIGHT): 梅 · PLUM (Vermilion 5-Petal Dot Matrix) ----------------
+    {
+      const px = panelXs[2];
+      const pcx = px + panelW / 2;
+      drawPanelShell(2, px, reveals[2]);
+
+      // Bottom Sumi Black architectural plinth base
+      const base3P = easeOutExpo(seg(t, 1.85, 2.75));
+      ctx.fillStyle = C.ink;
+      ctx.fillRect(px + 10, panelTop + panelH - 76, (panelW - 20) * base3P, 66);
+
+      // Stark geometric Sumi Black plum branches (clean straight diagonal bars)
+      const br1 = easeOutExpo(seg(t, 2.0, 2.85));
+      const br2 = easeOutExpo(seg(t, 2.25, 3.05));
+      const br3 = easeOutExpo(seg(t, 2.45, 3.20));
+      ctx.save();
+      ctx.strokeStyle = C.ink;
+      ctx.lineCap = 'butt';
+      // Main rising diagonal bough
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(px + 54, panelTop + panelH - 76);
+      ctx.lineTo(lerp(px + 54, px + 332, br1), lerp(panelTop + panelH - 76, panelTop + 178, br1));
+      ctx.stroke();
+      // Upper-left counter-diagonal twig
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 174, panelTop + 370);
+      ctx.lineTo(lerp(px + 174, px + 84, br2), lerp(panelTop + 370, panelTop + 162, br2));
+      ctx.stroke();
+      // Lower-right architectural branch joined seamlessly to the main diagonal trunk
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 150, panelTop + 388);
+      ctx.lineTo(lerp(px + 150, px + 308, br3), lerp(panelTop + 388, panelTop + 406, br3));
+      ctx.stroke();
+      ctx.restore();
+
+      // Helper: Draw classic Japanese Umebachi 5-petal circular matrix plum blossom
+      function drawPlumMatrix(bx, by, petalDist, petalR, centerR, startT) {
+        const bp = easeOutExpo(seg(t, startT, startT + 0.72));
+        if (bp <= 0.002) return;
+        ctx.save();
+        ctx.translate(bx, by);
+
+        // 5 Vermilion solid circles arranged in strict pentagon geometry
+        for (let k = 0; k < 5; k++) {
+          const pp = easeOutExpo(seg(t, startT + k * 0.055, startT + k * 0.055 + 0.48));
+          if (pp <= 0.002) continue;
+          const ang = -Math.PI / 2 + (k * Math.PI * 2) / 5;
+          const dist = petalDist * lerp(0.45, 1.0, pp);
+          const rad = petalR * pp;
+          ctx.fillStyle = C.vermilion;
+          ctx.beginPath();
+          ctx.arc(Math.cos(ang) * dist, Math.sin(ang) * dist, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Crisp Washi inner ring & Matte Gold circular stamen center
+        const cp = easeOutExpo(seg(t, startT + 0.25, startT + 0.78));
+        if (cp > 0.01) {
+          ctx.fillStyle = C.washiLight;
+          ctx.beginPath();
+          ctx.arc(0, 0, (centerR + 4.5) * cp, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = C.gold;
+          ctx.beginPath();
+          ctx.arc(0, 0, centerR * cp, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Three exquisitely proportioned Umebachi 5-dot matrices + 2 geometric vermilion buds
+      drawPlumMatrix(px + 236, panelTop + 258, 36, 22, 11, 2.35);  // Hero Plum Blossom
+      drawPlumMatrix(px + 108, panelTop + 216, 26, 16, 8,  2.65);  // Upper-Left Blossom
+      drawPlumMatrix(px + 292, panelTop + 402, 22, 13.5, 6.5, 2.90); // Lower-Right Blossom
+
+      // Two crisp geometric circular buds
+      const budP = easeOutExpo(seg(t, 3.05, 3.65));
+      if (budP > 0.01) {
+        ctx.fillStyle = C.vermilion;
+        ctx.beginPath();
+        ctx.arc(px + 332, panelTop + 174, 11 * budP, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(px + 132, panelTop + 412, 9 * budP, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Panel Kanji Header: 梅
+      const k3A = easeOutCubic(seg(t, 2.6, 3.4));
+      drawTrackedText(ctx, '梅', pcx, panelTop + 56, 40, 0, C.vermilion, FONT_SERIF, 700, 'center', k3A);
+      drawTrackedText(ctx, 'PLUM · VERMILION', pcx, panelTop + panelH - 43, 10, 3.0, C.washiLight, FONT_SANS, 600, 'center', k3A);
+
+      ctx.restore();
+    }
+
+    // Exhibition bottom colophon centered across the triptych
+    const footA = easeOutCubic(seg(t, 2.8, 3.8));
+    drawTrackedText(ctx, '松  竹  梅  ·  三  色  构  成', 0, 326, 15, 4.5, C.ink, FONT_SERIF, 500, 'center', footA);
+    drawTrackedText(ctx, 'KYOTO MODERNISM SCREEN COLLECTION', 0, 354, 10, 3.4, 'rgba(20, 20, 20, 0.42)', FONT_SANS, 500, 'center', footA);
+
+    ctx.restore();
+
+    // Exit transition (7.25s - 8.0s): Deep Indigo ocean tide rising cleanly from bottom
+    // right into the 24.0s Temple Bell strike!
+    if (t > 7.25) {
+      const p = easeInOutQuart(seg(t, 7.25, 8.0));
+      const seaTop = H * (1 - p * 0.50);
+      ctx.save();
+      // Upper sky softens cleanly back to pure Washi
+      ctx.globalAlpha = p;
+      fillWashiBg(ctx, W, H);
+      ctx.globalAlpha = 1;
+      // Rising Indigo ocean wall with Matte Gold horizon crest
+      ctx.fillStyle = C.indigo;
+      ctx.fillRect(0, seaTop, W, H - seaTop);
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(0, seaTop, W, 3);
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 8. ACT IV (24–32s): 《海波与旭日》 — Modular Seigaiha Waves & Rising Vermilion Sun
+  //    24.0s Temple Bell tolls as the monumental sun emerges from Indigo/Gold wave geometry
+  // =========================================================================
+  function renderAct4(ctx, W, H, cx, cy, u, t) {
+    fillWashiBg(ctx, W, H);
+
+    // Subtle Rimpa screen vertical seams across sky
+    drawByobuSeams(ctx, W, H, 4, 'rgba(20, 20, 20, 0.04)');
+
+    // Horizon datum sits cleanly at 52% of viewport height (lower 48% is Seigaiha ocean)
+    const horizonY = cy + 36 * u;
+
+    // -- LAYER 1: MONUMENTAL VERMILION SUN RISING BEHIND THE WAVES --
+    // Smooth dignified ascent from t=0.25s to t=4.6s (24.25s -> 28.6s)
+    const sunRiseP = easeOutQuart(seg(t, 0.25, 4.6));
+    const sunR = 204 * u;
+    const sunStartY = horizonY + sunR * 0.96; // hidden beneath waves at 24.0s
+    const sunEndY = horizonY - sunR * 0.68;   // grandly risen above horizon by 28.6s
+    const sunY = lerp(sunStartY, sunEndY, sunRiseP);
+
+    // Crisp Matte Gold concentric geometric solar halo lines extending cleanly to horizon wave crests
+    const ringP = easeOutExpo(seg(t, 1.4, 5.2));
+    if (ringP > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, horizonY + 26 * u);
+      ctx.clip();
+
+      ctx.strokeStyle = 'rgba(200, 155, 60, 0.44)';
+      ctx.lineWidth = 1.4 * u;
+      ctx.beginPath();
+      ctx.arc(cx, sunY, sunR + 34 * u * ringP, Math.PI * 0.85, Math.PI * 2.15, false);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(200, 155, 60, 0.24)';
+      ctx.lineWidth = 1 * u;
+      ctx.beginPath();
+      ctx.arc(cx, sunY, sunR + 74 * u * ringP, Math.PI * 0.88, Math.PI * 2.12, false);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Pure Solid Japan Vermilion Sun (#d92b24) clipped cleanly above wave field
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, horizonY + 55 * u);
+    ctx.clip();
+    ctx.fillStyle = C.vermilion;
+    ctx.beginPath();
+    ctx.arc(cx, sunY, sunR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // -- LAYER 2: SEIGAIHA (青海波) GEOMETRIC MODULAR WAVE OCEAN (Full Bleed Width) --
+    const waveR = 76 * u;
+    const colSpacing = waveR * 2;
+    const rowSpacing = waveR * 0.64;
+    const numRows = Math.ceil((H - horizonY) / rowSpacing) + 2;
+    const halfCols = Math.ceil((W / 2) / colSpacing) + 2;
+
+    // Background Indigo base below the top wave crest line
+    ctx.save();
+    ctx.fillStyle = C.indigo;
+    ctx.fillRect(0, horizonY + waveR * 0.35, W, H - horizonY);
+
+    // Draw rows strictly from back (horizon) to front (bottom) so waves overlap cleanly!
+    for (let row = 0; row < numRows; row++) {
+      // Staggered architectural fan-open per row from top to bottom
+      const rowReveal = easeOutExpo(seg(t, 0.08 + row * 0.11, 1.05 + row * 0.11));
+      if (rowReveal <= 0.002) continue;
+
+      const rowY = horizonY + row * rowSpacing + waveR * 0.56;
+      const staggerX = (row % 2 === 1) ? waveR : 0;
+      const isGoldRow = (row % 2 === 0); // Alternating Indigo+Gold and Indigo+Washi geometric wave rhythm
+
+      // Ultra-dignified slow architectural wave shift (pure deterministic linear drift, zero sin jitter)
+      const drift = (row % 2 === 0 ? 1 : -1) * (t * 3.8 * u);
+      const liftY = (1 - rowReveal) * 48 * u;
+
+      for (let col = -halfCols; col <= halfCols; col++) {
+        const wx = cx + col * colSpacing + staggerX + drift;
+        const wy = rowY + liftY;
+        if (wx < -waveR * 2 || wx > W + waveR * 2) continue;
+
+        // 4 concentric crisp flat bands per Seigaiha module
+        const rings = isGoldRow
+          ? [
+              { r: waveR,        color: C.indigo },
+              { r: waveR * 0.86, color: C.gold },
+              { r: waveR * 0.72, color: C.indigo },
+              { r: waveR * 0.56, color: C.washi },
+              { r: waveR * 0.50, color: C.indigo },
+              { r: waveR * 0.31, color: C.gold },
+              { r: waveR * 0.19, color: C.indigo }
+            ]
+          : [
+              { r: waveR,        color: C.indigo },
+              { r: waveR * 0.87, color: C.washi },
+              { r: waveR * 0.80, color: C.indigo },
+              { r: waveR * 0.62, color: C.gold },
+              { r: waveR * 0.51, color: C.indigo },
+              { r: waveR * 0.33, color: C.washi },
+              { r: waveR * 0.25, color: C.indigo }
+            ];
+
+        for (let ri = 0; ri < rings.length; ri++) {
+          ctx.fillStyle = rings[ri].color;
+          ctx.beginPath();
+          ctx.arc(wx, wy, rings[ri].r, Math.PI, Math.PI * 2, false);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+
+    // -- LAYER 3: Monumental Sky Typography Framing the Rising Sun --
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(u, u);
+
+    const txtA = easeOutCubic(seg(t, 2.2, 3.6));
+    const txtSlide = (1 - easeOutExpo(seg(t, 2.2, 3.8))) * 18;
+
+    // Right sky vertical monument: 「旭日东升」
+    drawVerticalText(ctx, '旭日东升', 562, -268 + txtSlide, 38, 52, C.ink, 600, txtA);
+    drawVerticalText(ctx, '初日出·二〇二七', 506, -242 + txtSlide, 12.5, 22, 'rgba(20, 20, 20, 0.52)', 300, txtA);
+
+    // Left sky delicate vertical poetic phrase: 「海波万里 · 岁启新阳」
+    drawVerticalText(ctx, '海波万里·岁启新阳', -562, -266 + txtSlide, 18, 29, C.ink, 400, txtA);
+    drawTrackedText(ctx, 'ACT IV   SEIGAIHA & RISING SUN', -640, -352, 11, 3.2, 'rgba(20, 20, 20, 0.48)', FONT_SANS, 500, 'left', txtA);
+    drawTrackedText(ctx, '04 / 06', 640, -352, 12, 3.2, 'rgba(20, 20, 20, 0.48)', FONT_SANS, 500, 'right', txtA);
+
+    ctx.restore();
+
+    // Exit transition (7.3s - 8.0s): 4-panel Rimpa Matte Gold Folding Screen (Kin-byobu) sweep
+    if (t > 7.3) {
+      const p = easeInOutQuart(seg(t, 7.3, 8.0));
+      const leaves = 4;
+      const lw = W / leaves;
+      for (let i = 0; i < leaves; i++) {
+        const lp = easeInOutQuart(clamp01((p - i * 0.08) / 0.76));
+        const cw = lw * lp;
+        const lx = i * lw;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(lx, 0, cw, H);
+        ctx.clip();
+        fillGoldBg(ctx, W, H);
+        ctx.strokeStyle = 'rgba(105, 72, 14, 0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(lx + cw - 1, 0);
+        ctx.lineTo(lx + cw - 1, H);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 9. ACT V (32–40s): 《金箔屏风 · 岁首大字》 — Rimpa Gold Screen & Monumental Calligraphy
+  //    Colossal sculptural 「新」「春」「大」「吉」 landing rhythmically on Golden Ratio lines
+  // =========================================================================
+  function renderAct5(ctx, W, H, cx, cy, u, t) {
+    // Rich warm Rimpa Matte Gold Leaf Screen ground
+    fillGoldBg(ctx, W, H);
+
+    // Authentic 6-panel Byobu folding screen seams (subtle flat shadow & highlight edge)
+    const panels = 6;
+    ctx.save();
+    for (let i = 1; i < panels; i++) {
+      const sx = Math.round((W / panels) * i);
+      ctx.fillStyle = 'rgba(92, 62, 12, 0.16)';
+      ctx.fillRect(sx - 1, 0, 1.5, H);
+      ctx.fillStyle = 'rgba(255, 245, 210, 0.22)';
+      ctx.fillRect(sx + 0.5, 0, 1, H);
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(u, u);
+
+    // Subtle Golden Ratio Architectural Horizon Line & Framing Hairlines
+    const gridP = easeOutExpo(seg(t, 0.05, 1.1));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(20, 20, 20, 0.26)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-660, 0);
+    ctx.lineTo(lerp(-660, 660, gridP), 0);
+    ctx.stroke();
+
+    // Subtle vertical golden-ratio divider hairlines
+    ctx.strokeStyle = 'rgba(20, 20, 20, 0.12)';
+    ctx.lineWidth = 1;
+    const vLines = [-475, 475];
+    for (const vx of vLines) {
+      ctx.beginPath();
+      ctx.moveTo(vx, -320 * gridP);
+      ctx.lineTo(vx, 320 * gridP);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Top gallery captions
+    const capA = easeOutCubic(seg(t, 0.15, 0.9));
+    drawTrackedText(ctx, 'ACT V   RIMPA GOLD SCREEN', -640, -352, 11, 3.2, 'rgba(20, 20, 20, 0.62)', FONT_SANS, 600, 'left', capA);
+    drawTrackedText(ctx, '05 / 06', 640, -352, 12, 3.2, 'rgba(20, 20, 20, 0.62)', FONT_SANS, 600, 'right', capA);
+
+    // Four Colossal Sculptural Characters 「新」「春」「大」「吉」
+    // Landing rhythmically along the Golden Ratio datum (staggered upper/lower cadence)
+    // High-contrast Rimpa / Tanaka color-block plates ensure Vermilion pops razor-sharp on Matte Gold!
+    const chars = [
+      {
+        ch: '新', x: -348, y: -118, t0: 0.12, t1: 0.85,
+        plate: 'bar-ink', color: C.ink, sub: '01 · NEW'
+      },
+      {
+        ch: '春', x: -116, y: 122,  t0: 0.85, t1: 1.58,
+        plate: 'square-washi', color: C.vermilion, sub: '02 · SPRING'
+      },
+      {
+        ch: '大', x: 116,  y: -118, t0: 1.65, t1: 2.38,
+        plate: 'bar-indigo', color: C.ink, sub: '03 · GRAND'
+      },
+      {
+        ch: '吉', x: 348,  y: 122,  t0: 2.45, t1: 3.18,
+        plate: 'circle-washi', color: C.vermilion, sub: '04 · AUSPICIOUS'
+      }
+    ];
+
+    for (let i = 0; i < chars.length; i++) {
+      const item = chars[i];
+      const p = easeOutExpo(seg(t, item.t0, item.t1));
+      if (p <= 0.002) continue;
+
+      const alpha = easeOutCubic(seg(t, item.t0, item.t0 + 0.35));
+      const offsetY = (item.y < 0 ? -42 : 42) * (1 - p);
+
+      ctx.save();
+      ctx.translate(item.x, item.y + offsetY);
+      ctx.globalAlpha = alpha;
+
+      // Geometric architectural backing plate (pure flat Tanaka forms with generous museum padding!)
+      if (item.plate === 'bar-ink') {
+        ctx.fillStyle = C.ink;
+        ctx.fillRect(-102 * p, -126, 204 * p, 9);
+      } else if (item.plate === 'square-washi') {
+        const s = 236 * lerp(0.84, 1.0, p);
+        ctx.fillStyle = C.washi;
+        ctx.fillRect(-s / 2, -s / 2, s, s);
+        ctx.strokeStyle = C.ink;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(-s / 2, -s / 2, s, s);
+      } else if (item.plate === 'bar-indigo') {
+        ctx.fillStyle = C.indigo;
+        ctx.fillRect(-102 * p, -126, 204 * p, 9);
+      } else if (item.plate === 'circle-washi') {
+        const r = 130 * lerp(0.82, 1.0, p);
+        ctx.fillStyle = C.washi;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = C.vermilion;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, r - 7, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Colossal Sculptural Character (calibrated inside plates for immaculate margin breathing room)
+      const glyphSize = (item.plate === 'circle-washi' || item.plate === 'square-washi') ? 168 : 186;
+      ctx.fillStyle = item.color;
+      ctx.font = `900 ${glyphSize}px ${FONT_SERIF}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(item.ch, 0, 6);
+
+      // Tiny architectural index tag anchored to the golden datum line
+      const tagY = item.y < 0 ? 102 : -102;
+      if (item.plate === 'bar-ink' || item.plate === 'bar-indigo') {
+        drawTrackedText(ctx, item.sub, 0, tagY, 9.5, 2.6, 'rgba(20, 20, 20, 0.58)', FONT_SANS, 600, 'center', p);
+      }
+
+      ctx.restore();
+    }
+
+    // Ultra-Fine Vertical Classical New Year Couplet (Left & Right Gold Screen Flanks)
+    const poem1A = easeOutCubic(seg(t, 2.9, 3.9));
+    const poem2A = easeOutCubic(seg(t, 3.3, 4.3));
+
+    // Left Wing Vertical Verse
+    drawVerticalText(ctx, '岁序常易', -592, -162, 17, 30, C.ink, 400, poem1A);
+    drawVerticalText(ctx, '华章日新', -546, -112, 17, 30, C.ink, 400, poem1A);
+
+    // Right Wing Vertical Verse
+    drawVerticalText(ctx, '万象澄明', 546, -162, 17, 30, C.ink, 400, poem2A);
+    drawVerticalText(ctx, '长乐未央', 592, -112, 17, 30, C.ink, 400, poem2A);
+
+    // Crisp Traditional Vermilion Hanko Stamp 「丁未」(2027) on lower-right screen flank
+    const sealP = easeOutExpo(seg(t, 3.6, 4.4));
+    if (sealP > 0.01) {
+      ctx.save();
+      ctx.translate(569, 172);
+      ctx.scale(lerp(1.18, 1.0, sealP), lerp(1.18, 1.0, sealP));
+      ctx.globalAlpha = sealP;
+      ctx.fillStyle = C.vermilion;
+      ctx.fillRect(-22, -34, 44, 68);
+      ctx.strokeStyle = C.washi;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(-18, -30, 36, 60);
+      drawVerticalText(ctx, '丁未', 0, -13, 21, 26, C.washi, 700, 1);
+      ctx.restore();
+    }
+
+    // Bottom Exhibition Footer on Gold Screen
+    drawTrackedText(ctx, '二零二七 · 丁未岁首金屏风大字构成', 0, 342, 12.5, 4.2, 'rgba(20, 20, 20, 0.72)', FONT_SERIF, 500, 'center', poem1A);
+
+    ctx.restore();
+
+    // Exit transition (7.25s - 8.0s): Twin pure Echizen Washi Shoji doors glide gently shut
+    // right as the 40.0s final Temple Bell strikes!
+    if (t > 7.25) {
+      const p = easeInOutQuart(seg(t, 7.25, 8.0));
+      const coverW = (W / 2) * p;
+      ctx.save();
+      // Left shoji wing
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, coverW, H); ctx.clip();
+      fillWashiBg(ctx, W, H);
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(coverW - 0.5, 0); ctx.lineTo(coverW - 0.5, H); ctx.stroke();
+      ctx.restore();
+
+      // Right shoji wing
+      ctx.save();
+      ctx.beginPath(); ctx.rect(W - coverW, 0, coverW, H); ctx.clip();
+      fillWashiBg(ctx, W, H);
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.16)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(W - coverW + 0.5, 0); ctx.lineTo(W - coverW + 0.5, H); ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 10. ACT VI (40–48s): 《归于极简 · 二零二七》 — Return to Pure Washi Ma (70%+ Negative Space)
+  //     Single Vermilion Sun Circle + Dignified Sumi Typography + Geometric Twin-Crane Seal
+  // =========================================================================
+  function renderAct6(ctx, W, H, cx, cy, u, t) {
+    fillWashiBg(ctx, W, H);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(u, u);
+
+    // Whisper-subtle gallery mat perimeter (barely there, honoring 72%+ untouched negative space)
+    const matA = easeOutCubic(seg(t, 0.1, 1.4)) * 0.08;
+    if (matA > 0.002) {
+      ctx.strokeStyle = `rgba(20, 20, 20, ${matA})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-680, -372, 1360, 744);
+    }
+
+    // 1. Upper-Center Pure Japan Vermilion Circle (#d92b24)
+    // Emerges cleanly with weighted architectural poise (40.2s - 41.7s)
+    const sunP = easeOutExpo(seg(t, 0.2, 1.75));
+    if (sunP > 0.002) {
+      const sunR = 76 * lerp(0.15, 1.0, sunP);
+      ctx.save();
+      ctx.globalAlpha = easeOutCubic(seg(t, 0.2, 0.85));
+      ctx.fillStyle = C.vermilion;
+      ctx.beginPath();
+      ctx.arc(0, -138, sunR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Whisper-fine Matte Gold vertical thread connecting Sun -> Typography -> Twin-Crane Seal
+    const axisP = easeOutExpo(seg(t, 0.95, 2.2));
+    if (axisP > 0.005) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(200, 155, 60, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, -40);
+      ctx.lineTo(0, lerp(-40, -8, axisP));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(0, 118);
+      ctx.lineTo(0, lerp(118, 150, axisP));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2. Center Poised Sumi Ink Typography: 「二零二七 · 平安喜乐」
+    const titleP = easeOutExpo(seg(t, 0.9, 2.25));
+    const titleA = easeOutCubic(seg(t, 0.9, 1.95));
+    const titleY = 34 + (1 - titleP) * 16;
+    drawTrackedText(ctx, '二零二七 · 平安喜乐', 0, titleY, 44, 15, C.ink, FONT_SERIF, 500, 'center', titleA);
+
+    // Ultra-refined English subtitle
+    const subA = easeOutCubic(seg(t, 1.55, 2.65));
+    drawTrackedText(ctx, 'GEOMETRIC CRANE & SUN  /  MMXXVII', 0, 88, 10.5, 4.4, 'rgba(20, 20, 20, 0.46)', FONT_SANS, 500, 'center', subA);
+
+    // 3. Lower-Center Minimalist Geometric Twin-Crane Seal (极简几何双鹤印章)
+    const sealP = easeOutExpo(seg(t, 1.85, 2.95));
+    if (sealP > 0.005) {
+      ctx.save();
+      ctx.translate(0, 208);
+      ctx.scale(lerp(0.88, 1.0, sealP), lerp(0.88, 1.0, sealP));
+      ctx.globalAlpha = easeOutCubic(seg(t, 1.85, 2.55));
+
+      const s = 84;
+      // Crisp vermilion square Hanko block
+      ctx.fillStyle = C.vermilion;
+      ctx.fillRect(-s / 2, -s / 2, s, s);
+
+      // Inner crisp washi border line
+      ctx.strokeStyle = C.washi;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-s / 2 + 5, -s / 2 + 5, s - 10, s - 10);
+
+      // Minimalist Geometric Twin-Crane Crest (双鹤印章 — Mukai-Zuru / Soaring Twin Cranes)
+      // Two unmistakable origami-sharp soaring white cranes mirrored in balanced vertical flight
+      for (let m = 0; m < 2; m++) {
+        ctx.save();
+        if (m === 0) {
+          ctx.translate(-3, -12);
+        } else {
+          ctx.translate(3, 12);
+          ctx.rotate(Math.PI);
+        }
+
+        ctx.fillStyle = C.washi;
+        // Upper raised geometric wing (crisp right triangle)
+        ctx.beginPath();
+        ctx.moveTo(-4, 2);
+        ctx.lineTo(10, -16);
+        ctx.lineTo(18, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Lower sweeping wing (crisp sleek triangle)
+        ctx.beginPath();
+        ctx.moveTo(-4, 2);
+        ctx.lineTo(14, 1);
+        ctx.lineTo(26, -7);
+        ctx.lineTo(10, 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Slender outstretched neck & pointed beak soaring left!
+        ctx.beginPath();
+        ctx.moveTo(-2, 4);
+        ctx.lineTo(-26, -2);
+        ctx.lineTo(-14, -5);
+        ctx.lineTo(2, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Tiny matte-gold crane crown dot atop the geometric head
+        ctx.fillStyle = C.gold;
+        ctx.beginPath();
+        ctx.arc(-18, -4.5, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // Flanking subtle Matte Gold horizontal accent ticks
+      ctx.strokeStyle = C.gold;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-70, 0); ctx.lineTo(-54, 0);
+      ctx.moveTo(54, 0);  ctx.lineTo(70, 0);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // Minimalist museum colophon at bottom corners (delicate, never intrusive)
+    const finA = easeOutCubic(seg(t, 2.3, 3.4));
+    drawTrackedText(ctx, 'FINALE   RETURN TO MA', -640, 344, 10, 3.0, 'rgba(20, 20, 20, 0.36)', FONT_SANS, 500, 'left', finA);
+    drawTrackedText(ctx, '06 / 06', 640, 344, 10, 3.0, 'rgba(20, 20, 20, 0.36)', FONT_SANS, 500, 'right', finA);
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 11. DETERMINISTIC MASTER RENDERER `renderAt(sec)`
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resizeCanvas() {
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+  }
+
+  function getActIndex(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return i;
+    }
+    return 0;
+  }
+
+  function renderAt(rawSec) {
+    const sec = Math.max(0, Math.min(DURATION, Number(rawSec) || 0));
+    const W = viewW;
+    const H = viewH;
+    const cx = W / 2;
+    const cy = H / 2;
+    // Uniform scale anchored to 1600×900 master stage, seamlessly full-bleed on 1440×900 & 1920×1080
+    const u = Math.min(W / 1600, H / 900);
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (sec < 8.0) {
+      renderAct1(ctx, W, H, cx, cy, u, sec);
+    } else if (sec < 16.0) {
+      renderAct2(ctx, W, H, cx, cy, u, sec - 8.0);
+    } else if (sec < 24.0) {
+      renderAct3(ctx, W, H, cx, cy, u, sec - 16.0);
+    } else if (sec < 32.0) {
+      renderAct4(ctx, W, H, cx, cy, u, sec - 24.0);
+    } else if (sec < 40.0) {
+      renderAct5(ctx, W, H, cx, cy, u, sec - 32.0);
+    } else {
+      renderAct6(ctx, W, H, cx, cy, u, sec - 40.0);
+    }
+
+    ctx.restore();
+
+    // Update HUD state synchronously
+    updateHUD(sec);
+  }
+
+  // =========================================================================
+  // 12. PURE WEB AUDIO API SCORE: MIYAKO-BUSHI KOTO + TEMPLE BELL (BONSHŌ)
+  // =========================================================================
+  let audioCtx = null;
+  let masterGain = null;
+  let soundEnabled = false;
+  let lastAudioSec = -1;
+
+  // Miyako-bushi / Hirajoshi pentatonic frequencies (D, Eb, G, A, Bb, D)
+  const N = {
+    D2: 73.42,  A2: 110.00,
+    D3: 146.83, Eb3: 155.56, G3: 196.00, A3: 220.00, Bb3: 233.08,
+    D4: 293.66, Eb4: 311.13, G4: 392.00, A4: 440.00, Bb4: 466.16,
+    D5: 587.33, Eb5: 622.25, G5: 783.99, A5: 880.00, Bb5: 932.33,
+    D6: 1174.66
+  };
+
+  // Curated 48s Timeline Score strictly synced to every visual beat & act cut
+  const SCORE_EVENTS = [
+    // Act I (0-8s): Vast snow stillness — 5 sparse koto plucks aligned to the 5 falling squares
+    { t: 0.45, type: 'koto', freq: N.D4,  vel: 0.34, dur: 3.2 },
+    { t: 1.05, type: 'koto', freq: N.A4,  vel: 0.28, dur: 3.0 },
+    { t: 1.60, type: 'koto', freq: N.Bb4, vel: 0.26, dur: 2.8, bend: 14 },
+    { t: 2.10, type: 'koto', freq: N.D5,  vel: 0.30, dur: 3.4 },
+    { t: 2.55, type: 'koto', freq: N.G4,  vel: 0.24, dur: 3.6 },
+    { t: 4.80, type: 'koto', freq: N.D3,  vel: 0.26, dur: 3.4 },
+    { t: 7.35, type: 'wood', freq: 920,   vel: 0.16 }, // Fusuma screen wipe cue
+
+    // Act II (8-16s): Geometric Crane assembly — sculpted koto arpeggio + crown peak at 11.05s
+    { t: 8.15,  type: 'koto', freq: N.D3,  vel: 0.42, dur: 3.2 },
+    { t: 8.75,  type: 'koto', freq: N.A3,  vel: 0.34, dur: 2.6 },
+    { t: 9.20,  type: 'koto', freq: N.D4,  vel: 0.36, dur: 2.6 },
+    { t: 9.65,  type: 'koto', freq: N.G4,  vel: 0.34, dur: 2.4 },
+    { t: 10.15, type: 'koto', freq: N.A4,  vel: 0.38, dur: 2.8 },
+    { t: 10.60, type: 'koto', freq: N.D5,  vel: 0.40, dur: 3.0 },
+    { t: 11.05, type: 'koto', freq: N.D6,  vel: 0.44, dur: 4.0 }, // Vermilion Crown locks in!
+    { t: 11.08, type: 'wood', freq: 1240,  vel: 0.18 },
+    { t: 13.40, type: 'koto', freq: N.A4,  vel: 0.24, dur: 3.2, bend: -12 },
+    { t: 15.30, type: 'wood', freq: 860,   vel: 0.15 },
+
+    // Act III (16-24s): Pine · Bamboo · Plum Triptych — 3 distinct register phrases
+    // Pine (low stately)
+    { t: 16.20, type: 'koto', freq: N.D3,  vel: 0.38, dur: 3.2 },
+    { t: 16.65, type: 'koto', freq: N.G3,  vel: 0.32, dur: 2.8 },
+    { t: 17.00, type: 'koto', freq: N.A3,  vel: 0.32, dur: 2.8 },
+    // Bamboo (crisp mid vertical ticks)
+    { t: 17.35, type: 'koto', freq: N.D4,  vel: 0.34, dur: 2.4 },
+    { t: 17.65, type: 'koto', freq: N.Eb4, vel: 0.30, dur: 2.2 },
+    { t: 17.95, type: 'koto', freq: N.G4,  vel: 0.34, dur: 2.4 },
+    { t: 18.25, type: 'koto', freq: N.A4,  vel: 0.34, dur: 2.6 },
+    // Plum (sparkling high 5-petal cluster)
+    { t: 18.55, type: 'koto', freq: N.D5,  vel: 0.32, dur: 2.8 },
+    { t: 18.78, type: 'koto', freq: N.Eb5, vel: 0.28, dur: 2.6 },
+    { t: 19.02, type: 'koto', freq: N.G5,  vel: 0.32, dur: 2.8 },
+    { t: 19.26, type: 'koto', freq: N.A5,  vel: 0.34, dur: 3.2 },
+    { t: 21.40, type: 'koto', freq: N.D4,  vel: 0.24, dur: 3.2 },
+    { t: 22.10, type: 'koto', freq: N.A4,  vel: 0.22, dur: 3.0 },
+
+    // Act IV (24-32s): Seigaiha Waves & Rising Sun — ANCIENT TEMPLE BELL STRIKE AT 24.0s!
+    { t: 24.00, type: 'bell', freq: N.D2 * 1.5, vel: 0.72, dur: 7.2 },
+    { t: 25.40, type: 'koto', freq: N.D4,  vel: 0.28, dur: 3.4 },
+    { t: 26.20, type: 'koto', freq: N.A4,  vel: 0.30, dur: 3.4 },
+    { t: 27.10, type: 'koto', freq: N.D5,  vel: 0.34, dur: 3.8 },
+    { t: 28.20, type: 'koto', freq: N.G5,  vel: 0.36, dur: 4.0, bend: 12 },
+    { t: 29.60, type: 'koto', freq: N.A4,  vel: 0.26, dur: 3.4 },
+    { t: 31.35, type: 'wood', freq: 940,   vel: 0.16 },
+
+    // Act V (32-40s): Gold Leaf Screen — Monumental 「新」「春」「大」「吉」 ceremonial cadence
+    { t: 32.15, type: 'koto', freq: N.D3,  vel: 0.48, dur: 3.6 },
+    { t: 32.15, type: 'wood', freq: 780,   vel: 0.24 }, // 新
+    { t: 32.88, type: 'koto', freq: N.A3,  vel: 0.44, dur: 3.4 },
+    { t: 32.88, type: 'wood', freq: 880,   vel: 0.24 }, // 春
+    { t: 33.68, type: 'koto', freq: N.D4,  vel: 0.46, dur: 3.6 },
+    { t: 33.68, type: 'wood', freq: 980,   vel: 0.24 }, // 大
+    { t: 34.48, type: 'koto', freq: N.A4,  vel: 0.50, dur: 4.2 },
+    { t: 34.50, type: 'koto', freq: N.D5,  vel: 0.44, dur: 4.2 },
+    { t: 34.48, type: 'wood', freq: 1120,  vel: 0.26 }, // 吉
+    { t: 36.20, type: 'koto', freq: N.G4,  vel: 0.26, dur: 3.6, bend: 15 },
+    { t: 37.50, type: 'koto', freq: N.D4,  vel: 0.24, dur: 3.4 },
+
+    // Act VI (40-48s): Return to Pure Washi Ma — FINAL TEMPLE BELL AT 40.0s & serene harmonic rest
+    { t: 40.00, type: 'bell', freq: N.D2 * 1.5, vel: 0.74, dur: 7.6 },
+    { t: 41.80, type: 'koto', freq: N.A4,  vel: 0.26, dur: 4.2 },
+    { t: 42.60, type: 'koto', freq: N.D5,  vel: 0.30, dur: 4.8 },
+    { t: 44.20, type: 'koto', freq: N.D6,  vel: 0.20, dur: 3.8 }
+  ];
+
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.78;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return true;
+  }
+
+  // Synthesize Koto / Guzheng plucked string with silk-string harmonic decay & subtle plectrum transient
+  function playKoto(freq, vel = 0.35, dur = 3.0, bendCents = 0) {
+    if (!audioCtx || !masterGain) return;
+    const now = audioCtx.currentTime;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(9500, freq * 6.5), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.35), now + dur * 0.65);
+    filter.Q.value = 1.6;
+
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(vel, now + 0.007);
+    env.gain.exponentialRampToValueAtTime(vel * 0.22, now + 0.42);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    filter.connect(env);
+    env.connect(masterGain);
+
+    // Dual detuned silk-string oscillators (triangle + crisp sawtooth harmonic)
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    osc1.type = 'triangle';
+    osc2.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 2.001, now);
+
+    if (bendCents !== 0) {
+      osc1.detune.setValueAtTime(0, now + 0.14);
+      osc1.detune.linearRampToValueAtTime(bendCents, now + 0.55);
+      osc1.detune.linearRampToValueAtTime(0, now + 1.35);
+      osc2.detune.setValueAtTime(0, now + 0.14);
+      osc2.detune.linearRampToValueAtTime(bendCents, now + 0.55);
+      osc2.detune.linearRampToValueAtTime(0, now + 1.35);
+    }
+
+    const g1 = audioCtx.createGain(); g1.gain.value = 0.82;
+    const g2 = audioCtx.createGain(); g2.gain.value = 0.22;
+    osc1.connect(g1); g1.connect(filter);
+    osc2.connect(g2); g2.connect(filter);
+
+    osc1.start(now); osc2.start(now);
+    osc1.stop(now + dur + 0.05); osc2.stop(now + dur + 0.05);
+
+    // Subtle ivory plectrum (tsume) pluck transient
+    const pluckOsc = audioCtx.createOscillator();
+    const pluckGain = audioCtx.createGain();
+    pluckOsc.type = 'sine';
+    pluckOsc.frequency.setValueAtTime(freq * 4.2, now);
+    pluckOsc.frequency.exponentialRampToValueAtTime(freq * 1.8, now + 0.018);
+    pluckGain.gain.setValueAtTime(vel * 0.28, now);
+    pluckGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+    pluckOsc.connect(pluckGain);
+    pluckGain.connect(masterGain);
+    pluckOsc.start(now);
+    pluckOsc.stop(now + 0.03);
+  }
+
+  // Synthesize New Year's Eve Ancient Temple Bell (Bonshō) — rich bronze inharmonic partials & slow beating
+  function playTempleBell(baseFreq, vel = 0.7, dur = 7.2) {
+    if (!audioCtx || !masterGain) return;
+    const now = audioCtx.currentTime;
+
+    // Authentic bronze temple bell partial ratios & decay constants
+    const partials = [
+      { ratio: 1.000, amp: 0.42, decay: dur },
+      { ratio: 1.004, amp: 0.34, decay: dur * 0.96 }, // slow solemn bronze beating (~0.45Hz)
+      { ratio: 2.002, amp: 0.24, decay: dur * 0.68 },
+      { ratio: 2.756, amp: 0.15, decay: dur * 0.48 },
+      { ratio: 4.072, amp: 0.09, decay: dur * 0.30 },
+      { ratio: 5.404, amp: 0.05, decay: dur * 0.20 }
+    ];
+
+    for (let i = 0; i < partials.length; i++) {
+      const pt = partials[i];
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq * pt.ratio, now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(vel * pt.amp, now + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + pt.decay);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + pt.decay + 0.08);
+    }
+
+    // Soft wooden striking beam (shumoku) low thump
+    const thump = audioCtx.createOscillator();
+    const tg = audioCtx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(92, now);
+    thump.frequency.exponentialRampToValueAtTime(46, now + 0.16);
+    tg.gain.setValueAtTime(vel * 0.36, now);
+    tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    thump.connect(tg);
+    tg.connect(masterGain);
+    thump.start(now);
+    thump.stop(now + 0.2);
+  }
+
+  // Crisp Hyōshigi woodblock pulse for screen wipes & ceremonial stamps
+  function playWoodblock(freq = 920, vel = 0.2) {
+    if (!audioCtx || !masterGain) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.84, now + 0.055);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(vel, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  function processAudioWindow(prevSec, currSec) {
+    if (!soundEnabled || !audioCtx || currSec <= prevSec) return;
+    for (let i = 0; i < SCORE_EVENTS.length; i++) {
+      const ev = SCORE_EVENTS[i];
+      if (ev.t > prevSec && ev.t <= currSec) {
+        if (ev.type === 'koto') playKoto(ev.freq, ev.vel, ev.dur, ev.bend || 0);
+        else if (ev.type === 'bell') playTempleBell(ev.freq, ev.vel, ev.dur);
+        else if (ev.type === 'wood') playWoodblock(ev.freq, ev.vel);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 13. PLAYBACK ENGINE, HUD & PUBLIC INTERFACE
+  // =========================================================================
+  let currentSec = 0;
+  let isPlaying = false;
+  let rafId = null;
+  let lastPerfMs = null;
+  let idleTimer = null;
+
+  const btnPlay = document.getElementById('btn-play');
+  const btnSound = document.getElementById('btn-sound');
+  const btnReplay = document.getElementById('btn-replay');
+  const soundHint = document.getElementById('sound-hint');
+  const actLabel = document.getElementById('act-label');
+  const timeLabel = document.getElementById('time-label');
+  const progressFill = document.getElementById('progress-fill');
+  const progressWrap = document.getElementById('progress-wrap');
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.min(DURATION, Math.floor(sec + 0.001)));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function updateHUD(sec) {
+    const actIdx = getActIndex(sec);
+    actLabel.textContent = ACTS[actIdx].name;
+    timeLabel.textContent = `${formatMMSS(sec)} / 00:48`;
+    progressFill.style.width = `${(sec / DURATION) * 100}%`;
+    btnPlay.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = soundEnabled ? 'SOUND: ON' : 'SOUND: OFF';
+
+    // Keep HUD bar harmoniously matched to Indigo ocean (Act IV) and Gold screen (Act V)
+    const darkBottom = (sec >= 24.0 && sec < 32.0);
+    const goldBottom = (sec >= 32.0 && sec < 40.0);
+    document.body.classList.toggle('hud-dark-bg', darkBottom);
+    document.body.classList.toggle('hud-gold-bg', goldBottom);
+  }
+
+  function bumpHudActivity() {
+    document.body.classList.remove('hud-idle');
+    document.body.classList.add('hud-active');
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      document.body.classList.remove('hud-active');
+      if (isPlaying) document.body.classList.add('hud-idle');
+    }, 2600);
+  }
+
+  function tick(nowMs) {
+    if (!isPlaying) return;
+    if (lastPerfMs === null) lastPerfMs = nowMs;
+    const dt = Math.min(0.1, Math.max(0, (nowMs - lastPerfMs) / 1000));
+    lastPerfMs = nowMs;
+
+    const prev = currentSec;
+    currentSec = Math.min(DURATION, currentSec + dt);
+    processAudioWindow(prev, currentSec);
+    renderAt(currentSec);
+
+    if (currentSec >= DURATION) {
+      isPlaying = false;
+      updateHUD(currentSec);
+      document.body.classList.remove('hud-idle');
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function setSound(enable) {
+    if (enable) {
+      if (!ensureAudioContext()) return;
+      soundEnabled = true;
+      soundHint.classList.add('hidden');
+      // Subtle welcoming silk koto harmonic when toggled on manually
+      if (isPlaying && currentSec < DURATION) {
+        lastAudioSec = currentSec;
+      }
+    } else {
+      soundEnabled = false;
+    }
+    updateHUD(currentSec);
+  }
+
+  window.__seek = function (sec) {
+    const clamped = Math.max(0, Math.min(DURATION, Number(sec) || 0));
+    isPlaying = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastPerfMs = null;
+    currentSec = clamped;
+    lastAudioSec = clamped;
+    renderAt(currentSec);
+  };
+
+  window.__play = function () {
+    if (currentSec >= DURATION) currentSec = 0;
+    if (isPlaying) return;
+    isPlaying = true;
+    lastPerfMs = null;
+    lastAudioSec = currentSec - 0.001;
+    updateHUD(currentSec);
+    bumpHudActivity();
+    rafId = requestAnimationFrame(tick);
+  };
+
+  window.__pause = function () {
+    isPlaying = false;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastPerfMs = null;
+    updateHUD(currentSec);
+    document.body.classList.remove('hud-idle');
+  };
+
+  // Expose deterministic renderer for direct inspection if needed
+  window.renderAt = renderAt;
+
+  // UI Event Listeners
+  btnPlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (isPlaying) window.__pause();
+    else window.__play();
+  });
+
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSound(!soundEnabled);
+  });
+
+  soundHint.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setSound(true);
+    if (!isPlaying && currentSec < DURATION) window.__play();
+  });
+
+  btnReplay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.__seek(0);
+    window.__play();
+  });
+
+  progressWrap.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const rect = progressWrap.getBoundingClientRect();
+    const ratio = clamp01((e.clientX - rect.left) / rect.width);
+    const wasPlaying = isPlaying;
+    window.__seek(ratio * DURATION);
+    if (wasPlaying) window.__play();
+  });
+
+  canvas.addEventListener('click', () => {
+    bumpHudActivity();
+    if (!soundEnabled) {
+      setSound(true);
+    } else {
+      if (isPlaying) window.__pause();
+      else window.__play();
+    }
+  });
+
+  window.addEventListener('mousemove', bumpHudActivity);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (isPlaying) window.__pause();
+      else window.__play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      setSound(!soundEnabled);
+    } else if (e.key === 'r' || e.key === 'R') {
+      window.__seek(0);
+      window.__play();
+    } else if (e.key === 'ArrowRight') {
+      window.__seek(currentSec + 2);
+    } else if (e.key === 'ArrowLeft') {
+      window.__seek(currentSec - 2);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderAt(currentSec);
+  });
+
+  // =========================================================================
+  // 14. INITIALIZATION & QUERY PARAMETER HANDLING (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  function init() {
+    initPaperTextures();
+    resizeCanvas();
+
+    const params = new URLSearchParams(window.location.search);
+    const cleanParam = params.get('clean');
+    const tParam = params.get('t');
+    const autoplayParam = params.get('autoplay');
+
+    if (cleanParam === '1' || cleanParam === 'true') {
+      document.body.classList.add('clean-mode');
+    }
+
+    if (tParam !== null && tParam !== '' && !isNaN(Number(tParam))) {
+      // Deterministic paused capture at exact timestamp ?t=
+      document.body.classList.add('static-seek');
+      soundHint.classList.add('hidden');
+      window.__seek(Number(tParam));
+      return;
+    }
+
+    if (autoplayParam === '0') {
+      window.__seek(0);
+      return;
+    }
+
+    // Default behavior: smooth immediate visual playback with subtle top-right score enable prompt
+    window.__seek(0);
+    window.__play();
+  }
+
+  // Ensure fonts settle cleanly before first deterministic render
+  if (document.fonts && document.fonts.ready) {
+    init();
+    document.fonts.ready.then(() => renderAt(currentSec));
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

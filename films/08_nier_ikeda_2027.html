@@ -1,0 +1,2937 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026→2027 // 记忆归档与黎明 — ARCHIVE OF MEMORY &amp; DAWN</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #dad4bb;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* Minimalist top-right score hint (strictly tucked in outer margin, zero card chrome) */
+  #sound-hint {
+    position: fixed;
+    top: 13px;
+    right: 22px;
+    z-index: 20;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: rgba(61, 57, 48, 0.72);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 0.5s ease, color 0.35s ease;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  #sound-hint .dot {
+    width: 5px;
+    height: 5px;
+    background: #b53226;
+    display: inline-block;
+    transform: rotate(45deg);
+  }
+  #sound-hint.dark-mode {
+    color: rgba(218, 212, 187, 0.74);
+  }
+  #sound-hint.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Bottom ultra-minimal cinema transport bar (no cards, no rounded SaaS boxes) */
+  #chrome {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    transition: opacity 0.45s ease;
+    opacity: 0.92;
+  }
+  #chrome.dimmed {
+    opacity: 0.24;
+  }
+  #chrome:hover,
+  #chrome.active {
+    opacity: 1 !important;
+  }
+
+  #hud-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 20px 7px 20px;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: #3d3930;
+    transition: color 0.3s ease;
+  }
+  #chrome.dark-mode #hud-row {
+    color: #dad4bb;
+  }
+  .hud-left, .hud-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .hud-btn {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    cursor: pointer;
+    position: relative;
+    opacity: 0.82;
+    transition: opacity 0.2s ease, color 0.2s ease;
+  }
+  .hud-btn:hover {
+    opacity: 1;
+    color: #b53226;
+  }
+  .hud-sep {
+    opacity: 0.32;
+  }
+  #act-label {
+    font-family: "Bahnschrift", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    opacity: 0.86;
+  }
+  #time-readout {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.9;
+  }
+
+  /* 3px architectural timeline rail at very bottom edge */
+  #timeline-wrap {
+    position: relative;
+    width: 100%;
+    height: 11px;
+    display: flex;
+    align-items: flex-end;
+    cursor: pointer;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(61, 57, 48, 0.20);
+    transition: background 0.3s ease;
+  }
+  #chrome.dark-mode #timeline-track {
+    background: rgba(218, 212, 187, 0.20);
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #3d3930;
+    transition: background 0.3s ease;
+  }
+  #chrome.dark-mode #timeline-fill {
+    background: #dad4bb;
+  }
+  #timeline-head {
+    position: absolute;
+    top: -2px;
+    width: 3px;
+    height: 7px;
+    background: #b53226;
+    transform: translateX(-1.5px);
+    pointer-events: none;
+  }
+  .act-tick {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 6px;
+    background: rgba(61, 57, 48, 0.55);
+    pointer-events: none;
+  }
+  #chrome.dark-mode .act-tick {
+    background: rgba(218, 212, 187, 0.55);
+  }
+
+  body.clean-mode #chrome,
+  body.clean-mode #sound-hint,
+  body.static-frame #sound-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="sound-hint" title="Click or press M to enable soundtrack">
+  <span class="dot"></span>
+  <span id="sound-hint-text">CLICK / [M] ENABLE SCORE</span>
+</div>
+
+<div id="chrome">
+  <div id="hud-row">
+    <div class="hud-left">
+      <button class="hud-btn" id="btn-play" type="button">PAUSE</button>
+      <span class="hud-sep">|</span>
+      <span id="act-label">ACT I · YoRHa 档案启封</span>
+    </div>
+    <div class="hud-right">
+      <span id="time-readout">00:00 / 00:48</span>
+      <span class="hud-sep">|</span>
+      <button class="hud-btn" id="btn-sound" type="button">SCORE: OFF</button>
+      <span class="hud-sep">|</span>
+      <button class="hud-btn" id="btn-replay" type="button">REPLAY</button>
+    </div>
+  </div>
+  <div id="timeline-wrap" title="Seek timeline">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+      <div id="timeline-head"></div>
+      <div class="act-tick" style="left: 16.6667%;"></div>
+      <div class="act-tick" style="left: 33.3333%;"></div>
+      <div class="act-tick" style="left: 50.0000%;"></div>
+      <div class="act-tick" style="left: 66.6667%;"></div>
+      <div class="act-tick" style="left: 83.3333%;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. UNIFIED FILM CONTRACT & METADATA
+  // =========================================================================
+  const DURATION = 48.0;
+  window.FILM_DURATION = DURATION;
+
+  const ACTS = [
+    { t: 0,  end: 8,  code: 'ACT I',   name: 'ACT I · YoRHa 档案启封',       en: 'YORHA ARCHIVE UNSEALED',    dark: false },
+    { t: 8,  end: 16, code: 'ACT II',  name: 'ACT II · 池田亮司纯净数据流',   en: 'IKEDA PURE DATA STREAM',    dark: true  },
+    { t: 16, end: 24, code: 'ACT III', name: 'ACT III · 2026 记忆切片',       en: '2026 MEMORY FRAGMENTS',     dark: false },
+    { t: 24, end: 32, code: 'ACT IV',  name: 'ACT IV · Signalis 静谧红框',    en: 'SIGNALIS VERMILION FRAME',  dark: true  },
+    { t: 32, end: 40, code: 'ACT V',   name: 'ACT V · 数据散开 · 数学黎明',   en: 'MATHEMATICAL DAWN',         dark: false },
+    { t: 40, end: 48, code: 'ACT VI',  name: 'ACT VI · 归档完成 · 致敬来年',  en: 'ARCHIVE COMPLETE · 2027',   dark: false }
+  ];
+
+  window.__meta = {
+    id: '08_nier_ikeda_2027',
+    title: '2026→2027 // 记忆归档与黎明',
+    subtitle: 'ARCHIVE OF MEMORY & DAWN',
+    style: 'NieR:Automata YoRHa × Signalis × Ryoji Ikeda',
+    duration: DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  // Strict aesthetic palette
+  const PAL = {
+    beige:      '#dad4bb',
+    beigeLight: '#e6e1cc',
+    beigeSun:   '#f2ede0',
+    beigeDark:  '#c8c0a2',
+    beigeShade: '#cec7aa',
+    ink:        '#3d3930',
+    muted:      '#7c7664',
+    obsidian:   '#1b1a17',
+    deepVoid:   '#12110f',
+    ivory:      '#ece7d6',
+    pureWhite:  '#f4f0e4',
+    red:        '#b53226'
+  };
+
+  const FONT = {
+    serif: '"Noto Serif SC", "STSong", "Songti SC", "SimSun", Georgia, serif',
+    sans:  '"Bahnschrift", "Noto Sans SC", "Helvetica Neue", "Microsoft YaHei", sans-serif',
+    mono:  '"Cascadia Mono", "Consolas", "Courier New", monospace'
+  };
+
+  // =========================================================================
+  // 2. DETERMINISTIC MATH, EASING & TEXT UTILITIES (ZERO Math.random!)
+  // =========================================================================
+  const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => (b === a ? 0 : clamp((v - a) / (b - a), 0, 1));
+  const px = (v) => Math.round(v) + 0.5;
+
+  const easeOutExpo = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeInExpo  = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, 10 * (t - 1)));
+  const easeOutQuart = (t) => 1 - Math.pow(1 - clamp(t), 4);
+  const easeOutQuint = (t) => 1 - Math.pow(1 - clamp(t), 5);
+  const easeInOutQuart = (t) => {
+    const x = clamp(t);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+  const easeInOutCubic = (t) => {
+    const x = clamp(t);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+
+  // Pure deterministic hash in [0, 1)
+  function hash1(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+  function hash2(a, b) {
+    const s = Math.sin(a * 127.1 + b * 269.5) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  // Exact tracked text drawing (zero cross-browser letterSpacing drift)
+  function drawTrackedText(ctx, text, x, y, tracking, align = 'center') {
+    if (!tracking || tracking === 0) {
+      ctx.textAlign = align;
+      ctx.fillText(text, x, y);
+      return;
+    }
+    const chars = Array.from(text);
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((acc, w) => acc + w, 0) + tracking * Math.max(0, chars.length - 1);
+    let cursor = x;
+    if (align === 'center') cursor = x - totalW * 0.5;
+    else if (align === 'right') cursor = x - totalW;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], cursor, y);
+      cursor += widths[i] + tracking;
+    }
+  }
+
+  // Crisp diamond shape helper
+  function drawDiamond(ctx, cx, cy, rx, ry, fillStyle, strokeStyle, lineWidth = 1) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - ry);
+    ctx.lineTo(cx + rx, cy);
+    ctx.lineTo(cx, cy + ry);
+    ctx.lineTo(cx - rx, cy);
+    ctx.closePath();
+    if (fillStyle) {
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 3. CANVAS SETUP & STATIC DETERMINISTIC ARCHIVAL PAPER TEXTURE
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let W = window.innerWidth;
+  let H = window.innerHeight;
+  let DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  // Pre-rendered static linen/parchment pattern tile (100% deterministic, zero per-frame jitter)
+  let paperPattern = null;
+  function buildPaperPattern() {
+    const tile = document.createElement('canvas');
+    tile.width = 160;
+    tile.height = 160;
+    const tctx = tile.getContext('2d');
+    tctx.clearRect(0, 0, 160, 160);
+    // Subtle woven paper fibers (horizontal & vertical fine threads)
+    tctx.fillStyle = 'rgba(61, 57, 48, 0.028)';
+    for (let y = 0; y < 160; y += 4) {
+      const h = (y % 8 === 0) ? 1 : 0.5;
+      tctx.fillRect(0, y, 160, h);
+    }
+    tctx.fillStyle = 'rgba(61, 57, 48, 0.018)';
+    for (let x = 0; x < 160; x += 6) {
+      tctx.fillRect(x, 0, 1, 160);
+    }
+    // Fine deterministic archival paper speckles (static, never moves)
+    for (let i = 0; i < 240; i++) {
+      const sx = Math.floor(hash1(i * 3.1 + 1) * 160);
+      const sy = Math.floor(hash1(i * 7.3 + 2) * 160);
+      const dark = hash1(i * 11.7) > 0.45;
+      tctx.fillStyle = dark ? 'rgba(61, 57, 48, 0.045)' : 'rgba(255, 252, 240, 0.06)';
+      tctx.fillRect(sx, sy, 1, 1);
+    }
+    paperPattern = ctx.createPattern(tile, 'repeat');
+  }
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (!paperPattern) buildPaperPattern();
+  }
+  resize();
+
+  // =========================================================================
+  // 4. SHARED ARCHITECTURAL MOTIFS (YoRHa FILIGREE, ARCHIVAL GRID)
+  // =========================================================================
+  function fillWarmPaper(ctx, W, H, gridAlpha = 0.055) {
+    ctx.fillStyle = PAL.beige;
+    ctx.fillRect(0, 0, W, H);
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (gridAlpha > 0) {
+      const step = Math.round(Math.min(W, H) / 14);
+      ctx.strokeStyle = `rgba(61, 57, 48, ${gridAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      const ox = Math.floor((W % step) * 0.5);
+      const oy = Math.floor((H % step) * 0.5);
+      for (let x = ox; x <= W; x += step) {
+        const rx = px(x);
+        ctx.moveTo(rx, 0);
+        ctx.lineTo(rx, H);
+      }
+      for (let y = oy; y <= H; y += step) {
+        const ry = px(y);
+        ctx.moveTo(0, ry);
+        ctx.lineTo(W, ry);
+      }
+      ctx.stroke();
+    }
+  }
+
+  /**
+   * Authentic NieR:Automata YoRHa Filigree Border
+   * dir = +1 for top border (lacework hangs downward), -1 for bottom border (hangs upward)
+   */
+  function drawYoRHaFiligreeBar(ctx, y, dir, progress, S, marginX, fullOrnament = true) {
+    if (progress <= 0.001) return;
+    const p = easeOutExpo(clamp(progress));
+    const cx = W * 0.5;
+    const maxHalfW = W * 0.5 - marginX;
+    const curHalfW = maxHalfW * p;
+    const xL = cx - curHalfW;
+    const xR = cx + curHalfW;
+
+    ctx.save();
+    // Primary horizontal beam
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(xL, px(y));
+    ctx.lineTo(xR, px(y));
+    ctx.stroke();
+
+    // Secondary delicate inner rail
+    const y2 = y + dir * 7 * S;
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.58)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(xL, px(y2));
+    ctx.lineTo(xR, px(y2));
+    ctx.stroke();
+
+    // Outer hairline rule (for ceremonial density)
+    if (fullOrnament) {
+      const yOut = y - dir * 5 * S;
+      ctx.strokeStyle = 'rgba(124, 118, 100, 0.55)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      ctx.moveTo(xL + 10 * S, px(yOut));
+      ctx.lineTo(xR - 10 * S, px(yOut));
+      ctx.stroke();
+    }
+
+    // Repeating geometric diamond & filigree modules unfolding symmetrically from center
+    const pitch = 38 * S;
+    const maxSteps = Math.floor(maxHalfW / pitch);
+    for (let k = -maxSteps; k <= maxSteps; k++) {
+      const mx = cx + k * pitch;
+      const distNorm = Math.abs(k * pitch) / Math.max(1, maxHalfW);
+      const localP = easeOutExpo(invLerp(distNorm * 0.72, distNorm * 0.72 + 0.28, progress));
+      if (localP <= 0.01) continue;
+
+      const isMajor = (Math.abs(k) % 4 === 0);
+      const isCenter = (k === 0);
+      const sc = localP * S;
+
+      // Rail diamond node
+      drawDiamond(ctx, mx, y, (isMajor ? 4.2 : 2.6) * sc, (isMajor ? 4.2 : 2.6) * sc, PAL.ink, null);
+
+      if (fullOrnament) {
+        // Hanging hollow filigree diamond beneath/above inner rail
+        const drop = (isMajor ? 18 : 13.5) * sc;
+        const dSize = (isMajor ? 6.2 : 4.1) * sc;
+        const dy = y + dir * drop;
+
+        // Vertical hairline stem
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(px(mx), y + dir * 7 * sc);
+        ctx.lineTo(px(mx), dy - dir * dSize);
+        ctx.stroke();
+
+        // Outer hollow diamond
+        drawDiamond(ctx, mx, dy, dSize, dSize, null, PAL.ink, 1.0);
+
+        // Inner micro seed
+        if (isCenter) {
+          drawDiamond(ctx, mx, dy, 2.6 * sc, 2.6 * sc, PAL.red, null);
+        } else if (isMajor) {
+          drawDiamond(ctx, mx, dy, 2.2 * sc, 2.2 * sc, PAL.ink, null);
+          // Delicate flanking symmetrical chevron wings
+          const wy = y + dir * 13 * sc;
+          ctx.strokeStyle = 'rgba(61, 57, 48, 0.72)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(mx - 12 * sc, y2);
+          ctx.lineTo(mx - 8 * sc, wy);
+          ctx.lineTo(mx - 4.5 * sc, y2);
+          ctx.moveTo(mx + 12 * sc, y2);
+          ctx.lineTo(mx + 8 * sc, wy);
+          ctx.lineTo(mx + 4.5 * sc, y2);
+          ctx.stroke();
+          // Tiny hanging finial point
+          ctx.fillStyle = PAL.ink;
+          ctx.fillRect(mx - 0.8 * sc, dy + dir * (dSize + 2.5 * sc), 1.6 * sc, dir * 3.5 * sc);
+        } else {
+          // Small center dot inside minor diamond
+          ctx.fillStyle = PAL.muted;
+          ctx.fillRect(mx - 1 * sc, dy - 1 * sc, 2 * sc, 2 * sc);
+        }
+
+        // Midpoint tiny square between modules
+        if (k < maxSteps) {
+          const midX = mx + pitch * 0.5;
+          if (Math.abs(midX - cx) < curHalfW - 8 * S) {
+            ctx.fillStyle = 'rgba(61, 57, 48, 0.75)';
+            ctx.fillRect(midX - 1.3 * sc, y2 - 1.3 * sc, 2.6 * sc, 2.6 * sc);
+          }
+        }
+      }
+    }
+
+    // Crisp corner architectural bracket terminators
+    if (p > 0.4) {
+      const capA = invLerp(0.4, 0.9, p);
+      ctx.globalAlpha = capA;
+      ctx.fillStyle = PAL.ink;
+      const bw = 7 * S;
+      const bh = 7 * S;
+      ctx.fillRect(xL - bw * 0.5, y - bh * 0.5, bw, bh);
+      ctx.fillRect(xR - bw * 0.5, y - bh * 0.5, bw, bh);
+      // Inner miniature red registration square on outer corners
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(xL - 1.5 * S, y - 1.5 * S, 3 * S, 3 * S);
+      ctx.fillRect(xR - 1.5 * S, y - 1.5 * S, 3 * S, 3 * S);
+
+      // Vertical corner return bracket
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(px(xL), y);
+      ctx.lineTo(px(xL), y + dir * 22 * S);
+      ctx.moveTo(px(xR), y);
+      ctx.lineTo(px(xR), y + dir * 22 * S);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 5. ACT I (0.0s – 8.0s): 《YoRHa 档案启封》 YORHA ARCHIVE UNSEALED
+  // =========================================================================
+  function renderAct1(t, S) {
+    // Background field: warm parchment + faint architectural drafting grid
+    fillWarmPaper(ctx, W, H, 0.052);
+
+    const cx = W * 0.5;
+    const cy = H * 0.495;
+    const marginX = Math.max(44, W * 0.048);
+    const topY = Math.max(54, H * 0.072);
+    const botY = H - Math.max(66, H * 0.088);
+
+    // Subtle background vertical framing rules (Layer 1 depth)
+    const frameP = easeOutExpo(invLerp(0.15, 1.35, t));
+    ctx.save();
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.14)';
+    ctx.lineWidth = 1;
+    const vSpan = (botY - topY) * 0.5 * frameP;
+    ctx.beginPath();
+    ctx.moveTo(px(marginX), cy - vSpan);
+    ctx.lineTo(px(marginX), cy + vSpan);
+    ctx.moveTo(px(W - marginX), cy - vSpan);
+    ctx.lineTo(px(W - marginX), cy + vSpan);
+    ctx.stroke();
+    ctx.restore();
+
+    // Background Layer 1b: Subtle monumental ghosted archival numeral watermark ("2026")
+    const wmP = easeOutCubic(invLerp(0.3, 1.8, t));
+    if (wmP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = 0.042 * wmP;
+      ctx.font = `300 ${Math.round(240 * S)}px ${FONT.sans}`;
+      ctx.fillStyle = PAL.obsidian;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, '2026', cx, cy + 4 * S, 24 * S, 'center');
+      ctx.restore();
+    }
+
+    // Background Layer 1c: Sacred YoRHa Astrolabe — broken cleanly into upper & lower cathedral arcs
+    // (leaves center typography corridor naturally open with ZERO opaque patch seam!)
+    const astroP = easeOutQuint(invLerp(0.45, 2.35, t));
+    const slowRot = t * 0.028;
+    ctx.save();
+    ctx.translate(cx, cy);
+    const rOuter = 248 * S;
+    const rMid = 204 * S;
+
+    // Upper & lower arc spans avoiding the central title band (-26°..+26° and 154°..206°)
+    const gapAng = 0.44; // radians (~25 deg open corridor on left/right)
+    const upperStart = -Math.PI + gapAng;
+    const upperSpan  = Math.PI - gapAng * 2;
+    const lowerStart = gapAng;
+    const lowerSpan  = Math.PI - gapAng * 2;
+
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, rOuter, upperStart, upperStart + upperSpan * astroP);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, rOuter, lowerStart, lowerStart + lowerSpan * astroP);
+    ctx.stroke();
+
+    // Precision degree ticks along upper & lower arcs
+    const tickCount = 72;
+    ctx.beginPath();
+    for (let i = 0; i < tickCount; i++) {
+      const ang = -Math.PI + (i / tickCount) * Math.PI * 2;
+      const inUpper = (ang >= upperStart && ang <= upperStart + upperSpan * astroP);
+      const inLower = (ang >= lowerStart && ang <= lowerStart + lowerSpan * astroP);
+      if (!inUpper && !inLower) continue;
+      const major = (i % 6 === 0);
+      const r0 = rOuter - (major ? 9 * S : 4 * S);
+      ctx.moveTo(Math.cos(ang) * r0, Math.sin(ang) * r0);
+      ctx.lineTo(Math.cos(ang) * rOuter, Math.sin(ang) * rOuter);
+    }
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.30)';
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    // Second inner broken arc
+    ctx.strokeStyle = 'rgba(124, 118, 100, 0.30)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.arc(0, 0, rMid, upperStart + 0.08, upperStart + 0.08 + (upperSpan - 0.16) * astroP);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, rMid, lowerStart + 0.08, lowerStart + 0.08 + (lowerSpan - 0.16) * astroP);
+    ctx.stroke();
+
+    // Delicate zenith & nadir axis pointers + slow astronomical diamond marker
+    if (astroP > 0.25) {
+      const diaP = easeOutExpo(invLerp(0.25, 1.0, astroP));
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.22)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      const ch0 = rOuter + 8 * S;
+      const ch1 = rOuter + 28 * S * diaP;
+      ctx.moveTo(0, -ch0); ctx.lineTo(0, -ch1);
+      ctx.moveTo(0, ch0);  ctx.lineTo(0, ch1);
+      ctx.stroke();
+
+      // Subtle orbiting zenith indicator dot on upper arc
+      const orbA = -Math.PI * 0.5 + Math.sin(slowRot * 2.5) * 0.22;
+      drawDiamond(ctx, Math.cos(orbA) * rOuter, Math.sin(orbA) * rOuter, 3.2 * S * diaP, 3.2 * S * diaP, PAL.ink, null);
+    }
+    ctx.restore();
+
+    // Left vertical YoRHa 6-Act chapter index strip (distinct Act I system motif)
+    const idxP = easeOutExpo(invLerp(0.9, 1.9, t));
+    if (idxP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = idxP;
+      const sx = marginX + 22 * S;
+      const sy0 = cy - 68 * S;
+      const stepY = 26 * S;
+      for (let k = 0; k < 6; k++) {
+        const ky = sy0 + k * stepY;
+        const active = (k === 0);
+        drawDiamond(ctx, sx, ky, (active ? 3.8 : 2.3) * S, (active ? 3.8 : 2.3) * S, active ? PAL.red : null, active ? PAL.red : PAL.muted, 0.9);
+        ctx.font = `400 ${Math.round(9 * S)}px ${FONT.mono}`;
+        ctx.fillStyle = active ? PAL.ink : 'rgba(124, 118, 100, 0.65)';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText(`0${k + 1}`, sx + 10 * S, ky + 0.5);
+      }
+      ctx.restore();
+    }
+
+    // Foreground Frame: Top & Bottom YoRHa Filigree Borders
+    const borderP = invLerp(0.25, 2.05, t);
+    drawYoRHaFiligreeBar(ctx, topY, +1, borderP, S, marginX, true);
+    drawYoRHaFiligreeBar(ctx, botY, -1, borderP, S, marginX, true);
+
+    // Subtle corner archive metadata stamps (tucked strictly inside borders)
+    const metaA = easeOutCubic(invLerp(1.2, 2.1, t));
+    if (metaA > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = metaA;
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, 'YORHA // ARCHIVE UNIT 08', marginX + 14 * S, topY + 34 * S, 1.8 * S, 'left');
+      drawTrackedText(ctx, 'INDEX NO. 2026-1225-DAWN', W - marginX - 14 * S, topY + 34 * S, 1.8 * S, 'right');
+      drawTrackedText(ctx, 'PRESERVATION PROTOCOL : ACTIVE', marginX + 14 * S, botY - 34 * S, 1.5 * S, 'left');
+      drawTrackedText(ctx, '48.00s CHRONICLE // 06 ACTS', W - marginX - 14 * S, botY - 34 * S, 1.5 * S, 'right');
+      ctx.restore();
+    }
+
+    // Subject Layer 2: Central Calibration Axis & Monumental Title Architecture
+    // Smooth calibration progress rule (reaches 100% cleanly at t = 2.95s, then holds steady!)
+    const barAppear = easeOutExpo(invLerp(0.35, 1.25, t));
+    const calibPct = easeOutQuint(invLerp(0.75, 2.95, t));
+    const barW = 540 * S;
+    const barY = cy + 34 * S;
+
+    ctx.save();
+    // Subtle framing horizontal hairline above eyebrow (zero opaque card box!)
+    const ruleHalf = (barW * 0.5) * barAppear;
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - ruleHalf, px(cy - 88 * S));
+    ctx.lineTo(cx + ruleHalf, px(cy - 88 * S));
+    ctx.stroke();
+    // Subtle flanking open horizon ticks linking center axis to outer drafting margins
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.18)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(marginX + 68 * S, px(barY));
+    ctx.lineTo(cx - ruleHalf - 22 * S, px(barY));
+    ctx.moveTo(cx + ruleHalf + 22 * S, px(barY));
+    ctx.lineTo(W - marginX - 24 * S, px(barY));
+    ctx.stroke();
+
+    // Eyebrow index label
+    const eyeP = easeOutExpo(invLerp(0.95, 1.85, t));
+    if (eyeP > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - 320 * S, cy - 82 * S, 640 * S, 26 * S);
+      ctx.clip();
+      ctx.globalAlpha = eyeP;
+      ctx.font = `400 ${Math.round(11.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(
+        ctx,
+        'UNIT 08 // ANNUAL MEMORY PRESERVATION LOG',
+        cx,
+        cy - 67 * S + (1 - eyeP) * 14 * S,
+        3.2 * S,
+        'center'
+      );
+      ctx.restore();
+    }
+
+    // Monumental Chinese Serif Title: 记忆归档与黎明
+    const titleP = easeOutExpo(invLerp(1.15, 2.35, t));
+    if (titleP > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - 420 * S, cy - 52 * S, 840 * S, 72 * S);
+      ctx.clip();
+      ctx.globalAlpha = clamp(titleP * 1.25);
+      ctx.font = `600 ${Math.round(52 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = PAL.obsidian;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(
+        ctx,
+        '记忆归档与黎明',
+        cx,
+        cy - 15 * S + (1 - titleP) * 34 * S,
+        11 * S,
+        'center'
+      );
+      ctx.restore();
+    }
+
+    // Precision Calibration Progress Line (NieR iconic smooth linear verification bar)
+    const barX0 = cx - ruleHalf;
+    const barX1 = cx + ruleHalf;
+    // Track hairline
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(barX0, px(barY));
+    ctx.lineTo(barX1, px(barY));
+    ctx.stroke();
+
+    // Small vertical end-caps
+    ctx.strokeStyle = PAL.ink;
+    ctx.beginPath();
+    ctx.moveTo(px(barX0), barY - 4 * S); ctx.lineTo(px(barX0), barY + 4 * S);
+    ctx.moveTo(px(barX1), barY - 4 * S); ctx.lineTo(px(barX1), barY + 4 * S);
+    ctx.stroke();
+
+    // Active calibration fill line
+    const fillX = barX0 + (barX1 - barX0) * calibPct;
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(barX0, px(barY));
+    ctx.lineTo(fillX, px(barY));
+    ctx.stroke();
+
+    // Crisp calibration cursor diamond (snaps to vermilion once locked at 100%!)
+    const locked = calibPct >= 0.998;
+    drawDiamond(
+      ctx,
+      fillX,
+      barY,
+      (locked ? 4.5 : 3.8) * S,
+      (locked ? 4.5 : 3.8) * S,
+      locked ? PAL.red : PAL.obsidian,
+      null
+    );
+
+    // Calibration percentage & status readout flanking bar
+    if (barAppear > 0.5) {
+      const statA = invLerp(0.5, 1.0, barAppear);
+      ctx.globalAlpha = statA;
+      ctx.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'bottom';
+      ctx.textAlign = 'left';
+      ctx.fillText(locked ? 'CALIBRATION // VERIFIED' : 'CALIBRATION // ALIGNING AXIS', barX0, barY - 7 * S);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = locked ? PAL.red : PAL.ink;
+      ctx.fillText((calibPct * 100).toFixed(1).padStart(5, '0') + '%', barX1, barY - 7 * S);
+    }
+
+    // Core Hero Stamp: MEMORY LOG // 2026.12.25
+    const logP = easeOutExpo(invLerp(1.65, 2.75, t));
+    if (logP > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - 340 * S, barY + 14 * S, 680 * S, 42 * S);
+      ctx.clip();
+      ctx.globalAlpha = logP;
+      ctx.font = `300 ${Math.round(23 * S)}px ${FONT.sans}`;
+      ctx.fillStyle = PAL.ink;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(
+        ctx,
+        'MEMORY LOG // 2026.12.25',
+        cx,
+        barY + 36 * S + (1 - logP) * 20 * S,
+        5.5 * S,
+        'center'
+      );
+      ctx.restore();
+    }
+
+    // Lower bilateral symmetrical archive columns (balanced architectural anchor)
+    const colP = easeOutCubic(invLerp(2.15, 3.15, t));
+    if (colP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = colP;
+      const colY = cy + 132 * S;
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.30)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px(cx), colY - 14 * S);
+      ctx.lineTo(px(cx), colY + 18 * S);
+      ctx.stroke();
+
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PAL.muted;
+      drawTrackedText(ctx, 'EPOCH  : 2026.01.01 — 2026.12.31', cx - 22 * S, colY - 6 * S, 1.2 * S, 'right');
+      drawTrackedText(ctx, 'RECORD : 365 DAYS PRESERVED', cx - 22 * S, colY + 12 * S, 1.2 * S, 'right');
+
+      drawTrackedText(ctx, 'STATE  : ARCHIVE UNSEALED', cx + 22 * S, colY - 6 * S, 1.2 * S, 'left');
+      ctx.fillStyle = locked ? PAL.ink : PAL.muted;
+      drawTrackedText(ctx, 'NEXT   : PURE DATA STREAM [08.0s]', cx + 22 * S, colY + 12 * S, 1.2 * S, 'left');
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Act I -> Act II Transition (7.55s – 8.0s): Architectural horizontal shutter snap + crisp 2-frame data flash
+    if (t > 7.52) {
+      const tr = easeInOutQuart(invLerp(7.52, 7.90, t));
+      const shutterH = (H * 0.5) * tr;
+      ctx.fillStyle = PAL.obsidian;
+      ctx.fillRect(0, 0, W, shutterH);
+      ctx.fillRect(0, H - shutterH, W, shutterH);
+      // Thin crisp ivory seam line closing at center
+      if (tr < 0.99) {
+        ctx.strokeStyle = PAL.ivory;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, px(shutterH)); ctx.lineTo(W, px(shutterH));
+        ctx.moveTo(0, px(H - shutterH)); ctx.lineTo(W, px(H - shutterH));
+        ctx.stroke();
+      }
+      // Surgical Ryoji Ikeda single high-contrast monochrome flash pulse right before cut (7.92–7.97s)
+      if (t >= 7.92 && t < 7.97) {
+        ctx.fillStyle = PAL.pureWhite;
+        ctx.fillRect(0, H * 0.5 - 2, W, 4);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 6. ACT II (8.0s – 16.0s): 《池田亮司 · 纯净数据流》 IKEDA PURE DATA STREAM
+  // =========================================================================
+  function renderAct2(t, S) {
+    const lt = t - 8.0; // [0, 8]
+    const cx = W * 0.5;
+
+    // Layer 1: Pure Obsidian Chamber
+    ctx.fillStyle = PAL.deepVoid;
+    ctx.fillRect(0, 0, W, H);
+
+    const enterP = easeOutExpo(invLerp(0.0, 0.65, lt));
+
+    // Top & bottom architectural millimeter measurement rulers
+    const topRuleY = Math.round(H * 0.085);
+    const botRuleY = Math.round(H * 0.905);
+    ctx.strokeStyle = 'rgba(236, 231, 214, 0.32)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, px(topRuleY)); ctx.lineTo(W, px(topRuleY));
+    ctx.moveTo(0, px(botRuleY)); ctx.lineTo(W, px(botRuleY));
+    ctx.stroke();
+
+    // Precision millimeter ticks sliding smoothly in laminar phase
+    const tickSpacing = 12 * S;
+    const tickOffset = (lt * 36 * S) % (tickSpacing * 10);
+    ctx.beginPath();
+    for (let x = -tickOffset; x < W + tickSpacing; x += tickSpacing) {
+      const idx = Math.round((x + tickOffset) / tickSpacing);
+      const isTen = (idx % 10 === 0);
+      const isFive = (idx % 5 === 0);
+      const len = isTen ? 11 * S : isFive ? 7 * S : 3.5 * S;
+      const rx = px(x);
+      ctx.moveTo(rx, topRuleY); ctx.lineTo(rx, topRuleY - len);
+      ctx.moveTo(rx, botRuleY); ctx.lineTo(rx, botRuleY + len);
+    }
+    ctx.strokeStyle = 'rgba(236, 231, 214, 0.36)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+
+    // Top header precision telemetry (pure Ikeda datamatics style)
+    ctx.save();
+    ctx.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+    ctx.fillStyle = 'rgba(236, 231, 214, 0.78)';
+    ctx.textBaseline = 'bottom';
+    drawTrackedText(ctx, 'DATAMATICS // 2026 PURE PHASE STREAM', 28 * S, topRuleY - 14 * S, 1.8 * S, 'left');
+    const phaseRad = (lt * 1.5707963).toFixed(4);
+    drawTrackedText(ctx, `SYNC: LOCKED   PHASE: +${phaseRad} rad   JITTER: 0.000ms`, W - 28 * S, topRuleY - 14 * S, 1.3 * S, 'right');
+    ctx.restore();
+
+    // Define 5 architectural horizontal data tracks (zero overlap, mathematical proportion)
+    const bodyTop = topRuleY + 12 * S;
+    const bodyH = (botRuleY - 12 * S) - bodyTop;
+    const tracks = [
+      { y: bodyTop + bodyH * 0.00, h: bodyH * 0.145, type: 'microSilk' },
+      { y: bodyTop + bodyH * 0.165, h: bodyH * 0.155, type: 'testPattern' },
+      { y: bodyTop + bodyH * 0.340, h: bodyH * 0.345, type: 'grandRiver' },
+      { y: bodyTop + bodyH * 0.705, h: bodyH * 0.135, type: 'musicTape' },
+      { y: bodyTop + bodyH * 0.860, h: bodyH * 0.140, type: 'fineBinary' }
+    ];
+
+    // Subtle track separator hairlines
+    ctx.strokeStyle = 'rgba(236, 231, 214, 0.16)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (let i = 1; i < tracks.length; i++) {
+      const sy = px(tracks[i].y - bodyH * 0.01);
+      ctx.moveTo(0, sy);
+      ctx.lineTo(W, sy);
+    }
+    ctx.stroke();
+
+    // TRACK 0: High-density micro vertical silk barcode stream (pure harmonic interference, zero jitter!)
+    {
+      const tr = tracks[0];
+      const pitch = Math.max(2.5, 3.0 * S);
+      const count = Math.ceil(W / pitch);
+      const phase = lt * 2.15;
+      ctx.fillStyle = PAL.pureWhite;
+      for (let i = 0; i < count; i++) {
+        const x = Math.round(i * pitch);
+        const u = i / count;
+        // Pure smooth harmonic envelope (silk interference weave)
+        const w1 = Math.sin(u * 26.0 - phase * 1.4);
+        const w2 = Math.cos(u * 61.0 + phase * 0.85);
+        const w3 = Math.sin(u * 13.0 - phase * 0.45);
+        const amp = (w1 * 0.42 + w2 * 0.33 + w3 * 0.25 + 1.0) * 0.5;
+        if (amp > 0.34) {
+          const barH = tr.h * clamp((amp - 0.30) * 1.45) * enterP;
+          const bw = amp > 0.78 ? Math.max(1.5, pitch * 0.62) : 1;
+          ctx.fillRect(x, tr.y + (tr.h - barH) * 0.5, bw, barH);
+        }
+      }
+    }
+
+    // TRACK 1: Ryoji Ikeda 'test pattern' bold geometric crisp horizontal rhythm blocks
+    {
+      const tr = tracks[1];
+      const unitW = Math.max(4, Math.round(7.5 * S));
+      const shiftPx = lt * 125 * S; // smooth constant laminar flow
+      const startIdx = Math.floor(shiftPx / unitW) - 2;
+      const numCols = Math.ceil(W / unitW) + 4;
+      for (let k = startIdx; k < startIdx + numCols; k++) {
+        // Pure deterministic Gray-code & harmonic parity sequence (looks like genuine machine code!)
+        const g = (k ^ (k >> 1)) & 31;
+        const m = Math.sin(k * 0.23) * Math.cos(k * 0.071);
+        const on = ((g % 3 === 0) || (m > 0.38)) && ((k & 7) !== 5);
+        if (!on) continue;
+        const x = Math.round(k * unitW - shiftPx);
+        const bw = (m > 0.55) ? unitW - 1 : Math.max(1, Math.round(unitW * 0.45));
+        const tall = (g % 5 === 0) ? 1.0 : 0.76;
+        const bh = tr.h * tall * enterP;
+        ctx.fillStyle = (g % 7 === 0) ? PAL.pureWhite : PAL.ivory;
+        ctx.fillRect(x, tr.y + (tr.h - bh) * 0.5, bw, bh);
+      }
+    }
+
+    // TRACK 2 (CENTER HERO): The Grand Mathematical River — hundreds of razor-crisp silk vertical lines
+    {
+      const tr = tracks[2];
+      const midY = tr.y + tr.h * 0.5;
+      const pitch = Math.max(2.2, 2.8 * S);
+      const count = Math.ceil(W / pitch);
+      const flow = lt * 1.35;
+
+      // Central crisp equator line
+      ctx.strokeStyle = 'rgba(244, 240, 228, 0.36)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, px(midY));
+      ctx.lineTo(W, px(midY));
+      ctx.stroke();
+
+      for (let i = 0; i < count; i++) {
+        const x = Math.round(i * pitch);
+        const u = i / count;
+        // Flowing mountain-like harmonic cathedral waveform (100% continuous math)
+        const env = 0.28 + 0.72 * Math.pow(Math.sin(Math.PI * u), 0.55);
+        const h1 = Math.abs(Math.sin(u * 14.0 - flow * 1.1));
+        const h2 = Math.abs(Math.sin(u * 37.0 + flow * 0.65));
+        const h3 = 0.5 + 0.5 * Math.cos(u * 89.0 - flow * 2.2);
+        const combined = (h1 * 0.52 + h2 * 0.30 + h3 * 0.18) * env;
+        const halfH = Math.max(2, combined * tr.h * 0.48 * enterP);
+
+        // Crisp alternating bright silk & silver-grey depth strands
+        const bright = (i % 5 === 0) || (h3 > 0.82);
+        ctx.fillStyle = bright ? PAL.pureWhite : 'rgba(218, 212, 187, 0.55)';
+        const bw = (h1 > 0.88 && i % 3 === 0) ? 1.8 : 1.0;
+        ctx.fillRect(x, midY - halfH, bw, halfH * 2);
+
+        // Micro peak cap tick on tallest strands
+        if (combined > 0.72 && i % 4 === 0) {
+          ctx.fillStyle = PAL.pureWhite;
+          ctx.fillRect(x, midY - halfH - 4 * S, 1, 2);
+          ctx.fillRect(x, midY + halfH + 2 * S, 1, 2);
+        }
+      }
+    }
+
+    // TRACK 3: Perforated Music-Box / Time-Score Tape (harmonious crisp rectangular pulses)
+    {
+      const tr = tracks[3];
+      const lanes = 5;
+      const laneH = tr.h / lanes;
+      const speed = 155 * S;
+      const stepW = 28 * S;
+      const startCol = Math.floor((lt * speed) / stepW) - 1;
+      const cols = Math.ceil(W / stepW) + 3;
+
+      ctx.strokeStyle = 'rgba(236, 231, 214, 0.12)';
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      for (let l = 1; l < lanes; l++) {
+        const ly = px(tr.y + l * laneH);
+        ctx.moveTo(0, ly); ctx.lineTo(W, ly);
+      }
+      ctx.stroke();
+
+      for (let c = startCol; c < startCol + cols; c++) {
+        const lane = ((c * 7 + (c >> 2) * 3) % lanes + lanes) % lanes;
+        const x = Math.round(c * stepW - lt * speed);
+        const w = ((c % 4 === 0) ? 16 : 7) * S;
+        const y = tr.y + lane * laneH + laneH * 0.22;
+        const h = laneH * 0.56 * enterP;
+        ctx.fillStyle = (c % 8 === 0) ? PAL.pureWhite : 'rgba(236, 231, 214, 0.72)';
+        ctx.fillRect(x, y, w, h);
+      }
+    }
+
+    // TRACK 4: Ultra-fine binary curtain + precision hex telemetry ticker
+    {
+      const tr = tracks[4];
+      const pitch = Math.max(3, 4.2 * S);
+      const count = Math.ceil(W / pitch);
+      const shift = lt * 4.5;
+      for (let i = 0; i < count; i++) {
+        const v = Math.sin(i * 0.31 + shift) * Math.sin(i * 0.083 - shift * 0.4);
+        if (v > 0.05) {
+          const x = Math.round(i * pitch);
+          const bh = tr.h * 0.52 * clamp(v * 1.6) * enterP;
+          ctx.fillStyle = v > 0.55 ? PAL.pureWhite : 'rgba(218, 212, 187, 0.42)';
+          ctx.fillRect(x, tr.y + 4 * S, 1.2, bh);
+        }
+      }
+      // Crisp scrolling hexadecimal archive stream along bottom of Track 4
+      ctx.save();
+      ctx.font = `400 ${Math.round(9.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = 'rgba(236, 231, 214, 0.62)';
+      ctx.textBaseline = 'bottom';
+      ctx.textAlign = 'left';
+      const segW = 148 * S;
+      const drift = lt * 64 * S;
+      const firstSeg = Math.floor(drift / segW) - 1;
+      const totalSegs = Math.ceil(W / segW) + 3;
+      for (let s = firstSeg; s < firstSeg + totalSegs; s++) {
+        const sx = s * segW - drift;
+        const dayNum = (((s * 13) % 365) + 365) % 365 + 1;
+        const hex = ((s * 2654435761) >>> 16).toString(16).toUpperCase().padStart(4, '0');
+        ctx.fillText(`0x2026_${hex} // D${String(dayNum).padStart(3, '0')}`, sx, tr.y + tr.h - 2 * S);
+      }
+      ctx.restore();
+    }
+
+    // Shared synchronized day progress across playhead and telemetry
+    const sweepU = clamp(lt / 7.45);
+    const dayIdx = Math.max(1, Math.min(365, Math.floor(sweepU * 365) + 1));
+
+    // Layer 3: Ryoji Ikeda Negative-Space Architectural Cutouts (open corner brackets, NOT boxed cards!)
+    const plateP = easeOutExpo(invLerp(0.25, 1.15, lt));
+    const plateW = 540 * S * plateP;
+    const plateH = 140 * S;
+    const plateX = Math.max(36, W * 0.045);
+    const plateY = tracks[2].y + (tracks[2].h - plateH) * 0.5;
+
+    if (plateP > 0.02) {
+      ctx.save();
+      // Matte obsidian architectural cutout band with sleek left vertical bar + open top/bottom rails
+      ctx.fillStyle = PAL.deepVoid;
+      ctx.fillRect(plateX, plateY, plateW, plateH);
+
+      // Left heavy Ikeda architectural anchor spine + subtle top/bottom hairline rules
+      ctx.fillStyle = PAL.pureWhite;
+      ctx.fillRect(plateX, plateY, 3 * S, plateH);
+      ctx.strokeStyle = 'rgba(244, 240, 228, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(plateX, px(plateY)); ctx.lineTo(plateX + plateW, px(plateY));
+      ctx.moveTo(plateX, px(plateY + plateH)); ctx.lineTo(plateX + plateW, px(plateY + plateH));
+      ctx.stroke();
+      // Open right-edge surgical corner brackets
+      const br = 12 * S;
+      ctx.strokeStyle = PAL.pureWhite;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(plateX + plateW - br, px(plateY)); ctx.lineTo(px(plateX + plateW), px(plateY)); ctx.lineTo(px(plateX + plateW), plateY + br);
+      ctx.moveTo(plateX + plateW - br, px(plateY + plateH)); ctx.lineTo(px(plateX + plateW), px(plateY + plateH)); ctx.lineTo(px(plateX + plateW), plateY + plateH - br);
+      ctx.stroke();
+
+      // Clip interior text cleanly inside architectural cutout
+      ctx.beginPath();
+      ctx.rect(plateX, plateY, plateW, plateH);
+      ctx.clip();
+
+      // Monumental Year-Seconds Numeral (31,536,000 seconds in a year)
+      ctx.font = `300 ${Math.round(70 * S)}px ${FONT.sans}`;
+      ctx.fillStyle = PAL.pureWhite;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      const secVal = Math.floor(lerp(0, 31536000, easeOutCubic(invLerp(0.1, 7.6, lt))));
+      const secStr = secVal.toLocaleString('en-US').padStart(10, '0');
+      drawTrackedText(ctx, secStr, plateX + 24 * S, plateY + 55 * S, 2.5 * S, 'left');
+
+      // Thin white divider inside cutout
+      ctx.strokeStyle = 'rgba(244, 240, 228, 0.30)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(plateX + 24 * S, px(plateY + 97 * S));
+      ctx.lineTo(plateX + plateW - 22 * S, px(plateY + 97 * S));
+      ctx.stroke();
+
+      // Sub-label
+      ctx.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.beige;
+      drawTrackedText(ctx, 'SECONDS ARCHIVED // 2026.01.01 → 12.31', plateX + 24 * S, plateY + 118 * S, 1.5 * S, 'left');
+
+      // Tiny vermilion corner index square
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(plateX + plateW - 15 * S, plateY + 11 * S, 5 * S, 5 * S);
+      ctx.restore();
+    }
+
+    // Right-anchored symmetrical bracketed telemetry strip (synchronized DAY IDX!)
+    const rPlateP = easeOutExpo(invLerp(0.45, 1.35, lt));
+    if (rPlateP > 0.02) {
+      const rw = 248 * S * rPlateP;
+      const rh = 96 * S;
+      const rx = W - Math.max(36, W * 0.045) - rw;
+      const ry = tracks[2].y + (tracks[2].h - rh) * 0.5;
+      ctx.save();
+      ctx.fillStyle = PAL.deepVoid;
+      ctx.fillRect(rx, ry, rw, rh);
+
+      // Right accent spine + open left L-brackets (zero closed SaaS box feel)
+      ctx.fillStyle = 'rgba(244, 240, 228, 0.85)';
+      ctx.fillRect(rx + rw - 2.5 * S, ry, 2.5 * S, rh);
+      ctx.strokeStyle = 'rgba(244, 240, 228, 0.42)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(rx, px(ry)); ctx.lineTo(rx + rw, px(ry));
+      ctx.moveTo(rx, px(ry + rh)); ctx.lineTo(rx + rw, px(ry + rh));
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.rect(rx, ry, rw, rh);
+      ctx.clip();
+
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.pureWhite;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText('STREAM  : IKEDA_08', rx + 16 * S, ry + 21 * S);
+      ctx.fillStyle = PAL.beige;
+      ctx.fillText(`DAY IDX : ${String(dayIdx).padStart(3, '0')} / 365`, rx + 16 * S, ry + 41 * S);
+      ctx.fillText('PULSE   : 440 / 1760 Hz', rx + 16 * S, ry + 61 * S);
+      ctx.fillStyle = PAL.red;
+      ctx.fillText('DRIFT   : 0.000000 ms', rx + 16 * S, ry + 79 * S);
+      ctx.restore();
+    }
+
+    // Surgical Vermilion Playhead Cursor sweeping smoothly left-to-right across the entire Act II
+    const playX = lerp(28 * S, W - 28 * S, sweepU);
+    ctx.save();
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(px(playX), topRuleY - 6 * S);
+    ctx.lineTo(px(playX), botRuleY + 6 * S);
+    ctx.stroke();
+    // Crisp triangular marker at top ruler
+    ctx.fillStyle = PAL.red;
+    ctx.beginPath();
+    ctx.moveTo(playX, topRuleY);
+    ctx.lineTo(playX - 4.5 * S, topRuleY - 7 * S);
+    ctx.lineTo(playX + 4.5 * S, topRuleY - 7 * S);
+    ctx.closePath();
+    ctx.fill();
+    // Synchronized Day badge tucked neatly on bottom ruler right beside playhead
+    ctx.font = `400 ${Math.round(9.5 * S)}px ${FONT.mono}`;
+    ctx.fillStyle = PAL.red;
+    ctx.textBaseline = 'top';
+    ctx.textAlign = playX > W * 0.86 ? 'right' : 'left';
+    ctx.fillText(`D.${String(dayIdx).padStart(3, '0')}`, playX + (playX > W * 0.86 ? -8 : 8) * S, botRuleY + 12 * S);
+    ctx.restore();
+
+    // Act II -> Act III Transition (15.35s – 16.0s): 16 vertical drafting blinds wipe cleanly into YoRHa warm beige!
+    if (lt > 7.35) {
+      const cols = 16;
+      const colW = W / cols;
+      const tr = invLerp(7.35, 8.0, lt);
+      ctx.save();
+      for (let i = 0; i < cols; i++) {
+        const delay = (i / cols) * 0.42;
+        const p = easeInOutQuart(invLerp(delay, delay + 0.58, tr));
+        if (p <= 0.001) continue;
+        const cw = Math.ceil(colW * p) + 1;
+        ctx.fillStyle = PAL.beige;
+        ctx.fillRect(Math.floor(i * colW), 0, cw, H);
+        if (p < 0.98) {
+          ctx.fillStyle = PAL.ink;
+          ctx.fillRect(Math.floor(i * colW) + cw - 1, 0, 1.5, H);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 7. ACT III (16.0s – 24.0s): 《2026 记忆切片》 2026 MEMORY FRAGMENTS
+  // =========================================================================
+  function renderAct3(t, S) {
+    const lt = t - 16.0; // [0, 8]
+    fillWarmPaper(ctx, W, H, 0.042);
+
+    const marginX = Math.max(44, W * 0.048);
+    const topY = Math.max(52, H * 0.070);
+    const botY = H - Math.max(66, H * 0.088);
+    const splitX = Math.round(W * 0.455);
+    const midY = (topY + botY) * 0.5;
+
+    // Layer 3 Architectural Minimal Frame (distinct from Act I — clean hairline drafting rules, no heavy lacework)
+    const frameP = easeOutExpo(invLerp(0.0, 0.95, lt));
+    ctx.save();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.2;
+    const fxSpan = (W - marginX * 2) * frameP;
+    ctx.beginPath();
+    ctx.moveTo(marginX, px(topY));
+    ctx.lineTo(marginX + fxSpan, px(topY));
+    ctx.moveTo(W - marginX, px(botY));
+    ctx.lineTo(W - marginX - fxSpan, px(botY));
+    ctx.stroke();
+
+    // Central vertical bilateral divider hairline
+    const divP = easeOutQuint(invLerp(0.15, 1.15, lt));
+    const divH = (botY - topY - 48 * S) * 0.5 * divP;
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.34)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px(splitX), midY - divH);
+    ctx.lineTo(px(splitX), midY + divH);
+    ctx.stroke();
+    // Small diamond midpoint on vertical divider
+    if (divP > 0.3) {
+      drawDiamond(ctx, splitX, midY, 3.5 * S * divP, 3.5 * S * divP, PAL.ink, null);
+    }
+
+    // Header & footer archive labels
+    ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+    ctx.fillStyle = PAL.muted;
+    ctx.textBaseline = 'bottom';
+    ctx.globalAlpha = frameP;
+    drawTrackedText(ctx, 'ARCHIVE_03 // 2026 MEMORY FRAGMENTS', marginX, topY - 10 * S, 1.8 * S, 'left');
+    drawTrackedText(ctx, 'BILATERAL SYMMETRY PLATE · NO. 03/06', W - marginX, topY - 10 * S, 1.6 * S, 'right');
+    ctx.restore();
+
+    // =====================================================================
+    // LEFT CHAMBER: Geometric Memory Orbital Coordinates (记忆环坐标)
+    // =====================================================================
+    const orbX = (marginX + splitX) * 0.5;
+    const orbY = midY - 10 * S;
+    const r1 = 178 * S; // Outer 365-day seasonal dial
+    const r2 = 134 * S; // Segmented memory arcs
+    const r3 = 88 * S;  // Inscribed geometric octagon/squares
+    const r4 = 40 * S;  // Core seal
+
+    ctx.save();
+    ctx.translate(orbX, orbY);
+
+    // Subtle orthogonal coordinate crosshair axes extending beyond dial
+    const axisP = easeOutExpo(invLerp(0.1, 1.1, lt));
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.16)';
+    ctx.lineWidth = 0.9;
+    const axLen = (r1 + 30 * S) * axisP;
+    ctx.beginPath();
+    ctx.moveTo(-axLen, 0); ctx.lineTo(axLen, 0);
+    ctx.moveTo(0, -axLen); ctx.lineTo(0, axLen);
+    ctx.stroke();
+
+    // Outer Ring (365-day tick dial)
+    const ring1P = easeOutQuint(invLerp(0.2, 1.6, lt));
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.42)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, r1, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * ring1P);
+    ctx.stroke();
+
+    // 72 precision seasonal ticks + 4 cardinal season labels
+    const ticks = 72;
+    const visTicks = Math.floor(ticks * ring1P);
+    ctx.beginPath();
+    for (let i = 0; i < visTicks; i++) {
+      const a = -Math.PI * 0.5 + (i / ticks) * Math.PI * 2;
+      const major = (i % 18 === 0);
+      const midT = (i % 6 === 0);
+      const len = major ? 12 * S : midT ? 6 * S : 3 * S;
+      ctx.moveTo(Math.cos(a) * (r1 - len), Math.sin(a) * (r1 - len));
+      ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+    }
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.50)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+
+    // Cardinal Season Coordinate Markers (balanced full 4-season labels)
+    if (ring1P > 0.55) {
+      const ca = invLerp(0.55, 1.0, ring1P);
+      ctx.save();
+      ctx.globalAlpha = ca;
+      ctx.font = `400 ${Math.round(9.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, 'Q1 · SPRING  000°', 0, -r1 - 18 * S, 1.4 * S, 'center');
+      drawTrackedText(ctx, 'Q3 · AUTUMN  180°', 0,  r1 + 18 * S, 1.4 * S, 'center');
+      drawTrackedText(ctx, 'Q4', -r1 - 14 * S, -10 * S, 1.2 * S, 'right');
+      drawTrackedText(ctx, 'WINTER', -r1 - 14 * S, 10 * S, 1.0 * S, 'right');
+      drawTrackedText(ctx, 'Q2',  r1 + 14 * S, -10 * S, 1.2 * S, 'left');
+      drawTrackedText(ctx, 'SUMMER',  r1 + 14 * S, 10 * S, 1.0 * S, 'left');
+      ctx.restore();
+    }
+
+    // Ring 2: Four Seasonal Memory Arcs + Luminous Node Diamonds
+    const ring2P = easeOutQuint(invLerp(0.55, 2.35, lt));
+    const slowOrb = lt * 0.045;
+    const seasons = [
+      { start: -Math.PI * 0.45, span: Math.PI * 0.38, nodeA: -Math.PI * 0.25 },
+      { start:  Math.PI * 0.05, span: Math.PI * 0.40, nodeA:  Math.PI * 0.28 },
+      { start:  Math.PI * 0.56, span: Math.PI * 0.36, nodeA:  Math.PI * 0.74 },
+      { start:  Math.PI * 1.05, span: Math.PI * 0.42, nodeA:  Math.PI * 1.26 }
+    ];
+    seasons.forEach((seg, idx) => {
+      const sp = easeOutExpo(invLerp(idx * 0.16, idx * 0.16 + 0.52, ring2P));
+      if (sp <= 0.01) return;
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(0, 0, r2, seg.start + slowOrb, seg.start + slowOrb + seg.span * sp);
+      ctx.stroke();
+
+      // Radial hairline tether to inner ring
+      const na = seg.nodeA + slowOrb;
+      const nx = Math.cos(na) * r2;
+      const ny = Math.sin(na) * r2;
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.25)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(na) * r4, Math.sin(na) * r4);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+
+      // Crisp diamond memory marker (4th winter node in vermilion!)
+      drawDiamond(
+        ctx,
+        nx,
+        ny,
+        5.2 * S * sp,
+        5.2 * S * sp,
+        idx === 3 ? PAL.red : PAL.beige,
+        idx === 3 ? PAL.red : PAL.ink,
+        1.4
+      );
+    });
+
+    // Ring 3: Nested Sacred Squares (8-point YoRHa star polygon rotating calmly)
+    const ring3P = easeOutExpo(invLerp(0.95, 2.35, lt));
+    if (ring3P > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = ring3P;
+      ctx.rotate(-slowOrb * 0.7);
+      const sqR = r3 * ring3P;
+      drawDiamond(ctx, 0, 0, sqR, sqR, null, 'rgba(61, 57, 48, 0.45)', 1.0);
+      ctx.rotate(Math.PI * 0.25);
+      drawDiamond(ctx, 0, 0, sqR, sqR, null, 'rgba(124, 118, 100, 0.42)', 0.9);
+      ctx.restore();
+    }
+
+    // Ring 4: Core Archive Seal
+    const coreP = easeOutExpo(invLerp(1.1, 2.0, lt));
+    if (coreP > 0.01) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r4 * coreP, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.beige;
+      ctx.fill();
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, (r4 - 5 * S) * coreP, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(124, 118, 100, 0.55)';
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+
+      ctx.font = `600 ${Math.round(22 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = PAL.obsidian;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillText('26', 0, 1 * S);
+
+      // Single vermilion zenith diamond on core
+      drawDiamond(ctx, 0, -r4 * coreP, 3.2 * S, 3.2 * S, PAL.red, null);
+    }
+
+    // Caption directly below orbital dial
+    const capP = easeOutCubic(invLerp(1.6, 2.4, lt));
+    if (capP > 0.01) {
+      ctx.globalAlpha = capP;
+      ctx.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'top';
+      drawTrackedText(ctx, 'ORBITAL LOG // 365.24 DAYS INDEXED', 0, r1 + 42 * S, 1.8 * S, 'center');
+    }
+    ctx.restore();
+
+    // =====================================================================
+    // RIGHT CHAMBER: Restrained Bilingual Poetic Memory Log
+    // =====================================================================
+    const textX = splitX + Math.max(46, W * 0.044);
+    const maxTextW = W - marginX - textX;
+    const headerY = topY + 66 * S;
+
+    // Header tag & Title
+    const headP = easeOutExpo(invLerp(0.3, 1.25, lt));
+    ctx.save();
+    ctx.globalAlpha = headP;
+    ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+    ctx.fillStyle = PAL.muted;
+    ctx.textBaseline = 'middle';
+    drawTrackedText(ctx, 'FILE 03 // FOUR FRAGMENTS OF 2026', textX, headerY, 2.0 * S, 'left');
+
+    ctx.font = `600 ${Math.round(33 * S)}px ${FONT.serif}`;
+    ctx.fillStyle = PAL.obsidian;
+    drawTrackedText(ctx, '这一年的光影切片', textX, headerY + 38 * S, 5.5 * S, 'left');
+
+    // Architectural underline
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(textX, px(headerY + 68 * S));
+    ctx.lineTo(textX + Math.min(maxTextW, 460 * S) * headP, px(headerY + 68 * S));
+    ctx.stroke();
+    ctx.restore();
+
+    // 4 Bilingual Couplets — land crisply by lt = 3.55s (t = 19.55s) so BOTH t=20 & t=22 are 100% complete!
+    const couplets = [
+      {
+        t0: 0.50,
+        zh: '春风里赶过的早班与未曾停歇的脚步',
+        en: '01 // Hurried mornings carried gently by the spring wind.',
+        accent: false
+      },
+      {
+        t0: 1.25,
+        zh: '盛夏暴雨后，窗沿上渐渐冷却的晚霞',
+        en: '02 // After summer rain, dusk cooling along the window sill.',
+        accent: false
+      },
+      {
+        t0: 2.00,
+        zh: '深秋灯火下，独自写完又删去的句子',
+        en: '03 // Beneath autumn lamps, quiet lines written in solitude.',
+        accent: false
+      },
+      {
+        t0: 2.75,
+        zh: '而此刻冬夜安静，所有奔忙终得安放',
+        en: '04 // Tonight winter is still; every mile finds its peace.',
+        accent: true
+      }
+    ];
+
+    const listStartY = headerY + 114 * S;
+    const rowStep = 82 * S;
+
+    couplets.forEach((item, idx) => {
+      const p = easeOutExpo(invLerp(item.t0, item.t0 + 0.78, lt));
+      if (p <= 0.005) return;
+      const ry = listStartY + idx * rowStep;
+
+      ctx.save();
+      // Diamond bullet marker
+      drawDiamond(
+        ctx,
+        textX + 5 * S,
+        ry - 1 * S,
+        3.6 * S * p,
+        3.6 * S * p,
+        item.accent ? PAL.red : PAL.ink,
+        null
+      );
+
+      // Clip box for crisp upward editorial reveal (zero blurry fade)
+      ctx.beginPath();
+      ctx.rect(textX + 18 * S, ry - 20 * S, maxTextW, 56 * S);
+      ctx.clip();
+      ctx.globalAlpha = clamp(p * 1.2);
+
+      // Chinese poetic verse (Noto Serif SC)
+      ctx.font = `500 ${Math.round(20.5 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = item.accent ? PAL.obsidian : PAL.ink;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, item.zh, textX + 22 * S, ry + (1 - p) * 16 * S, 2.2 * S, 'left');
+
+      // English archival translation (Bahnschrift / Mono crisp light)
+      ctx.font = `400 ${Math.round(11.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      drawTrackedText(ctx, item.en, textX + 22 * S, ry + 26 * S + (1 - p) * 12 * S, 0.7 * S, 'left');
+
+      ctx.restore();
+    });
+
+    // Archival confirmation seal line at bottom of right column (fully crisp by t = 19.9s!)
+    const sealP = easeOutCubic(invLerp(3.25, 3.92, lt));
+    if (sealP > 0.01) {
+      const sy = listStartY + 4 * rowStep + 14 * S;
+      ctx.save();
+      ctx.globalAlpha = sealP;
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.25)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(textX, px(sy - 16 * S));
+      ctx.lineTo(textX + Math.min(maxTextW, 460 * S) * sealP, px(sy - 16 * S));
+      ctx.stroke();
+
+      drawDiamond(ctx, textX + 5 * S, sy + 6 * S, 3.2 * S, 3.2 * S, PAL.red, null);
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.ink;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, 'ALL MEMORIES INTACT // CHECKSUM VERIFIED', textX + 22 * S, sy + 6 * S, 1.8 * S, 'left');
+      ctx.restore();
+    }
+
+    // Act III -> Act IV Transition (23.45s – 24.0s): Heavy obsidian guillotine doors seal into silence
+    if (lt > 7.45) {
+      const tr = easeInOutQuart(invLerp(7.45, 7.96, lt));
+      const doorH = (H * 0.5) * tr;
+      ctx.fillStyle = PAL.deepVoid;
+      ctx.fillRect(0, 0, W, doorH);
+      ctx.fillRect(0, H - doorH, W, doorH);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, px(doorH)); ctx.lineTo(W, px(doorH));
+      ctx.moveTo(0, px(H - doorH)); ctx.lineTo(W, px(H - doorH));
+      ctx.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 8. ACT IV (24.0s – 32.0s): 《Signalis 式静谧红框》 SIGNALIS VERMILION FRAME
+  // =========================================================================
+  function renderAct4(t, S) {
+    const lt = t - 24.0; // [0, 8]
+    const cx = W * 0.5;
+    const cy = H * 0.485;
+
+    // Layer 1: Deep Solemn Charcoal-Obsidian Chamber
+    ctx.fillStyle = PAL.deepVoid;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle dark architectural cross-grid in the surrounding void (barely visible, austere)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(218, 212, 187, 0.038)';
+    ctx.lineWidth = 1;
+    const gx = Math.round(W * 0.5);
+    const gy = Math.round(cy);
+    ctx.beginPath();
+    ctx.moveTo(px(gx), 0); ctx.lineTo(px(gx), H);
+    ctx.moveTo(0, px(gy)); ctx.lineTo(W, px(gy));
+    ctx.stroke();
+    ctx.restore();
+
+    // Target 2.35:1 widescreen Signalis Viewport geometry
+    const fullVW = Math.min(W * 0.72, 960 * S);
+    const fullVH = Math.min(H * 0.50, 412 * S);
+
+    // Opening choreography:
+    // 0.0 -> 0.55s: razor-sharp red horizontal slit extends across fullVW
+    // 0.45 -> 1.65s: slit opens vertically to fullVH
+    // 7.35 -> 7.95s: closes cleanly back to a crimson horizontal horizon seam
+    const horizP = easeOutExpo(invLerp(0.02, 0.58, lt));
+    const openP  = easeOutQuint(invLerp(0.45, 1.65, lt));
+    const closeP = easeInOutQuart(invLerp(7.35, 7.92, lt));
+
+    const curVW = fullVW * horizP;
+    const curVH = Math.max(2, fullVH * openP * (1 - closeP));
+    const vx = cx - curVW * 0.5;
+    const vy = cy - curVH * 0.5;
+
+    // =====================================================================
+    // INTERIOR CLIPPED WORLD: Wireframe Winter Snowfield & Solitary Star
+    // =====================================================================
+    if (curVH > 4 && curVW > 10) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(vx, vy, curVW, curVH);
+      ctx.clip();
+
+      // Night chamber interior (slightly cooler deep slate-obsidian for pure line contrast)
+      ctx.fillStyle = '#0d0d0b';
+      ctx.fillRect(vx, vy, curVW, curVH);
+
+      const horizonY = vy + curVH * 0.65;
+      const vanishX = vx + curVW * 0.50;
+
+      // 1. Celestial Longitude/Latitude Astronomical Arcs in Night Sky
+      ctx.strokeStyle = 'rgba(218, 212, 187, 0.08)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (let r = 1; r <= 4; r++) {
+        ctx.arc(vanishX, horizonY, r * 125 * S, Math.PI, Math.PI * 2);
+      }
+      ctx.stroke();
+
+      // 2. Distant Wireframe Winter Mountain Range (pure crisp plotter-style geometric silhouette + hatching)
+      const peakPts = [
+        [0.00, 0.00], [0.07, 0.08], [0.15, 0.16], [0.22, 0.09], [0.31, 0.21],
+        [0.39, 0.11], [0.47, 0.05], [0.55, 0.07], [0.64, 0.14], [0.73, 0.08],
+        [0.82, 0.18], [0.91, 0.10], [1.00, 0.03]
+      ];
+      // Crisp mountain outline
+      ctx.strokeStyle = 'rgba(218, 212, 187, 0.58)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      peakPts.forEach(([u, h], idx) => {
+        const pxX = vx + u * curVW;
+        const pxY = horizonY - h * fullVH * 0.68;
+        if (idx === 0) ctx.moveTo(pxX, pxY);
+        else ctx.lineTo(pxX, pxY);
+      });
+      ctx.stroke();
+
+      // Secondary lower ridge & crisp architectural vertical slope hatching
+      ctx.strokeStyle = 'rgba(124, 118, 100, 0.34)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (let i = 0; i < peakPts.length - 1; i++) {
+        const [u0, h0] = peakPts[i];
+        const [u1, h1] = peakPts[i + 1];
+        // Ridge facet chord down to horizon
+        const pxX = vx + u1 * curVW;
+        const pxY = horizonY - h1 * fullVH * 0.68;
+        ctx.moveTo(pxX, pxY);
+        ctx.lineTo(pxX + (h1 > h0 ? 18 * S : -18 * S), horizonY);
+
+        // Fine vertical snow-ridge hatch lines on shaded facets
+        if (h1 < h0) {
+          const steps = 6;
+          for (let s = 1; s < steps; s++) {
+            const f = s / steps;
+            const hx = vx + lerp(u0, u1, f) * curVW;
+            const hy = horizonY - lerp(h0, h1, f) * fullVH * 0.68;
+            ctx.moveTo(px(hx), hy);
+            ctx.lineTo(px(hx), horizonY);
+          }
+        }
+      }
+      ctx.stroke();
+
+      // 3. The Solitary Distant Star (upper-right golden ratio point — pure sharp vector spikes, ZERO glow blur!)
+      const starX = vx + curVW * 0.68;
+      const starY = vy + curVH * 0.29;
+      const starReveal = easeOutExpo(invLerp(0.85, 1.95, lt));
+      const starBreath = 1.0 + 0.045 * Math.sin(lt * 1.4); // quiet harmonic breathing
+
+      if (starReveal > 0.01) {
+        ctx.save();
+        ctx.translate(starX, starY);
+
+        // Subtle Signalis crimson optical targeting reticle circles around star
+        ctx.strokeStyle = 'rgba(181, 50, 38, 0.45)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22 * S * starReveal, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Broken outer measurement ring (4 quadrants)
+        const rRet = 44 * S * starReveal;
+        ctx.strokeStyle = 'rgba(218, 212, 187, 0.24)';
+        ctx.lineWidth = 0.8;
+        for (let q = 0; q < 4; q++) {
+          const a0 = q * Math.PI * 0.5 + 0.25;
+          ctx.beginPath();
+          ctx.arc(0, 0, rRet, a0, a0 + Math.PI * 0.5 - 0.50);
+          ctx.stroke();
+        }
+
+        // Ultra-sharp 4-point needle diffraction spikes (crisp vector lozenges, zero blur)
+        const spikeH = 42 * S * starReveal * starBreath;
+        const spikeV = 34 * S * starReveal * starBreath;
+        const diagS  = 11 * S * starReveal * starBreath;
+
+        ctx.fillStyle = PAL.pureWhite;
+        // Horizontal needle
+        ctx.beginPath();
+        ctx.moveTo(-spikeH, 0);
+        ctx.lineTo(0, -1.6 * S);
+        ctx.lineTo(spikeH, 0);
+        ctx.lineTo(0, 1.6 * S);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vertical needle
+        ctx.beginPath();
+        ctx.moveTo(0, -spikeV);
+        ctx.lineTo(1.6 * S, 0);
+        ctx.lineTo(0, spikeV);
+        ctx.lineTo(-1.6 * S, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Diagonal micro-spikes
+        ctx.strokeStyle = 'rgba(244, 240, 228, 0.85)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(-diagS, -diagS); ctx.lineTo(diagS, diagS);
+        ctx.moveTo(-diagS, diagS);  ctx.lineTo(diagS, -diagS);
+        ctx.stroke();
+
+        // Brilliant diamond heart
+        drawDiamond(ctx, 0, 0, 4.5 * S * starReveal, 4.5 * S * starReveal, PAL.pureWhite, null);
+
+        // Delicate crimson vertical alignment beacon dropping down to horizon
+        ctx.strokeStyle = 'rgba(181, 50, 38, 0.42)';
+        ctx.lineWidth = 0.85;
+        ctx.setLineDash([3 * S, 5 * S]);
+        ctx.beginPath();
+        ctx.moveTo(0, 24 * S);
+        ctx.lineTo(0, horizonY - starY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // 4. Razor-sharp Horizon Line
+      ctx.strokeStyle = PAL.ivory;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(vx, px(horizonY));
+      ctx.lineTo(vx + curVW, px(horizonY));
+      ctx.stroke();
+
+      // 5. Perspective Wireframe Winter Snowfield (pure precision receding grid lines)
+      const snowH = (vy + curVH) - horizonY;
+      ctx.strokeStyle = 'rgba(218, 212, 187, 0.34)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      // Converging longitudinal meridians
+      const numRays = 20;
+      for (let i = -numRays; i <= numRays; i++) {
+        const botX = vanishX + (i / numRays) * curVW * 1.65;
+        ctx.moveTo(vanishX, horizonY);
+        ctx.lineTo(botX, vy + curVH);
+      }
+      ctx.stroke();
+
+      // Exponentially spaced horizontal latitude lines gliding gently forward (deterministic laminar flow)
+      const latLines = 12;
+      const scroll = (lt * 0.24) % 1.0;
+      ctx.beginPath();
+      for (let j = 0; j < latLines; j++) {
+        const u = (j + scroll) / latLines;
+        const depthY = horizonY + Math.pow(u, 2.35) * snowH;
+        ctx.moveTo(vx, px(depthY));
+        ctx.lineTo(vx + curVW, px(depthY));
+      }
+      ctx.strokeStyle = 'rgba(218, 212, 187, 0.30)';
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      // Subtle pure-vector star reflection column on the snowfield
+      if (starReveal > 0.2) {
+        ctx.strokeStyle = 'rgba(244, 240, 228, 0.45)';
+        ctx.lineWidth = 1.0;
+        for (let r = 1; r <= 7; r++) {
+          const rf = r / 8;
+          const ry = horizonY + Math.pow(rf, 1.9) * snowH * 0.85;
+          const rw = (22 * S) * (1 - rf * 0.55) * starReveal;
+          ctx.beginPath();
+          ctx.moveTo(starX - rw, px(ry));
+          ctx.lineTo(starX + rw, px(ry));
+          ctx.stroke();
+        }
+      }
+
+      // 6. Quiet Deterministic Geometric Snow Crystals (tiny crisp 2px diamonds, laminar drift)
+      const flakes = 42;
+      for (let f = 0; f < flakes; f++) {
+        const sx0 = hash1(f * 5.3 + 1.1);
+        const sy0 = hash1(f * 9.7 + 2.3);
+        const speedY = 0.025 + hash1(f * 13.1) * 0.032;
+        const driftX = -0.014 - hash1(f * 17.7) * 0.012;
+        const fx = vx + (((sx0 + lt * driftX) % 1) + 1) % 1 * curVW;
+        const fy = vy + (((sy0 + lt * speedY) % 1) + 1) % 1 * curVH;
+        const sz = (hash1(f * 23.3) > 0.72 ? 2.2 : 1.4) * S;
+        drawDiamond(ctx, fx, fy, sz, sz, 'rgba(244, 240, 228, 0.78)', null);
+      }
+
+      // Micro red horizon tick directly beneath the star
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(starX - 1, horizonY - 5 * S, 2, 10 * S);
+
+      ctx.restore();
+    }
+
+    // =====================================================================
+    // LAYER 3: RAZOR-SHARP SIGNALIS DOUBLE VERMILION FRAME & EXTERIOR TELEMETRY
+    // =====================================================================
+    ctx.save();
+    // Primary crisp Signalis vermilion border
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 2.0;
+    ctx.strokeRect(px(vx), px(vy), Math.round(curVW), Math.round(curVH));
+
+    // Secondary outer architectural vermilion hairline offset by 8px
+    if (openP > 0.25 && closeP < 0.85) {
+      const pad = 8 * S;
+      ctx.strokeStyle = 'rgba(181, 50, 38, 0.52)';
+      ctx.lineWidth = 0.9;
+      ctx.strokeRect(px(vx - pad), px(vy - pad), Math.round(curVW + pad * 2), Math.round(curVH + pad * 2));
+
+      // Crisp ivory L-corner registration brackets outside the double frame
+      const cPad = 15 * S;
+      const cLen = 14 * S;
+      ctx.strokeStyle = PAL.beige;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      // Top-left
+      ctx.moveTo(vx - cPad, vy - cPad + cLen); ctx.lineTo(vx - cPad, vy - cPad); ctx.lineTo(vx - cPad + cLen, vy - cPad);
+      // Top-right
+      ctx.moveTo(vx + curVW + cPad - cLen, vy - cPad); ctx.lineTo(vx + curVW + cPad, vy - cPad); ctx.lineTo(vx + curVW + cPad, vy - cPad + cLen);
+      // Bottom-left
+      ctx.moveTo(vx - cPad, vy + curVH + cPad - cLen); ctx.lineTo(vx - cPad, vy + curVH + cPad); ctx.lineTo(vx - cPad + cLen, vy + curVH + cPad);
+      // Bottom-right
+      ctx.moveTo(vx + curVW + cPad - cLen, vy + curVH + cPad); ctx.lineTo(vx + curVW + cPad, vy + curVH + cPad); ctx.lineTo(vx + curVW + cPad, vy + curVH + cPad - cLen);
+      ctx.stroke();
+    }
+
+    // Exterior Signalis Technical Telemetry & Poetic Caption (strictly outside viewport, generous breathing room)
+    const txtA = easeOutCubic(invLerp(1.15, 2.05, lt)) * (1 - easeInExpo(invLerp(7.1, 7.65, lt)));
+    if (txtA > 0.01) {
+      const topBarY = cy - fullVH * 0.5 - 26 * S;
+      const botBarY = cy + fullVH * 0.5 + 32 * S;
+      const leftX = cx - fullVW * 0.5;
+      const rightX = cx + fullVW * 0.5;
+
+      ctx.globalAlpha = txtA;
+      // Top-left Signalis red square + label
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(leftX, topBarY - 4 * S, 7 * S, 7 * S);
+      ctx.font = `400 ${Math.round(11 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.red;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, 'OPTIK // KAMMER 04 · WINTER SOLITUDE', leftX + 15 * S, topBarY, 2.0 * S, 'left');
+
+      // Top-right astronomical telemetry
+      ctx.fillStyle = PAL.muted;
+      drawTrackedText(ctx, 'AZM 244°18\' // ELEV +04°12\' // -08.4°C', rightX, topBarY, 1.5 * S, 'right');
+
+      // Bottom-left poignant serif verse
+      ctx.font = `400 ${Math.round(17 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = PAL.ivory;
+      drawTrackedText(ctx, '冬夜辽阔，唯有一星长明', leftX, botBarY, 4.2 * S, 'left');
+
+      // Bottom-right Signalis homage tag
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      drawTrackedText(ctx, 'SIGNAL // STILLNESS BEFORE DAWN · 2026.12.31', rightX, botBarY, 1.6 * S, 'right');
+    }
+    ctx.restore();
+
+    // Final 0.15s crimson horizon flash widening across full viewport to bridge into Act V parting curtains
+    if (lt > 7.75) {
+      const beamP = easeOutExpo(invLerp(7.75, 8.0, lt));
+      const bw = lerp(fullVW, W, beamP);
+      ctx.strokeStyle = PAL.red;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - bw * 0.5, px(H * 0.56));
+      ctx.lineTo(cx + bw * 0.5, px(H * 0.56));
+      ctx.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 9. ACT V (32.0s – 40.0s): 《数据散开 · 数学黎明》 MATHEMATICAL DAWN
+  // =========================================================================
+  function renderAct5(t, S) {
+    const lt = t - 32.0; // [0, 8]
+    const cx = W * 0.5;
+    const horizonY = Math.round(H * 0.525);
+
+    // Layer 1: Radiant Warm YoRHa Parchment Sky & Calm Lower Reflection Plain
+    fillWarmPaper(ctx, W, H, 0.032);
+
+    // Lower calm earth/water plane below horizon (subtle warm archival contrast, hard-edged flat plane)
+    ctx.fillStyle = PAL.beigeShade;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(0, horizonY, W, H - horizonY);
+    }
+
+    // Sacred Mathematical Solar Elevation Geometry (pure crisp hairline arcs & azimuth rays, ZERO blur!)
+    const dawnP = easeOutQuint(invLerp(0.15, 3.6, lt));
+    const sunRise = easeOutQuart(invLerp(0.1, 4.2, lt));
+    const sunR = 104 * S;
+    // Rises gracefully from half-submerged at t=32s to poised serenely above horizon by t=36s
+    const sunCY = lerp(horizonY + sunR * 0.40, horizonY - sunR * 0.24, sunRise);
+
+    ctx.save();
+    // Clip sky arcs cleanly above horizon
+    ctx.beginPath();
+    ctx.rect(0, 0, W, horizonY);
+    ctx.clip();
+
+    // Concentric solar elevation measurement rings
+    const ringRadii = [148, 218, 304, 410, 534];
+    ringRadii.forEach((rr, idx) => {
+      const rp = easeOutExpo(invLerp(idx * 0.12, idx * 0.12 + 0.72, dawnP));
+      if (rp <= 0.01) return;
+      ctx.strokeStyle = `rgba(61, 57, 48, ${0.19 - idx * 0.025})`;
+      ctx.lineWidth = idx === 0 ? 1.1 : 0.85;
+      ctx.beginPath();
+      ctx.arc(cx, sunCY, rr * S * rp, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    // Precision geometric azimuth rays every 15 degrees radiating cleanly from sun rim
+    const rayCount = 12;
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.13)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    for (let i = 1; i < rayCount; i++) {
+      const ang = Math.PI + (i / rayCount) * Math.PI;
+      const rStart = sunR + 16 * S;
+      const rEnd = rStart + (340 * S) * dawnP;
+      ctx.moveTo(cx + Math.cos(ang) * rStart, sunCY + Math.sin(ang) * rStart);
+      ctx.lineTo(cx + Math.cos(ang) * rEnd, sunCY + Math.sin(ang) * rEnd);
+    }
+    ctx.stroke();
+
+    // Central vertical solar zenith meridian axis
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.30)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px(cx), sunCY - sunR - 14 * S);
+    ctx.lineTo(px(cx), Math.max(58 * S, sunCY - sunR - 160 * S * dawnP));
+    ctx.stroke();
+
+    // Subtle elevation degree stamps along zenith axis
+    if (dawnP > 0.5) {
+      const da = invLerp(0.5, 1.0, dawnP);
+      ctx.globalAlpha = da * 0.65;
+      ctx.font = `400 ${Math.round(9 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText('+15°', cx + 8 * S, sunCY - 148 * S);
+      ctx.fillText('+30°', cx + 8 * S, sunCY - 218 * S);
+      ctx.fillText('+45°', cx + 8 * S, sunCY - 304 * S);
+      ctx.globalAlpha = 1;
+    }
+
+    // Layer 2 (HERO): The Pure Geometric Morning Sun (flat luminous ivory disc, razor-crisp outline)
+    ctx.beginPath();
+    ctx.arc(cx, sunCY, sunR, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.beigeSun;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Inner delicate architectural sun ring
+    ctx.beginPath();
+    ctx.arc(cx, sunCY, sunR - 11 * S, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(61, 57, 48, 0.24)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+
+    // Single sacred vermilion zenith diamond perched atop the sun rim
+    drawDiamond(ctx, cx, sunCY - sunR, 4.2 * S * dawnP, 4.2 * S * dawnP, PAL.red, null);
+    ctx.restore();
+
+    // Below Horizon: Clean Bauhaus / Woodblock Mathematical Dawn Reflection Bars
+    // Strictly bounded to horizonY + 10..96*S so there is ZERO overlap with the monumental title below!
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, horizonY, W, H - horizonY);
+    ctx.clip();
+    const reflBars = 7;
+    for (let b = 0; b < reflBars; b++) {
+      const f = b / (reflBars - 1);
+      const by = horizonY + (12 + Math.pow(b, 1.28) * 8.4) * S;
+      const bw = (sunR * 1.92) * (1 - f * 0.76) * (0.65 + 0.35 * sunRise);
+      const bh = Math.max(1.5, (4.8 - f * 3.0) * S);
+      ctx.fillStyle = (b % 2 === 0) ? PAL.beigeSun : 'rgba(242, 237, 224, 0.68)';
+      ctx.fillRect(cx - bw * 0.5, by, bw, bh);
+    }
+    ctx.restore();
+
+    // Razor-sharp Long Horizon Line spanning full canvas
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, px(horizonY));
+    ctx.lineTo(W, px(horizonY));
+    ctx.stroke();
+
+    // Horizon flanking precision telemetry (appears cleanly once curtains open past center)
+    const horTxtP = easeOutCubic(invLerp(1.2, 2.5, lt));
+    if (horTxtP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = horTxtP;
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.ink;
+      ctx.textBaseline = 'bottom';
+      drawTrackedText(ctx, 'AZIMUTH 090.0° // FIRST LIGHT', Math.max(44, W * 0.048), horizonY - 10 * S, 1.8 * S, 'left');
+      drawTrackedText(ctx, 'SOLAR EPOCH // 2027.01.01 00:00', W - Math.max(44, W * 0.048), horizonY - 10 * S, 1.8 * S, 'right');
+      ctx.restore();
+    }
+
+    // Monumental Dawn Typography in clean untouched parchment space below reflection bars
+    const dawnTxtP = easeOutExpo(invLerp(1.55, 2.95, lt));
+    if (dawnTxtP > 0.01) {
+      const ty = horizonY + 178 * S;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, ty - 44 * S, W, 98 * S);
+      ctx.clip();
+      ctx.globalAlpha = dawnTxtP;
+      ctx.font = `300 ${Math.round(54 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = PAL.obsidian;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, '二〇二七 · 黎明', cx, ty - 6 * S + (1 - dawnTxtP) * 28 * S, 14 * S, 'center');
+
+      ctx.font = `300 ${Math.round(12.5 * S)}px ${FONT.sans}`;
+      ctx.fillStyle = PAL.muted;
+      drawTrackedText(ctx, 'THE DATA PARTS — FIRST MORNING OF 2027', cx, ty + 36 * S + (1 - dawnTxtP) * 18 * S, 4.2 * S, 'center');
+      ctx.restore();
+    }
+
+    // =====================================================================
+    // LAYER 3: THE PARTING OBSIDIAN BARCODE CURTAIN (Centre Axis -> Edges)
+    // =====================================================================
+    // ~136 crisp obsidian data pillars gracefully retracting upward and downward in a cathedral arch!
+    const numBars = 136;
+    const barStep = W / numBars;
+    const fringeRetreat = easeInOutQuart(invLerp(7.1, 7.85, lt));
+
+    ctx.save();
+    // Solid slender obsidian plinth at very bottom (34px) so adaptive ivory chrome always has 100% contrast!
+    const plinthH = 34 * (1 - fringeRetreat);
+    if (plinthH > 0.5) {
+      ctx.fillStyle = PAL.obsidian;
+      ctx.fillRect(0, H - plinthH, W, plinthH);
+    }
+
+    for (let i = 0; i < numBars; i++) {
+      const bx = i * barStep;
+      const normDist = Math.abs((i + 0.5) / numBars - 0.5) * 2; // 0 at center, 1 at left/right edges
+      const delay = normDist * 1.15;
+      const partP = easeOutQuint(invLerp(delay, delay + 2.35, lt));
+
+      const hVar = 0.45 + 0.55 * hash1(i * 19.3 + 7.1);
+      const topRestH = (24 + 46 * hVar * (0.35 + 0.65 * normDist)) * S * (1 - fringeRetreat);
+      const botRestH = (34 + 34 * hVar * (0.35 + 0.65 * normDist)) * S * (1 - fringeRetreat);
+
+      const topBarH = lerp(horizonY, topRestH, partP);
+      const botBarH = lerp(H - horizonY, botRestH, partP);
+
+      const widthFrac = lerp(1.02, (hash1(i * 7.7) > 0.35 ? 0.72 : 0.38), partP);
+      const bw = Math.max(1.2, barStep * widthFrac);
+      const xDraw = bx + (barStep - bw) * 0.5;
+
+      ctx.fillStyle = PAL.obsidian;
+      if (topBarH > 0.5) {
+        ctx.fillRect(xDraw, 0, bw, topBarH);
+      }
+      if (botBarH > 0.5) {
+        ctx.fillRect(xDraw, H - botBarH, bw, botBarH);
+      }
+
+      if (partP > 0.04 && partP < 0.96 && i % 3 === 0) {
+        ctx.fillStyle = PAL.ivory;
+        ctx.fillRect(xDraw, topBarH - 2, bw, 2);
+        ctx.fillRect(xDraw, H - botBarH, bw, 2);
+      }
+    }
+    ctx.restore();
+
+    // Act V -> Act VI Transition (39.35s – 40.0s): Luminous expanding circular dawn iris washes into pure warm parchment
+    if (lt > 7.35) {
+      const irisP = easeInOutQuart(invLerp(7.35, 7.98, lt));
+      const maxR = Math.hypot(W, H) * 0.65;
+      const curR = lerp(sunR, maxR, irisP);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, sunCY, curR, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.beige;
+      ctx.fill();
+      if (irisP < 0.95) {
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 10. ACT VI (40.0s – 48.0s): 《归档完成 · 致敬来年》 ARCHIVE COMPLETE · 2027
+  // =========================================================================
+  function renderAct6(t, S) {
+    const lt = t - 40.0; // [0, 8]
+    fillWarmPaper(ctx, W, H, 0.036);
+
+    const cx = W * 0.5;
+    const cy = H * 0.495;
+    const marginX = Math.max(46, W * 0.050);
+    const topY = Math.max(54, H * 0.072);
+    const botY = H - Math.max(66, H * 0.088);
+
+    // Calm breathing factor for the final serene hold (lt > 2.6s)
+    const breathe = 1.0 + 0.006 * Math.sin(Math.max(0, lt - 2.2) * 0.95);
+
+    // Layer 1: Full-Perimeter Sacred YoRHa Ceremonial Frame (Top & Bottom Filigree + Delicate Side Frame Rails)
+    const frameP = invLerp(0.05, 1.55, lt);
+    drawYoRHaFiligreeBar(ctx, topY, +1, frameP, S, marginX, true);
+    drawYoRHaFiligreeBar(ctx, botY, -1, frameP, S, marginX, true);
+
+    // Vertical double side-framing rails completing the full ceremonial embrace
+    const sideP = easeOutExpo(invLerp(0.35, 1.65, lt));
+    if (sideP > 0.01) {
+      const halfSpan = (botY - topY - 46 * S) * 0.5 * sideP;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.46)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      // Left outer & inner vertical rails
+      ctx.moveTo(px(marginX), cy - halfSpan); ctx.lineTo(px(marginX), cy + halfSpan);
+      ctx.moveTo(px(marginX + 7 * S), cy - halfSpan * 0.92); ctx.lineTo(px(marginX + 7 * S), cy + halfSpan * 0.92);
+      // Right outer & inner vertical rails
+      ctx.moveTo(px(W - marginX), cy - halfSpan); ctx.lineTo(px(W - marginX), cy + halfSpan);
+      ctx.moveTo(px(W - marginX - 7 * S), cy - halfSpan * 0.92); ctx.lineTo(px(W - marginX - 7 * S), cy + halfSpan * 0.92);
+      ctx.stroke();
+
+      // Side midpoint filigree diamond ornaments
+      drawDiamond(ctx, marginX, cy, 4.5 * S * sideP, 4.5 * S * sideP, PAL.ink, null);
+      drawDiamond(ctx, marginX + 14 * S, cy, 4.2 * S * sideP, 4.2 * S * sideP, null, PAL.ink, 1);
+      drawDiamond(ctx, W - marginX, cy, 4.5 * S * sideP, 4.5 * S * sideP, PAL.ink, null);
+      drawDiamond(ctx, W - marginX - 14 * S, cy, 4.2 * S * sideP, 4.2 * S * sideP, null, PAL.ink, 1);
+      ctx.restore();
+    }
+
+    // Layer 1b: Serene Open-Corridor Ceremonial Halo (breaks cleanly around central inscription — ZERO box seam!)
+    const sealP = easeOutQuint(invLerp(0.25, 2.05, lt));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(breathe, breathe);
+    if (sealP > 0.01) {
+      const haloR = 248 * S * sealP;
+      const gap = 0.54; // clean open ceremonial arch top & bottom
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.19)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR, -Math.PI + gap, -gap);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR, gap, Math.PI - gap);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(124, 118, 100, 0.20)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR - 12 * S, -Math.PI + gap + 0.06, -gap - 0.06);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR - 12 * S, gap + 0.06, Math.PI - gap - 0.06);
+      ctx.stroke();
+
+      // Delicate upper & lower sacred diamond crown chevrons
+      const apex = haloR;
+      drawDiamond(ctx, 0, -apex, 4.2 * S, 4.2 * S, PAL.ink, null);
+      drawDiamond(ctx, 0, -apex, 8.5 * S, 8.5 * S, null, 'rgba(61, 57, 48, 0.35)', 0.85);
+      drawDiamond(ctx, 0,  apex, 4.2 * S, 4.2 * S, PAL.ink, null);
+      drawDiamond(ctx, 0,  apex, 8.5 * S, 8.5 * S, null, 'rgba(61, 57, 48, 0.35)', 0.85);
+
+      // Symmetrical flanking arch buds at +/-45°
+      [-Math.PI * 0.75, -Math.PI * 0.25, Math.PI * 0.25, Math.PI * 0.75].forEach(a => {
+        drawDiamond(ctx, Math.cos(a) * haloR, Math.sin(a) * haloR, 2.8 * S, 2.8 * S, PAL.muted, null);
+      });
+    }
+    ctx.restore();
+
+    // Layer 2 (HERO FINALE TYPOGRAPHY): Exact Poetic Closing Inscription
+    // 1. Top Ceremonial Crest & Sacred Vermilion Seal Diamond
+    const crestP = easeOutExpo(invLerp(0.45, 1.45, lt));
+    if (crestP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = crestP;
+      ctx.font = `400 ${Math.round(10.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, 'YORHA ARCHIVE SYSTEM // FILM 08 FINALE', cx, cy - 102 * S, 2.8 * S, 'center');
+
+      // Symmetrical ceremonial divider with vermilion center diamond
+      const lineW = 148 * S * crestP;
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - lineW, px(cy - 76 * S));
+      ctx.lineTo(cx - 14 * S, px(cy - 76 * S));
+      ctx.moveTo(cx + 14 * S, px(cy - 76 * S));
+      ctx.lineTo(cx + lineW, px(cy - 76 * S));
+      ctx.stroke();
+
+      // Sacred vermilion diamond seal (subtle quiet breathe)
+      const sealS = 5.4 * S * crestP * (1 + 0.06 * Math.sin(Math.max(0, lt - 2.0) * 1.1));
+      drawDiamond(ctx, cx, cy - 76 * S, sealS, sealS, PAL.red, null);
+      drawDiamond(ctx, cx, cy - 76 * S, sealS + 4.2 * S, sealS + 4.2 * S, null, 'rgba(181, 50, 38, 0.42)', 0.85);
+      ctx.restore();
+    }
+
+    // 2. Monumental Chinese Serif Finale Line: 愿来年温柔以待
+    const heroP = easeOutExpo(invLerp(0.75, 2.15, lt));
+    if (heroP > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - 480 * S, cy - 56 * S, 960 * S, 86 * S);
+      ctx.clip();
+      ctx.globalAlpha = clamp(heroP * 1.2);
+      ctx.font = `600 ${Math.round(62 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = PAL.obsidian;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(
+        ctx,
+        '愿来年温柔以待',
+        cx,
+        cy - 14 * S + (1 - heroP) * 32 * S,
+        16 * S,
+        'center'
+      );
+      ctx.restore();
+    }
+
+    // 3. Monospace / Architectural Completion Stamp: ARCHIVE 2026 COMPLETE // WELCOME TO 2027
+    const subP = easeOutExpo(invLerp(1.25, 2.45, lt));
+    if (subP > 0.01) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cx - 460 * S, cy + 36 * S, 920 * S, 40 * S);
+      ctx.clip();
+      ctx.globalAlpha = subP;
+      ctx.font = `400 ${Math.round(17.5 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.ink;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(
+        ctx,
+        'ARCHIVE 2026 COMPLETE // WELCOME TO 2027',
+        cx,
+        cy + 55 * S + (1 - subP) * 18 * S,
+        3.2 * S,
+        'center'
+      );
+      ctx.restore();
+    }
+
+    // 4. Lower Poetic Epigraph & Ceremonial Rule
+    const epiP = easeOutCubic(invLerp(1.85, 2.95, lt));
+    if (epiP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = epiP;
+      const rw = 210 * S * epiP;
+      ctx.strokeStyle = 'rgba(61, 57, 48, 0.34)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(cx - rw, px(cy + 86 * S));
+      ctx.lineTo(cx + rw, px(cy + 86 * S));
+      ctx.stroke();
+      drawDiamond(ctx, cx - rw, cy + 86 * S, 2.5 * S, 2.5 * S, PAL.ink, null);
+      drawDiamond(ctx, cx + rw, cy + 86 * S, 2.5 * S, 2.5 * S, PAL.ink, null);
+
+      ctx.font = `400 ${Math.round(14.5 * S)}px ${FONT.serif}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, '凡所经历，皆成序章 · 岁末安宁，新岁长明', cx, cy + 114 * S, 4.2 * S, 'center');
+      ctx.restore();
+    }
+
+    // 5. Archival Colophon above bottom filigree
+    const colP = easeOutCubic(invLerp(2.35, 3.25, lt));
+    if (colP > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = colP * 0.86;
+      ctx.font = `400 ${Math.round(10 * S)}px ${FONT.mono}`;
+      ctx.fillStyle = PAL.muted;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(ctx, '2026.12.31 [SEALED]  ——  2027.01.01 [DAWN]', cx, botY - 36 * S, 2.2 * S, 'center');
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // 11. MASTER DETERMINISTIC RENDERER renderAt(sec)
+  // =========================================================================
+  function getActIndex(sec) {
+    if (sec < 8)  return 0;
+    if (sec < 16) return 1;
+    if (sec < 24) return 2;
+    if (sec < 32) return 3;
+    if (sec < 40) return 4;
+    return 5;
+  }
+
+  function renderAt(rawSec) {
+    const sec = clamp(Number(rawSec) || 0, 0, DURATION);
+    const S = Math.min(W / 1440, H / 900);
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+
+    if (sec < 8.0) {
+      renderAct1(sec, S);
+    } else if (sec < 16.0) {
+      renderAct2(sec, S);
+    } else if (sec < 24.0) {
+      renderAct3(sec, S);
+    } else if (sec < 32.0) {
+      renderAct4(sec, S);
+    } else if (sec < 40.0) {
+      renderAct5(sec, S);
+    } else {
+      renderAct6(sec, S);
+    }
+
+    updateChromeUI(sec);
+  }
+
+  // =========================================================================
+  // 12. WEB AUDIO API SACRED MINIMALIST SCORE ENGINE
+  //     Music Box Arpeggios + Warm Cello Pedal + Ryoji Ikeda Pure Sine Pulses
+  // =========================================================================
+  const AudioEngine = (() => {
+    let actx = null;
+    let masterGain = null;
+    let reverbIn = null;
+    let enabled = false;
+    let lastScheduledSec = -0.01;
+    let activeNodes = [];
+
+    // MIDI note -> frequency Hz
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+    // Pre-compose deterministic 48.0s timeline-synced event score!
+    const events = [];
+    function buildScore() {
+      events.length = 0;
+
+      // Helper builders
+      const mb = (t, midi, vel = 0.22) => events.push({ t, type: 'mb', freq: mtof(midi), vel });
+      const cello = (t, midi, dur, vel = 0.16) => events.push({ t, type: 'cello', freq: mtof(midi), dur, vel });
+      const ikeda = (t, freq, dur = 0.032, vel = 0.045) => events.push({ t, type: 'ikeda', freq, dur, vel });
+      const sub = (t, freq = 55, dur = 0.09, vel = 0.12) => events.push({ t, type: 'sub', freq, dur, vel });
+
+      // --- ACT I (0–8s): YoRHa Archive Unsealing — D minor sacred tender arpeggios ---
+      cello(0.15, 38, 4.2, 0.14); // D2
+      cello(0.15, 45, 4.2, 0.08); // A2
+      cello(4.05, 34, 3.8, 0.14); // Bb1
+      cello(4.05, 41, 3.8, 0.08); // F2
+
+      const act1Notes = [
+        [0.4, 62], [1.0, 69], [1.6, 65], [2.2, 64], [2.8, 69], // D4 A4 F4 E4 A4
+        [3.4, 74], [4.1, 70], [4.7, 69], [5.3, 65], [5.9, 64], // D5 Bb4 A4 F4 E4
+        [6.5, 62], [7.1, 69]
+      ];
+      act1Notes.forEach(([t, n]) => mb(t, n, 0.21));
+      ikeda(2.95, 1760, 0.04, 0.035); // Calibration lock chime!
+      ikeda(7.92, 3520, 0.045, 0.055); // Cut strobe pulse
+
+      // --- ACT II (8–16s): Ryoji Ikeda Pure Mathematical Sine Stream ---
+      // Strict 0.25s mathematical phase grid (120 BPM precision)
+      const freqs = [1760, 2637, 3520, 2093, 4186, 1318.5, 3136, 2349];
+      for (let step = 0; step < 32; step++) {
+        const st = 8.0 + step * 0.25;
+        if (step % 4 === 0) {
+          sub(st, (step % 8 === 0) ? 55 : 65.41, 0.085, 0.13);
+        }
+        if (step % 2 === 0 || (step % 5 === 1)) {
+          const f = freqs[(step * 3 + (step >> 2)) % freqs.length];
+          ikeda(st, f, (step % 4 === 0) ? 0.038 : 0.022, (step % 4 === 0) ? 0.042 : 0.026);
+        }
+        // Subtle ghostly high music-box echo inside the machine
+        if (step === 8 || step === 16 || step === 24) {
+          mb(st, step === 16 ? 81 : 74, 0.11);
+        }
+      }
+
+      // --- ACT III (16–24s): 2026 Memory Fragments — Warmest bittersweet NieR ballad ---
+      cello(16.05, 34, 2.2, 0.15); // Bb1
+      cello(18.05, 36, 2.2, 0.15); // C2
+      cello(20.05, 38, 3.8, 0.16); // D2
+      cello(20.05, 45, 3.8, 0.09); // A2
+
+      // Aligned right with the 4 poetic couplets (16.65, 17.50, 18.35, 19.15)
+      const act3Notes = [
+        [16.25, 65], [16.65, 70], [17.05, 69],
+        [17.50, 72], [17.90, 67], [18.35, 69],
+        [18.75, 74], [19.15, 76], [19.65, 74],
+        [20.20, 69], [20.80, 65], [21.45, 64],
+        [22.15, 62], [22.90, 69]
+      ];
+      act3Notes.forEach(([t, n]) => mb(t, n, 0.22));
+      ikeda(23.95, 880, 0.06, 0.04); // Guillotine seal tone
+
+      // --- ACT IV (24–32s): Signalis Vermilion Frame — Stark, desolate, lone star ---
+      cello(24.15, 38, 7.6, 0.16); // Deep solitary D2 drone
+      cello(25.20, 45, 6.4, 0.08); // Distant hollow fifth A2
+      // Sparse crystal starlight pulses & solitary high notes
+      mb(25.10, 81, 0.18); // High A5 star glint
+      mb(27.00, 77, 0.16); // F5
+      mb(28.80, 76, 0.17); // E5
+      mb(30.40, 74, 0.18); // D5
+      ikeda(24.05, 2200, 0.05, 0.036);
+      ikeda(26.00, 3520, 0.025, 0.024);
+      ikeda(28.00, 3520, 0.025, 0.024);
+      ikeda(30.00, 3520, 0.025, 0.024);
+      ikeda(31.85, 1760, 0.06, 0.045);
+
+      // --- ACT V (32–40s): Mathematical Dawn — Modulating warmly into radiant F / D major light ---
+      cello(32.05, 41, 2.8, 0.15); // F2
+      cello(34.60, 43, 2.8, 0.15); // G2
+      cello(37.10, 45, 3.0, 0.16); // A2
+      cello(37.10, 50, 3.0, 0.09); // D3
+
+      // Ascending dawn arpeggios as the data curtains part
+      const act5Notes = [
+        [32.20, 65], [32.65, 69], [33.10, 72], [33.55, 77],
+        [34.10, 76], [34.65, 74], [35.20, 79], [35.75, 76],
+        [36.35, 74], [36.95, 72], [37.55, 74], [38.20, 78], // F#5 — radiant major dawn!
+        [38.85, 81] // A5
+      ];
+      act5Notes.forEach(([t, n]) => mb(t, n, 0.22));
+      // Subtle fading data sparkles during parting (32–34.5s)
+      for (let k = 0; k < 7; k++) {
+        ikeda(32.0 + k * 0.35, 2637 + k * 140, 0.022, 0.024 * (1 - k / 8));
+      }
+
+      // --- ACT VI (40–48s): Archive Complete · To 2027 — Warm resolved Dmaj9 benediction ---
+      cello(40.05, 38, 7.8, 0.17); // D2
+      cello(40.15, 45, 7.6, 0.10); // A2
+      cello(40.40, 54, 7.2, 0.07); // F#3 (warm major warmth, tear-inducing serenity)
+
+      const act6Notes = [
+        [40.30, 74], [40.95, 78], [41.60, 81], // D5 F#5 A5
+        [42.45, 76], [43.30, 74],              // E5 D5
+        [44.40, 69], [45.45, 74]               // A4 D5 gentle final rest
+      ];
+      act6Notes.forEach(([t, n]) => mb(t, n, 0.21));
+      ikeda(40.05, 1760, 0.05, 0.025);
+
+      events.sort((a, b) => a.t - b.t);
+    }
+    buildScore();
+
+    function initContext() {
+      if (actx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = new AC();
+      masterGain = actx.createGain();
+      masterGain.gain.value = 0.82;
+      masterGain.connect(actx.destination);
+
+      // Gentle crystalline architectural stereo delay halo (clean hall space, zero mud)
+      reverbIn = actx.createGain();
+      reverbIn.gain.value = 0.30;
+      const dL = actx.createDelay(1.0);
+      const dR = actx.createDelay(1.0);
+      dL.delayTime.value = 0.29;
+      dR.delayTime.value = 0.43;
+      const fbL = actx.createGain(); fbL.gain.value = 0.34;
+      const fbR = actx.createGain(); fbR.gain.value = 0.30;
+      const lp = actx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2800;
+
+      reverbIn.connect(lp);
+      lp.connect(dL);
+      lp.connect(dR);
+      dL.connect(fbL); fbL.connect(dR);
+      dR.connect(fbR); fbR.connect(dL);
+      dL.connect(masterGain);
+      dR.connect(masterGain);
+    }
+
+    function playEvent(ev, when) {
+      if (!actx || !enabled) return;
+      const t0 = Math.max(actx.currentTime + 0.005, when);
+
+      if (ev.type === 'mb') {
+        // Pure Music Box / Celesta
+        const osc1 = actx.createOscillator();
+        const osc2 = actx.createOscillator();
+        const g1 = actx.createGain();
+        const g2 = actx.createGain();
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(ev.freq, t0);
+        osc2.frequency.setValueAtTime(ev.freq * 3.0, t0);
+
+        g1.gain.setValueAtTime(0.0001, t0);
+        g1.gain.linearRampToValueAtTime(ev.vel, t0 + 0.006);
+        g1.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.3);
+
+        g2.gain.setValueAtTime(0.0001, t0);
+        g2.gain.linearRampToValueAtTime(ev.vel * 0.14, t0 + 0.004);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+
+        osc1.connect(g1); g1.connect(masterGain); g1.connect(reverbIn);
+        osc2.connect(g2); g2.connect(masterGain);
+        osc1.start(t0); osc1.stop(t0 + 2.4);
+        osc2.start(t0); osc2.stop(t0 + 0.35);
+        activeNodes.push(osc1, osc2);
+      } else if (ev.type === 'cello') {
+        // Warm Bowed Cello Long Tone
+        const oscA = actx.createOscillator();
+        const oscB = actx.createOscillator();
+        const filt = actx.createBiquadFilter();
+        const gain = actx.createGain();
+        oscA.type = 'sawtooth';
+        oscB.type = 'triangle';
+        oscA.frequency.setValueAtTime(ev.freq, t0);
+        oscB.frequency.setValueAtTime(ev.freq * 1.0018, t0);
+
+        filt.type = 'lowpass';
+        filt.frequency.setValueAtTime(340, t0);
+        filt.frequency.linearRampToValueAtTime(580, t0 + ev.dur * 0.45);
+        filt.frequency.linearRampToValueAtTime(310, t0 + ev.dur);
+        filt.Q.value = 1.1;
+
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(ev.vel, t0 + 0.65);
+        gain.gain.setValueAtTime(ev.vel * 0.92, t0 + Math.max(0.7, ev.dur - 0.9));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + ev.dur + 0.35);
+
+        oscA.connect(filt);
+        oscB.connect(filt);
+        filt.connect(gain);
+        gain.connect(masterGain);
+        gain.connect(reverbIn);
+        oscA.start(t0); oscA.stop(t0 + ev.dur + 0.45);
+        oscB.start(t0); oscB.stop(t0 + ev.dur + 0.45);
+        activeNodes.push(oscA, oscB);
+      } else if (ev.type === 'ikeda') {
+        // Ryoji Ikeda Pure High Sine Micro-Pulse
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(ev.freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(ev.vel, t0 + 0.002);
+        gain.gain.setValueAtTime(ev.vel, t0 + Math.max(0.003, ev.dur - 0.004));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + ev.dur);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t0);
+        osc.stop(t0 + ev.dur + 0.01);
+        activeNodes.push(osc);
+      } else if (ev.type === 'sub') {
+        // Clean Ikeda Sub-Bass Precision Impulse
+        const osc = actx.createOscillator();
+        const gain = actx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(ev.freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.linearRampToValueAtTime(ev.vel, t0 + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + ev.dur);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t0);
+        osc.stop(t0 + ev.dur + 0.02);
+        activeNodes.push(osc);
+      }
+
+      if (activeNodes.length > 90) activeNodes = activeNodes.slice(-45);
+    }
+
+    function silenceVoices() {
+      if (!actx) return;
+      const now = actx.currentTime;
+      for (const node of activeNodes) {
+        try { node.stop(now + 0.03); } catch (_) {}
+      }
+      activeNodes.length = 0;
+    }
+
+    function scheduleWindow(curSec, playing) {
+      if (!enabled || !playing || !actx || actx.state !== 'running') return;
+      const lookahead = 0.14;
+      const endWin = Math.min(DURATION, curSec + lookahead);
+      const now = actx.currentTime;
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[i];
+        if (ev.t > lastScheduledSec && ev.t <= endWin) {
+          playEvent(ev, now + (ev.t - curSec));
+        }
+      }
+      if (endWin > lastScheduledSec) lastScheduledSec = endWin;
+    }
+
+    return {
+      isEnabled: () => enabled,
+      toggle(curSec) {
+        if (!enabled) {
+          initContext();
+          if (actx && actx.state === 'suspended') actx.resume();
+          enabled = true;
+          lastScheduledSec = curSec - 0.02;
+        } else {
+          enabled = false;
+          silenceVoices();
+        }
+        return enabled;
+      },
+      enable(curSec) {
+        if (enabled) return true;
+        return this.toggle(curSec);
+      },
+      onSeek(sec) {
+        silenceVoices();
+        lastScheduledSec = sec - 0.01;
+      },
+      onPause() {
+        silenceVoices();
+      },
+      tick(curSec, playing) {
+        scheduleWindow(curSec, playing);
+      }
+    };
+  })();
+
+  // =========================================================================
+  // 13. PLAYBACK CONTROLLER, URL PARAMS & MINIMALIST CHROME
+  // =========================================================================
+  const chromeEl      = document.getElementById('chrome');
+  const soundHintEl   = document.getElementById('sound-hint');
+  const btnPlay       = document.getElementById('btn-play');
+  const btnSound      = document.getElementById('btn-sound');
+  const btnReplay     = document.getElementById('btn-replay');
+  const actLabelEl    = document.getElementById('act-label');
+  const timeReadoutEl = document.getElementById('time-readout');
+  const timelineWrap  = document.getElementById('timeline-wrap');
+  const timelineFill  = document.getElementById('timeline-fill');
+  const timelineHead  = document.getElementById('timeline-head');
+
+  const params = new URLSearchParams(window.location.search);
+  const tParam = params.get('t');
+  const isStaticQuery = (tParam !== null && tParam !== '' && !Number.isNaN(parseFloat(tParam)));
+  if (params.get('clean') === '1') {
+    document.body.classList.add('clean-mode');
+  }
+  if (isStaticQuery) {
+    document.body.classList.add('static-frame');
+  }
+
+  let currentSec = 0;
+  let isPlaying = true;
+  let lastPerfMs = performance.now();
+  let lastInteractionMs = performance.now();
+  let rafId = 0;
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.min(DURATION, Math.floor(sec)));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function updateChromeUI(sec) {
+    const pct = (clamp(sec / DURATION) * 100).toFixed(3) + '%';
+    timelineFill.style.width = pct;
+    timelineHead.style.left = pct;
+    timeReadoutEl.textContent = `${fmtTime(sec)} / 00:48`;
+
+    const act = ACTS[getActIndex(sec)];
+    actLabelEl.textContent = act.name;
+    btnPlay.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = AudioEngine.isEnabled() ? 'SCORE: ON' : 'SCORE: OFF';
+
+    // Adaptive light/dark ink theme for the hairline chrome (Act V uses obsidian bottom plinth until 39.2s)
+    const isDarkChrome = act.dark || (sec >= 32.0 && sec < 39.2);
+    chromeEl.classList.toggle('dark-mode', isDarkChrome);
+    soundHintEl.classList.toggle('dark-mode', act.dark);
+    soundHintEl.classList.toggle('hidden', AudioEngine.isEnabled() || isStaticQuery);
+
+    // Gentle auto-dim during uninterrupted playback so 96%+ remains pure cinema
+    const idle = isPlaying && (performance.now() - lastInteractionMs > 2600);
+    chromeEl.classList.toggle('dimmed', idle);
+    chromeEl.classList.toggle('active', !isPlaying);
+  }
+
+  // Expose strict Unified Film Contract APIs
+  window.__seek = function(sec) {
+    const target = clamp(Number(sec) || 0, 0, DURATION);
+    isPlaying = false;
+    currentSec = target;
+    AudioEngine.onSeek(target);
+    lastInteractionMs = performance.now();
+    renderAt(currentSec);
+    return currentSec;
+  };
+
+  window.__play = function() {
+    if (currentSec >= DURATION - 0.02) {
+      currentSec = 0;
+      AudioEngine.onSeek(0);
+    }
+    isPlaying = true;
+    lastPerfMs = performance.now();
+    lastInteractionMs = performance.now();
+    updateChromeUI(currentSec);
+  };
+
+  window.__pause = function() {
+    isPlaying = false;
+    AudioEngine.onPause();
+    lastInteractionMs = performance.now();
+    updateChromeUI(currentSec);
+  };
+
+  function loop(now) {
+    rafId = requestAnimationFrame(loop);
+    if (isPlaying) {
+      const dt = Math.min(0.1, Math.max(0, (now - lastPerfMs) / 1000));
+      lastPerfMs = now;
+      currentSec += dt;
+      if (currentSec >= DURATION) {
+        currentSec = DURATION;
+        isPlaying = false;
+        AudioEngine.onPause();
+      }
+      AudioEngine.tick(currentSec, isPlaying);
+      renderAt(currentSec);
+    } else {
+      lastPerfMs = now;
+    }
+  }
+
+  // User interactions
+  btnPlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    lastInteractionMs = performance.now();
+    if (isPlaying) window.__pause();
+    else window.__play();
+  });
+
+  btnSound.addEventListener('click', (e) => {
+    e.stopPropagation();
+    lastInteractionMs = performance.now();
+    AudioEngine.toggle(currentSec);
+    updateChromeUI(currentSec);
+  });
+
+  soundHintEl.addEventListener('click', (e) => {
+    e.stopPropagation();
+    lastInteractionMs = performance.now();
+    AudioEngine.enable(currentSec);
+    updateChromeUI(currentSec);
+  });
+
+  btnReplay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    lastInteractionMs = performance.now();
+    currentSec = 0;
+    AudioEngine.onSeek(0);
+    isPlaying = true;
+    lastPerfMs = performance.now();
+    renderAt(0);
+  });
+
+  // Clicking canvas enables score cleanly on first click, or toggles play/pause once audio is active
+  canvas.addEventListener('click', () => {
+    lastInteractionMs = performance.now();
+    if (!AudioEngine.isEnabled()) {
+      AudioEngine.enable(currentSec);
+      if (!isPlaying && currentSec < DURATION) window.__play();
+      updateChromeUI(currentSec);
+    } else {
+      if (isPlaying) window.__pause();
+      else window.__play();
+    }
+  });
+
+  // Timeline drag scrubbing
+  let scrubbing = false;
+  function scrubFromClientX(clientX) {
+    const rect = timelineWrap.getBoundingClientRect();
+    const u = clamp((clientX - rect.left) / Math.max(1, rect.width));
+    currentSec = u * DURATION;
+    AudioEngine.onSeek(currentSec);
+    lastInteractionMs = performance.now();
+    renderAt(currentSec);
+  }
+  timelineWrap.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    scrubbing = true;
+    timelineWrap.setPointerCapture(e.pointerId);
+    scrubFromClientX(e.clientX);
+  });
+  timelineWrap.addEventListener('pointermove', (e) => {
+    if (!scrubbing) return;
+    scrubFromClientX(e.clientX);
+  });
+  timelineWrap.addEventListener('pointerup', () => { scrubbing = false; });
+
+  window.addEventListener('mousemove', () => { lastInteractionMs = performance.now(); }, { passive: true });
+  window.addEventListener('resize', () => { resize(); renderAt(currentSec); });
+
+  window.addEventListener('keydown', (e) => {
+    lastInteractionMs = performance.now();
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (isPlaying) window.__pause(); else window.__play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      AudioEngine.toggle(currentSec);
+      updateChromeUI(currentSec);
+    } else if (e.key === 'r' || e.key === 'R') {
+      currentSec = 0;
+      AudioEngine.onSeek(0);
+      window.__play();
+      renderAt(0);
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      window.__seek(Math.min(DURATION, currentSec + (e.shiftKey ? 8 : 2)));
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      window.__seek(Math.max(0, currentSec - (e.shiftKey ? 8 : 2)));
+    }
+  });
+
+  // Apply initial playback state from URL Query Parameters (?t=, ?clean=1, ?autoplay=1)
+  if (isStaticQuery) {
+    currentSec = clamp(parseFloat(tParam), 0, DURATION);
+    isPlaying = false;
+    renderAt(currentSec);
+  } else {
+    currentSec = 0;
+    isPlaying = true; // default opens smoothly playing visual cinema (also honors ?autoplay=1)
+    renderAt(0);
+  }
+
+  lastPerfMs = performance.now();
+  rafId = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

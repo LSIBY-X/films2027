@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黒駒・赤駒・二零二七 — Black Cut / Red Cut / New Year</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #070709;
+    color: #f6f4ee;
+    font-family: "Noto Serif SC", "STZhongsong", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    background: #070709;
+    cursor: pointer;
+  }
+
+  /* Minimalist Editorial Score Hint — Top Right, Zero Card/Blur */
+  #score-hint {
+    position: fixed;
+    top: 14px;
+    right: 54px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: "Consolas", "SFMono-Regular", "Menlo", monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(246, 244, 238, 0.86);
+    background: rgba(7, 7, 9, 0.72);
+    padding: 4px 10px;
+    border-left: 2px solid #df1c24;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  #score-hint .dot {
+    width: 5px;
+    height: 5px;
+    background: #df1c24;
+    display: inline-block;
+  }
+  #score-hint.hidden {
+    display: none !important;
+  }
+
+  /* Minimalist Cinema Transport Strip — Bottom Edge Only */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+    transition: opacity 0.35s ease;
+  }
+  #hud.dimmed {
+    opacity: 0.28;
+  }
+  #hud:hover, #hud.active {
+    opacity: 1;
+  }
+
+  #controls-row {
+    height: 28px;
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(7, 7, 9, 0.84);
+    border-top: 1px solid rgba(246, 244, 238, 0.14);
+    font-family: "Consolas", "SFMono-Regular", monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: #f6f4ee;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .ctrl-btn {
+    background: none;
+    border: none;
+    color: #f6f4ee;
+    font-family: "Consolas", "SFMono-Regular", monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    cursor: pointer;
+    padding: 2px 4px;
+    transition: color 0.15s ease;
+  }
+  .ctrl-btn:hover {
+    color: #df1c24;
+  }
+  .ctrl-btn.on {
+    color: #df1c24;
+  }
+  #act-label {
+    font-family: "Noto Serif SC", "STSong", "SimSun", serif;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: rgba(246, 244, 238, 0.92);
+  }
+  #time-label {
+    font-variant-numeric: tabular-nums;
+    color: rgba(246, 244, 238, 0.78);
+  }
+
+  /* 3px Precision Film Timeline Bar */
+  #timeline-wrap {
+    position: relative;
+    width: 100%;
+    height: 7px;
+    background: #070709;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-end;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(246, 244, 238, 0.22);
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #df1c24;
+  }
+  .act-tick {
+    position: absolute;
+    top: -2px;
+    bottom: 0;
+    width: 1px;
+    background: rgba(246, 244, 238, 0.65);
+    pointer-events: none;
+  }
+
+  body.clean-mode #hud,
+  body.clean-mode #score-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="score-hint" title="Click or press M to enable soundtrack">
+  <span class="dot"></span>
+  <span>CLICK / [M] ENABLE SCORE</span>
+</div>
+
+<div id="hud">
+  <div id="controls-row">
+    <div class="ctrl-group">
+      <button id="btn-play" class="ctrl-btn" type="button">PAUSE</button>
+      <span id="act-label">ACT I · 黒駒・静黙</span>
+    </div>
+    <div class="ctrl-group">
+      <span id="time-label">00:00 / 00:48</span>
+      <button id="btn-sound" class="ctrl-btn" type="button">SOUND OFF</button>
+      <button id="btn-replay" class="ctrl-btn" type="button">REPLAY</button>
+    </div>
+  </div>
+  <div id="timeline-wrap" title="Seek timeline">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 0. CONSTANTS, PALETTE & PUBLIC CONTRACT METADATA
+  // =========================================================================
+  const FILM_DURATION = 48.0;
+  window.FILM_DURATION = FILM_DURATION;
+
+  const PAL = {
+    black: '#070709',
+    ink: '#131318',
+    charcoal: '#1e1e24',
+    hairDark: '#26262e',
+    white: '#f6f4ee',
+    paperShade: '#e4e1d8',
+    paperLine: '#ccc8bc',
+    mutedInk: '#646058',
+    red: '#df1c24',
+    amber: '#f59e0b' // STRICTLY Act III warning only
+  };
+
+  const FONT_BLACK = '"Noto Serif SC Black", "Noto Serif SC", "STZhongsong", "Songti SC", "STSong", "SimSun", Georgia, serif';
+  const FONT_SERIF = '"Noto Serif SC", "STSong", "Songti SC", "SimSun", Georgia, serif';
+  const FONT_SANS  = '"Noto Sans SC Black", "Noto Sans SC", "Helvetica Neue", "Microsoft YaHei", sans-serif';
+  const FONT_MONO  = '"Consolas", "SFMono-Regular", "Menlo", monospace';
+
+  const ACTS = [
+    { t: 0,  end: 6,  id: 'I',    name: 'ACT I · 黒駒・静黙',     en: 'BLACK CUT / SILENCE' },
+    { t: 6,  end: 12, id: 'II',   name: 'ACT II · 赤駒・閃回',    en: 'RED CUT / COLONNADE' },
+    { t: 12, end: 18, id: 'III',  name: 'ACT III · 歳末移行警告', en: 'EVA WARNING PROTOCOL' },
+    { t: 18, end: 24, id: 'IV',   name: 'ACT IV · 建築負空間',    en: 'ARCHITECTURAL MA' },
+    { t: 24, end: 30, id: 'V',    name: 'ACT V · 高速分鏡蒙太奇', en: 'HIGH-SPEED MONTAGE' },
+    { t: 30, end: 36, id: 'VI',   name: 'ACT VI · 光圏幾何日出',  en: 'APERTURE SUNRISE' },
+    { t: 36, end: 42, id: 'VII',  name: 'ACT VII · 巨字交響 2027',en: 'TYPOGRAPHIC SYMPHONY' },
+    { t: 42, end: 48, id: 'VIII', name: 'ACT VIII · 終劇・余韻',  en: 'FINALE / AFTERGLOW' }
+  ];
+
+  window.__meta = {
+    id: '02_shaft_eva_2027',
+    title: '黒駒・赤駒・二零二七',
+    subtitle: 'Black Cut / Red Cut / New Year',
+    style: 'Studio Shaft Monogatari × Hideaki Anno EVA Mincho Hard-Cut',
+    duration: FILM_DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  // =========================================================================
+  // 1. DETERMINISTIC EASING & MATH UTILITIES (ZERO RANDOMNESS)
+  // =========================================================================
+  const clamp = (v, lo = 0, hi = 1) => v < lo ? lo : (v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a));
+
+  const easeOutExpo = t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(t));
+  const easeOutQuint = t => 1 - Math.pow(1 - clamp(t), 5);
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeInOutQuart = t => {
+    const x = clamp(t);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeOutQuart = t => 1 - Math.pow(1 - clamp(t), 4);
+
+  function getActAt(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return ACTS[i];
+    }
+    return ACTS[0];
+  }
+
+  function formatTime(sec) {
+    const s = Math.max(0, Math.min(FILM_DURATION, sec));
+    const mm = Math.floor(s / 60);
+    const ss = Math.floor(s % 60);
+    return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  }
+
+  // =========================================================================
+  // 2. CANVAS & TYPOGRAPHY PRIMITIVES
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  let W = 1440, H = 900, U = 1, DPR = 1;
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth || 1440;
+    H = window.innerHeight || 900;
+    U = Math.min(W / 1440, H / 900);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  /**
+   * Draw horizontally tracked text with optional EVA horizontal compression (scaleX).
+   * Pure deterministic layout with crisp optical alignment.
+   */
+  function drawTrackedText(text, x, y, opts = {}) {
+    const {
+      font = `900 ${48 * U}px ${FONT_BLACK}`,
+      color = PAL.white,
+      align = 'left',
+      baseline = 'alphabetic',
+      tracking = 0,
+      scaleX = 1,
+      scaleY = 1
+    } = opts;
+
+    ctx.save();
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.textBaseline = baseline;
+    ctx.textAlign = 'left';
+
+    const chars = Array.from(text);
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((acc, w) => acc + w, 0) + tracking * Math.max(0, chars.length - 1);
+
+    ctx.translate(x, y);
+    ctx.scale(scaleX, scaleY);
+
+    let cursor = 0;
+    if (align === 'center') cursor = -totalW * 0.5;
+    else if (align === 'right') cursor = -totalW;
+
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], cursor, 0);
+      cursor += widths[i] + tracking;
+    }
+    ctx.restore();
+    return totalW * scaleX;
+  }
+
+  /**
+   * Authentic Japanese vertical typography (縦書き / Tategaki).
+   * Places Japanese comma (、) and full stop (。) accurately in the top-right optical cell.
+   */
+  function drawVerticalText(text, cx, topY, opts = {}) {
+    const {
+      size = 64 * U,
+      weight = '900',
+      family = FONT_BLACK,
+      color = PAL.white,
+      stepRatio = 1.06,
+      scaleX = 1,
+      scaleY = 1
+    } = opts;
+
+    ctx.save();
+    ctx.font = `${weight} ${size}px ${family}`;
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const chars = Array.from(text);
+    const step = size * stepRatio;
+
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const cy = topY + size * 0.5 + i * step;
+      ctx.save();
+      if (ch === '、' || ch === '。') {
+        ctx.translate(cx + size * 0.42, cy - size * 0.62);
+        ctx.scale(scaleX, scaleY);
+        ctx.fillText(ch, 0, 0);
+      } else if (ch === 'ー' || ch === '／' || ch === '—') {
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.PI / 2);
+        ctx.scale(scaleX, scaleY);
+        ctx.fillText(ch, 0, 0);
+      } else {
+        ctx.translate(cx, cy);
+        ctx.scale(scaleX, scaleY);
+        ctx.fillText(ch, 0, 0);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+    return chars.length * step;
+  }
+
+  /**
+   * Layer 3: Razor-sharp Cinema Registration Gate & Corner Crop Ticks.
+   * Reinforces theatrical 35mm / Shaft storyboard precision without clutter.
+   */
+  function drawCinemaFrame(opts = {}) {
+    const {
+      color = 'rgba(246, 244, 238, 0.35)',
+      accent = PAL.red,
+      cutTag = 'CUT 01',
+      rightTag = '',
+      showSideRule = true
+    } = opts;
+
+    const padX = Math.round(28 * U);
+    const padY = Math.round(24 * U);
+    const tick = Math.round(12 * U);
+
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+
+    // Four crisp L-brackets
+    ctx.beginPath();
+    // TL
+    ctx.moveTo(padX, padY + tick); ctx.lineTo(padX, padY); ctx.lineTo(padX + tick, padY);
+    // TR
+    ctx.moveTo(W - padX - tick, padY); ctx.lineTo(W - padX, padY); ctx.lineTo(W - padX, padY + tick);
+    // BL (raised safely above bottom 35px HUD)
+    const botY = H - Math.round(44 * U);
+    ctx.moveTo(padX, botY - tick); ctx.lineTo(padX, botY); ctx.lineTo(padX + tick, botY);
+    // BR
+    ctx.moveTo(W - padX - tick, botY); ctx.lineTo(W - padX, botY); ctx.lineTo(W - padX, botY - tick);
+    ctx.stroke();
+
+    if (showSideRule && cutTag) {
+      ctx.fillStyle = accent;
+      ctx.fillRect(padX + 16 * U, padY - 3 * U, 5 * U, 5 * U);
+      ctx.font = `400 ${10 * U}px ${FONT_MONO}`;
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText(cutTag, padX + 28 * U, padY);
+    }
+
+    if (rightTag) {
+      ctx.font = `400 ${10 * U}px ${FONT_MONO}`;
+      ctx.fillStyle = color;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'right';
+      ctx.fillText(rightTag, W - padX - 18 * U, botY);
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 3. EIGHT-ACT CINEMATIC RENDERERS (100% PURE DETERMINISTIC f(sec))
+  // =========================================================================
+
+  // -------------------------------------------------------------------------
+  // ACT I (0.0 – 6.0s): 《黑驹 · 静默》 BLACK CUT / SILENCE
+  // 0.0–1.42s: Dead black screen, single razor white card "黒駒（こま）"
+  // 1.42–1.50s: Hard vermilion horizontal blade flash
+  // 1.50–6.0s: Monumental white Mincho "二〇二六、完。" + architectural rules
+  // -------------------------------------------------------------------------
+  function renderAct1(t) {
+    // Base dead black
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(0, 0, W, H);
+
+    if (t < 1.42) {
+      // --- PHASE 1A: BLACK CUT CARD (黒駒) ---
+      const openP = easeOutExpo(invLerp(0.0, 0.20, t));
+
+      // Layer 1: Faint optical crosshair axis in dark ink
+      ctx.save();
+      ctx.strokeStyle = '#14141a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, H * 0.5); ctx.lineTo(W, H * 0.5);
+      ctx.moveTo(W * 0.5, 0); ctx.lineTo(W * 0.5, H);
+      ctx.stroke();
+
+      // Concentric subtle optical aperture hairlines
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.5, 220 * U, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Layer 2: Central razor-sharp white Shaft "黒駒" slip card
+      const cardW = 296 * U;
+      const cardH = 148 * U;
+      const cx = W * 0.5;
+      const cy = H * 0.49;
+
+      ctx.save();
+      // Horizontal optical aperture clip
+      const clipH = cardH * (0.08 + 0.92 * openP);
+      ctx.beginPath();
+      ctx.rect(cx - cardW * 0.6, cy - clipH * 0.6, cardW * 1.2, clipH * 1.2);
+      ctx.clip();
+
+      // Outer 1px white architectural frame
+      ctx.strokeStyle = 'rgba(246, 244, 238, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(cx - cardW * 0.5 - 8 * U, cy - cardH * 0.5 - 8 * U, cardW + 16 * U, cardH + 16 * U);
+
+      // Pure white razor card (0px border-radius)
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(cx - cardW * 0.5, cy - cardH * 0.5, cardW, cardH);
+
+      // Tiny vermilion top-left index notch inside card
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(cx - cardW * 0.5, cy - cardH * 0.5, 8 * U, cardH);
+
+      // Furigana "こ ま"
+      drawTrackedText('こ ま', cx + 4 * U, cy - 36 * U, {
+        font: `600 ${13 * U}px ${FONT_SERIF}`,
+        color: PAL.black,
+        align: 'center',
+        baseline: 'middle',
+        tracking: 28 * U
+      });
+
+      // Hero card Mincho "黒駒"
+      drawTrackedText('黒駒', cx + 4 * U, cy + 8 * U, {
+        font: `900 ${66 * U}px ${FONT_BLACK}`,
+        color: PAL.black,
+        align: 'center',
+        baseline: 'middle',
+        tracking: 16 * U,
+        scaleX: 0.92
+      });
+
+      // Tiny editorial serial under card
+      ctx.fillStyle = PAL.mutedInk;
+      ctx.font = `400 ${9.5 * U}px ${FONT_MONO}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BLACK FRAME  /  KOMA 001', cx + 4 * U, cy + 52 * U);
+      ctx.restore();
+
+      // Below card subtle index
+      ctx.fillStyle = 'rgba(246, 244, 238, 0.48)';
+      ctx.font = `400 ${11 * U}px ${FONT_MONO}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('2026.12.25  —  SILENCE', cx, cy + cardH * 0.5 + 36 * U);
+
+      drawCinemaFrame({ cutTag: 'ACT I // KOMA 001', rightTag: 'SHAFT-EVA REEL 02' });
+      return;
+    }
+
+    if (t < 1.50) {
+      // --- PHASE 1B: HARD VERMILION RAZOR BLADE FLASH CUT (0.08s) ---
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(0, 0, W, H);
+      const bladeH = lerp(6 * U, H * 0.14, invLerp(1.42, 1.50, t));
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(0, H * 0.5 - bladeH * 0.5, W, bladeH);
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(0, H * 0.5 - 1.5, W, 3);
+      return;
+    }
+
+    // --- PHASE 1C (1.50 – 6.0s): MONUMENTAL WHITE MINCHO「二〇二六、完。」 ---
+    const lt = t - 1.50;
+    const cutP = easeOutExpo(invLerp(0.0, 0.45, lt));
+    const subP = easeOutCubic(invLerp(0.28, 0.85, lt));
+    const slowDrift = easeInOutQuart(invLerp(0.5, 4.5, lt)); // Subtle 12px architectural optical drift
+
+    // Layer 1: Monumental deep-charcoal background architectural numeral & drafting lines
+    ctx.save();
+    ctx.fillStyle = '#0f0f14';
+    drawTrackedText('2026', W * 0.52 + (1 - slowDrift) * 14 * U, H * 0.53, {
+      font: `900 ${430 * U}px ${FONT_BLACK}`,
+      color: '#101016',
+      align: 'center',
+      baseline: 'middle',
+      tracking: -14 * U,
+      scaleX: 0.78
+    });
+
+    // Architectural drafting hairlines
+    ctx.strokeStyle = '#1c1c24';
+    ctx.lineWidth = 1;
+    const axisX = W * 0.105;
+    const horizonY = H * 0.655;
+    ctx.beginPath();
+    ctx.moveTo(axisX, 0); ctx.lineTo(axisX, H);
+    ctx.moveTo(W * 0.895, 0); ctx.lineTo(W * 0.895, H);
+    ctx.moveTo(0, H * 0.22); ctx.lineTo(W, H * 0.22);
+    ctx.stroke();
+
+    // Main pure-white sharp architectural horizon rule sweeping across
+    ctx.fillStyle = PAL.white;
+    const ruleW = W * 0.79 * cutP;
+    ctx.fillRect(axisX, horizonY, ruleW, 2 * U);
+
+    // Surgical vermilion accent bar on the left anchor
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(axisX, horizonY - 26 * U, 4 * U, 28 * U);
+    ctx.fillRect(axisX, horizonY + 14 * U, 68 * U * subP, 4 * U);
+    ctx.restore();
+
+    // Layer 2: Razor-sharp Horizontal Guillotine Wipe revealing「二〇二六、完。」
+    ctx.save();
+    const wipeX = axisX;
+    const wipeW = (W - axisX * 1.4) * cutP;
+    ctx.beginPath();
+    ctx.rect(wipeX - 20 * U, H * 0.12, wipeW + 80 * U, H * 0.62);
+    ctx.clip();
+
+    // Monumental compressed EVA-style Mincho: "二〇二六、" + titanic "完" + vermilion "。"
+    const mainY = H * 0.51;
+    const baseX = axisX + 18 * U;
+
+    // "二〇二六、" in huge 154px condensed Mincho
+    const wPart1 = drawTrackedText('二〇二六、', baseX, mainY, {
+      font: `900 ${154 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'left',
+      baseline: 'alphabetic',
+      tracking: -8 * U,
+      scaleX: 0.84
+    });
+
+    // Towering "完" in 236px condensed Mincho (extreme scale hierarchy, optically aligned baseline!)
+    const kanX = baseX + wPart1 + 4 * U;
+    const wKan = drawTrackedText('完', kanX, mainY + 2 * U, {
+      font: `900 ${236 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'left',
+      baseline: 'alphabetic',
+      scaleX: 0.86
+    });
+
+    // Architectural Vermilion Period「。」— razor-sharp hollow geometric ring
+    const periodR = 26 * U;
+    const periodX = kanX + wKan + 26 * U;
+    const periodY = mainY - 14 * U;
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 8.5 * U;
+    ctx.beginPath();
+    ctx.arc(periodX, periodY, periodR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Tiny upper micro-eyebrow in pure white
+    drawTrackedText('EPISODE FINALE  /  ARCHIVE 2026', baseX + 4 * U, H * 0.255, {
+      font: `400 ${12 * U}px ${FONT_MONO}`,
+      color: 'rgba(246, 244, 238, 0.72)',
+      align: 'left',
+      baseline: 'middle',
+      tracking: 3.5 * U
+    });
+    ctx.restore();
+
+    // Below-horizon editorial credits (restrained stillness)
+    ctx.save();
+    ctx.globalAlpha = subP;
+    drawTrackedText('黒駒・第一幕　／　静寂の終端', axisX + 84 * U, horizonY + 26 * U, {
+      font: `500 ${16 * U}px ${FONT_SERIF}`,
+      color: PAL.white,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 6 * U
+    });
+
+    drawTrackedText('BLACK CUT  01  —  END OF THE YEAR', W * 0.895, horizonY + 26 * U, {
+      font: `400 ${11 * U}px ${FONT_MONO}`,
+      color: 'rgba(246, 244, 238, 0.56)',
+      align: 'right',
+      baseline: 'middle',
+      tracking: 2.5 * U
+    });
+
+    // Small crisp "黒駒" vertical seal tag in upper right corner
+    const tagX = W * 0.895 - 42 * U;
+    const tagY = H * 0.22 + 16 * U;
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(tagX, tagY, 42 * U, 88 * U);
+    drawVerticalText('黒駒', tagX + 21 * U, tagY + 12 * U, {
+      size: 26 * U,
+      color: PAL.black,
+      stepRatio: 1.15
+    });
+    ctx.restore();
+
+    // Layer 3: Cinema gate & razor index
+    drawCinemaFrame({
+      color: 'rgba(246, 244, 238, 0.36)',
+      accent: PAL.red,
+      cutTag: 'ACT I // BLACK CUT 01',
+      rightTag: '2026 -> 2027'
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT II (6.0 – 12.0s): 《赤驹 · 闪回》 RED CUT / BRUTALIST COLONNADE
+  // Pure vermilion screen, towering minimalist B&W colonnade silhouette,
+  // horizontal-diagonal perspective floor, right-side giant vertical Mincho
+  // "十二月二十五日、午前二時".
+  // -------------------------------------------------------------------------
+  function renderAct2(t) {
+    const lt = t - 6.0;
+    const enterP = easeOutExpo(invLerp(0.0, 0.55, lt));
+    const textP = easeOutQuint(invLerp(0.18, 0.85, lt));
+    const glide = easeInOutQuart(invLerp(0.5, 5.8, lt));
+
+    // Layer 1: Absolute saturating Studio Shaft Vermilion
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(0, 0, W, H);
+
+    // Vanishing point on left-center architectural axis (subtle slow horizontal pan)
+    const vx = W * 0.345 + (glide - 0.5) * 26 * U;
+    const vy = H * 0.575;
+
+    // Subtle crisp architectural optical construction lines in pure white on vermilion
+    ctx.save();
+    ctx.strokeStyle = 'rgba(246, 244, 238, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, vy); ctx.lineTo(W, vy);
+    ctx.moveTo(vx, 0); ctx.lineTo(vx, H);
+    ctx.stroke();
+
+    // Optical vanishing point target cross
+    ctx.strokeStyle = PAL.white;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(vx - 14 * U, vy); ctx.lineTo(vx + 14 * U, vy);
+    ctx.moveTo(vx, vy - 14 * U); ctx.lineTo(vx, vy + 14 * U);
+    ctx.stroke();
+    ctx.restore();
+
+    // Layer 2A: Diagonal-Sliced Perspective Architectural Floor (Pure B&W Hard-Edge)
+    ctx.save();
+    // Base black architectural shadow ground below horizon
+    ctx.fillStyle = PAL.black;
+    ctx.beginPath();
+    ctx.moveTo(0, vy);
+    ctx.lineTo(W, vy);
+    ctx.lineTo(W, H);
+    ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sweeping pure-white diagonal perspective slabs radiating from vanishing point
+    const floorRays = [
+      [-1.35, -0.82],
+      [-0.58, -0.25],
+      [-0.08,  0.16],
+      [ 0.36,  0.74],
+      [ 1.05,  1.65],
+      [ 2.15,  3.20]
+    ];
+    ctx.fillStyle = PAL.white;
+    for (let i = 0; i < floorRays.length; i++) {
+      const [s0, s1] = floorRays[i];
+      const botY = H + 20;
+      const dy = botY - vy;
+      ctx.beginPath();
+      ctx.moveTo(vx, vy);
+      ctx.lineTo(vx + dy * s0, botY);
+      ctx.lineTo(vx + dy * s1, botY);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Horizontal perspective tile depth cuts (pure crisp black lines spacing exponentially)
+    ctx.strokeStyle = PAL.black;
+    for (let k = 1; k <= 7; k++) {
+      const f = Math.pow(k / 7, 2.15);
+      const ly = vy + (H - vy) * f;
+      ctx.lineWidth = lerp(1, 3.2 * U, f);
+      ctx.beginPath();
+      ctx.moveTo(0, ly);
+      ctx.lineTo(W, ly);
+      ctx.stroke();
+    }
+
+    // Signature Shaft oblique diagonal guillotine floor shadow slicing across lower right
+    ctx.fillStyle = PAL.black;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.56, vy);
+    ctx.lineTo(W, vy);
+    ctx.lineTo(W, H);
+    ctx.lineTo(W * 0.36, H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Razor-sharp white diagonal edge line accentuating the floor slice
+    ctx.strokeStyle = PAL.white;
+    ctx.lineWidth = 2.5 * U;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.56, vy);
+    ctx.lineTo(W * 0.36, H);
+    ctx.stroke();
+
+    // Crisp vermilion horizon accent stripe dividing sky and floor
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(0, vy - 1.5, W, 3);
+    ctx.restore();
+
+    // Layer 2B: Towering Minimalist B&W Architectural Colonnade Silhouette
+    // 7 monolithic pillars receding in crisp 1-point perspective along the left colonnade
+    const numPillars = 7;
+    // Draw far-to-near so nearer pillars occlude cleanly
+    for (let i = numPillars - 1; i >= 0; i--) {
+      const d = (i + 0.15) / numPillars; // 0 = near foreground, 1 = far depth
+      const inv = 1 - d; // larger when closer
+      const pStagger = easeOutQuint(invLerp(i * 0.045, i * 0.045 + 0.45, lt));
+
+      // Perspective projection toward (vx, vy)
+      const depthScale = Math.pow(inv, 1.55);
+      const px = lerp(vx - 18 * U, -10 * U, depthScale);
+      const pWidth = lerp(12 * U, 128 * U, depthScale);
+      const sideLitW = Math.max(2 * U, pWidth * 0.24);
+      const baseFootY = lerp(vy + 6 * U, H + 40 * U, depthScale);
+      const topHeadY = lerp(vy - 125 * U, -80 * U, depthScale);
+
+      const dropOffset = (1 - pStagger) * -140 * U * depthScale;
+
+      ctx.save();
+      // Main pure-black brutalist column face
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(px, topHeadY + dropOffset, pWidth, baseFootY - topHeadY);
+
+      // Stark pure-white architectural side-lit plane (zero gradient, crisp chiaroscuro!)
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(px + pWidth - sideLitW, topHeadY + dropOffset, sideLitW, baseFootY - topHeadY);
+
+      // Overhead horizontal lintel architrave connecting column toward vanishing point
+      if (i > 0) {
+        const nextD = (i - 1 + 0.15) / numPillars;
+        const nextInv = 1 - nextD;
+        const nextScale = Math.pow(nextInv, 1.55);
+        const npx = lerp(vx - 18 * U, -10 * U, nextScale);
+        const nTopY = lerp(vy - 125 * U, -80 * U, nextScale);
+        const beamH = lerp(12 * U, 52 * U, depthScale);
+        const nBeamH = lerp(12 * U, 52 * U, nextScale);
+
+        ctx.fillStyle = PAL.black;
+        ctx.beginPath();
+        ctx.moveTo(px + pWidth, topHeadY + dropOffset);
+        ctx.lineTo(npx, nTopY);
+        ctx.lineTo(npx, nTopY + nBeamH);
+        ctx.lineTo(px + pWidth, topHeadY + beamH + dropOffset);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp white underside highlight on lintel
+        ctx.strokeStyle = PAL.white;
+        ctx.lineWidth = Math.max(1, 2 * U * depthScale);
+        ctx.beginPath();
+        ctx.moveTo(px + pWidth, topHeadY + beamH + dropOffset);
+        ctx.lineTo(npx, nTopY + nBeamH);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Secondary distant colonnade silhouette on right-of-vanishing-point WITH overhead perspective beam
+    const rightPillars = [];
+    for (let j = 4; j >= 0; j--) {
+      const f = Math.pow((4 - j) / 4.8, 1.65);
+      const rx = lerp(vx + 22 * U, W * 0.54, f);
+      const rw = lerp(7 * U, 38 * U, f);
+      const rTop = lerp(vy - 95 * U, H * 0.14, f);
+      const rBot = lerp(vy + 4 * U, vy + 2 * U, f);
+      rightPillars.push({ rx, rw, rTop, rBot, f });
+    }
+    // Overhead architectural architrave connecting the right colonnade cleanly to vanishing point
+    const rpFar = rightPillars[0];
+    const rpNear = rightPillars[rightPillars.length - 1];
+    ctx.save();
+    ctx.fillStyle = PAL.black;
+    ctx.beginPath();
+    ctx.moveTo(rpFar.rx, rpFar.rTop);
+    ctx.lineTo(rpNear.rx + rpNear.rw, rpNear.rTop);
+    ctx.lineTo(rpNear.rx + rpNear.rw, rpNear.rTop + 26 * U);
+    ctx.lineTo(rpFar.rx, rpFar.rTop + 9 * U);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PAL.white;
+    ctx.lineWidth = 1.5 * U;
+    ctx.beginPath();
+    ctx.moveTo(rpFar.rx, rpFar.rTop + 9 * U);
+    ctx.lineTo(rpNear.rx + rpNear.rw, rpNear.rTop + 26 * U);
+    ctx.stroke();
+    ctx.restore();
+
+    for (let k = 0; k < rightPillars.length; k++) {
+      const rp = rightPillars[k];
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(rp.rx, rp.rTop, rp.rw, rp.rBot - rp.rTop);
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(rp.rx, rp.rTop, Math.max(1.5, rp.rw * 0.22), rp.rBot - rp.rTop);
+    }
+
+    // Layer 2C: Right-Side Giant Vertical Mincho Typography
+    // 「十二月二十五日、午前二時」 — Two razor-sharp vertical columns!
+    ctx.save();
+    const col1X = W * 0.875;
+    const col2X = W * 0.745;
+
+    // Crisp vertical black architectural plate behind inner column & thin white framing rules
+    const plateX = W * 0.655;
+    ctx.strokeStyle = PAL.white;
+    ctx.lineWidth = 1.5 * U;
+    ctx.beginPath();
+    ctx.moveTo(plateX, H * 0.08);
+    ctx.lineTo(plateX, H * 0.08 + H * 0.78 * enterP);
+    ctx.stroke();
+
+    // Vertical wipe reveal for right-side giant Mincho
+    ctx.beginPath();
+    ctx.rect(plateX - 10 * U, H * 0.06, W - plateX + 10 * U, H * 0.88 * textP);
+    ctx.clip();
+
+    // Outer Right Column: 「十二月二十五日、」 (82px crisp white Mincho on vermilion/black)
+    drawVerticalText('十二月二十五日、', col1X, H * 0.088, {
+      size: 74 * U,
+      weight: '900',
+      family: FONT_BLACK,
+      color: PAL.white,
+      stepRatio: 1.07,
+      scaleX: 0.90
+    });
+
+    // Inner Right Hero Column: 「午前二時」 (124px monumental white Mincho backed by razor black vertical slip!)
+    const slipW = 132 * U;
+    const slipH = 540 * U;
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(col2X - slipW * 0.5, H * 0.16, slipW, slipH);
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(col2X - slipW * 0.5, H * 0.16, 4 * U, slipH);
+
+    drawVerticalText('午前二時', col2X + 2 * U, H * 0.195, {
+      size: 112 * U,
+      weight: '900',
+      family: FONT_BLACK,
+      color: PAL.white,
+      stepRatio: 1.12,
+      scaleX: 0.88
+    });
+
+    // Small crisp English timestamp underneath inner column
+    drawTrackedText('DEC 25  /  02:00 AM', col2X, H * 0.815, {
+      font: `400 ${11 * U}px ${FONT_MONO}`,
+      color: PAL.white,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 2.2 * U
+    });
+    ctx.restore();
+
+    // Layer 3: Upper center-left iconic Shaft "赤駒" stamp floating cleanly in pure vermilion sky
+    ctx.save();
+    const stampX = W * 0.425;
+    const stampY = 44 * U;
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(stampX, stampY, 168 * U, 52 * U);
+    ctx.strokeStyle = PAL.white;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(stampX, stampY, 168 * U, 52 * U);
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(stampX + 6 * U, stampY + 6 * U, 6 * U, 40 * U);
+
+    drawTrackedText('赤駒', stampX + 24 * U, stampY + 27 * U, {
+      font: `900 ${28 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 6 * U
+    });
+    drawTrackedText('RED CUT', stampX + 106 * U, stampY + 27 * U, {
+      font: `700 ${10 * U}px ${FONT_MONO}`,
+      color: PAL.red,
+      align: 'left',
+      baseline: 'middle'
+    });
+    ctx.restore();
+
+    drawCinemaFrame({
+      color: 'rgba(246, 244, 238, 0.55)',
+      accent: PAL.black,
+      cutTag: '',
+      rightTag: 'ACT II // FLASHBACK COLONNADE'
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT III (12.0 – 18.0s): 《EVA 剧场式警告排版》 EVA WARNING PROTOCOL
+  // Dead black bg, ultra-dense compressed Mincho filling height "YEAR-END / 歳末移行",
+  // symmetrical diagonal hazard stripe geometric borders, precision static countdown
+  // numeral matrix. PURE STATIC HARD-EDGE, ZERO JITTER! Amber #f59e0b permitted here ONLY.
+  // -------------------------------------------------------------------------
+  function renderAct3(t) {
+    const lt = t - 12.0; // 0..6.0
+
+    // Layer 1: Dead black + sharp orthogonal technical blueprint grid
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.strokeStyle = '#15151b';
+    ctx.lineWidth = 1;
+    const gridStep = 48 * U;
+    ctx.beginPath();
+    for (let x = gridStep; x < W; x += gridStep) {
+      ctx.moveTo(x, 0); ctx.lineTo(x, H);
+    }
+    for (let y = gridStep; y < H; y += gridStep) {
+      ctx.moveTo(0, y); ctx.lineTo(W, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Symmetrical Top & Bottom Diagonal Hazard Stripe Geometric Borders (PURE STATIC)
+    const bandH = 42 * U;
+    const topBandY = 16 * U;
+    const botBandY = H - 38 * U - bandH; // cleanly above HUD strip
+
+    function drawHazardBand(y, height) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, y, W, height);
+      ctx.clip();
+
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(0, y, W, height);
+
+      // Symmetrical outward-pointing 45-degree amber chevrons from vertical centerline
+      const stripeW = 28 * U;
+      const period = stripeW * 2;
+      const midX = W * 0.5;
+      ctx.fillStyle = PAL.amber;
+
+      // Left side: slashes leaning left-up (\)
+      for (let x = midX; x > -height - period; x -= period) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + height);
+        ctx.lineTo(x - stripeW, y + height);
+        ctx.lineTo(x - stripeW - height, y);
+        ctx.lineTo(x - height, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Right side: mirror slashes leaning right-up (/)
+      for (let x = midX; x < W + height + period; x += period) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + height);
+        ctx.lineTo(x + stripeW, y + height);
+        ctx.lineTo(x + stripeW + height, y);
+        ctx.lineTo(x + height, y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Razor vermilion + white inner/outer structural containment lines
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(0, y, W, 2.5 * U);
+      ctx.fillRect(0, y + height - 2.5 * U, W, 2.5 * U);
+
+      // Crisp centered black label cutout inside hazard band
+      const boxW = 310 * U;
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(W * 0.5 - boxW * 0.5, y + 4 * U, boxW, height - 8 * U);
+      ctx.strokeStyle = PAL.amber;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(W * 0.5 - boxW * 0.5, y + 4 * U, boxW, height - 8 * U);
+    }
+
+    drawHazardBand(topBandY, bandH);
+    drawHazardBand(botBandY, bandH);
+
+    drawTrackedText('WARNING  //  歳末移行警報', W * 0.5, topBandY + bandH * 0.5 + 1 * U, {
+      font: `700 ${13 * U}px ${FONT_MONO}`,
+      color: PAL.amber,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 2.8 * U
+    });
+
+    drawTrackedText('SYSTEM LOCK  //  2026 -> 2027', W * 0.5, botBandY + bandH * 0.5 + 1 * U, {
+      font: `700 ${13 * U}px ${FONT_MONO}`,
+      color: PAL.amber,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 2.8 * U
+    });
+
+    // Inner Geometric Framing Boundaries (Left & Right Vertical Technical Brackets)
+    const innerTop = topBandY + bandH + 14 * U;
+    const innerBot = botBandY - 14 * U;
+    const innerH = innerBot - innerTop;
+    const marginX = 52 * U;
+
+    ctx.save();
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 2 * U;
+    // Left vertical rail + ticks
+    ctx.beginPath();
+    ctx.moveTo(marginX + 18 * U, innerTop);
+    ctx.lineTo(marginX, innerTop);
+    ctx.lineTo(marginX, innerBot);
+    ctx.lineTo(marginX + 18 * U, innerBot);
+    // Right vertical rail + ticks
+    ctx.moveTo(W - marginX - 18 * U, innerTop);
+    ctx.lineTo(W - marginX, innerTop);
+    ctx.lineTo(W - marginX, innerBot);
+    ctx.lineTo(W - marginX - 18 * U, innerBot);
+    ctx.stroke();
+
+    // Side vertical red micro-labels (strictly static)
+    ctx.save();
+    ctx.translate(marginX - 16 * U, innerTop + innerH * 0.5);
+    ctx.rotate(-Math.PI / 2);
+    drawTrackedText('EMERGENCY PROTOCOL  03  //  DO NOT ABORT', 0, 0, {
+      font: `700 ${10 * U}px ${FONT_MONO}`,
+      color: PAL.red,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 3 * U
+    });
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(W - marginX + 16 * U, innerTop + innerH * 0.5);
+    ctx.rotate(Math.PI / 2);
+    drawTrackedText('NERV-TYPE CHRONO TRANSITION  //  2026-12-31', 0, 0, {
+      font: `700 ${10 * U}px ${FONT_MONO}`,
+      color: PAL.red,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 3 * U
+    });
+    ctx.restore();
+    ctx.restore();
+
+    // Layer 2: ULTRA-DENSE COMPRESSED EVA MINCHO FILLING TOP & BOTTOM HALF OF FRAME
+    // Top Giant Compressed Block: "YEAR-END"
+    const upperCenterY = innerTop + innerH * 0.215;
+    drawTrackedText('YEAR-END', W * 0.5, upperCenterY + 6 * U, {
+      font: `900 ${236 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'center',
+      baseline: 'middle',
+      tracking: -10 * U,
+      scaleX: 0.68,
+      scaleY: 1.08
+    });
+
+    // Center Precision Countdown Numeral Array Band (Pure Static Hard-Edge Telemetry)
+    const stripY = innerTop + innerH * 0.43;
+    const stripH = innerH * 0.145;
+    const stripX = marginX + 22 * U;
+    const stripW = W - (marginX + 22 * U) * 2;
+
+    ctx.save();
+    ctx.fillStyle = '#0d0d11';
+    ctx.fillRect(stripX, stripY, stripW, stripH);
+    ctx.strokeStyle = PAL.amber;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(stripX, stripY, stripW, stripH);
+
+    // Three precision columns inside telemetry bar
+    const colA = stripX + stripW * 0.26;
+    const colB = stripX + stripW * 0.74;
+    ctx.strokeStyle = PAL.red;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(colA, stripY); ctx.lineTo(colA, stripY + stripH);
+    ctx.moveTo(colB, stripY); ctx.lineTo(colB, stripY + stripH);
+    ctx.stroke();
+
+    // Left cell: Phase status & crisp 12-segment indicator (fills cleanly over 6s)
+    drawTrackedText('TRANSITION MATRIX', stripX + 18 * U, stripY + stripH * 0.30, {
+      font: `700 ${11 * U}px ${FONT_MONO}`,
+      color: PAL.amber,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 2 * U
+    });
+    const segCount = 12;
+    const activeSegs = Math.min(segCount, Math.floor((lt / 6.0) * segCount) + 3);
+    const segW = ((colA - stripX) - 44 * U) / segCount;
+    for (let s = 0; s < segCount; s++) {
+      ctx.fillStyle = s < activeSegs ? (s >= 9 ? PAL.red : PAL.amber) : '#22222b';
+      ctx.fillRect(stripX + 18 * U + s * segW, stripY + stripH * 0.56, segW - 4 * U, stripH * 0.24);
+    }
+
+    // Center cell: Monumental Precision Tabular Countdown Digits (6.00 -> 0.00 deterministic)
+    const remain = Math.max(0, 6.0 - lt);
+    const secInt = Math.floor(remain);
+    const centi = Math.floor((remain - secInt) * 100);
+    const countStr = `00:0${secInt}:${String(centi).padStart(2, '0')}`;
+
+    drawTrackedText('REMAINING', colA + 22 * U, stripY + stripH * 0.52, {
+      font: `700 ${11 * U}px ${FONT_MONO}`,
+      color: PAL.red,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 2.2 * U
+    });
+    drawTrackedText(countStr, W * 0.5 + 16 * U, stripY + stripH * 0.52, {
+      font: `700 ${56 * U}px ${FONT_MONO}`,
+      color: PAL.amber,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 4 * U
+    });
+    drawTrackedText('SEC', colB - 22 * U, stripY + stripH * 0.55, {
+      font: `700 ${11.5 * U}px ${FONT_MONO}`,
+      color: PAL.white,
+      align: 'right',
+      baseline: 'middle',
+      tracking: 2 * U
+    });
+
+    // Right cell: Precision coordinate & year migration codes
+    const syncPct = (94.0 + (lt / 6.0) * 6.0).toFixed(2);
+    const frameIdx = String(Math.floor(t * 24)).padStart(4, '0');
+    drawTrackedText(`SYNC RATE : ${syncPct}%`, colB + 18 * U, stripY + stripH * 0.26, {
+      font: `700 ${12 * U}px ${FONT_MONO}`,
+      color: PAL.white,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 1.8 * U
+    });
+    drawTrackedText(`TARGET    : 2027.01.01`, colB + 18 * U, stripY + stripH * 0.53, {
+      font: `700 ${12 * U}px ${FONT_MONO}`,
+      color: PAL.red,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 1.8 * U
+    });
+    drawTrackedText(`REEL POS  : F-${frameIdx} / 1152`, colB + 18 * U, stripY + stripH * 0.79, {
+      font: `400 ${10.5 * U}px ${FONT_MONO}`,
+      color: PAL.amber,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 1.6 * U
+    });
+    ctx.restore();
+
+    // Bottom Giant Compressed Block: "歳末移行" (EVA compressed Mincho filling lower half)
+    const lowerCenterY = innerTop + innerH * 0.785;
+    drawTrackedText('歳末移行', W * 0.5, lowerCenterY + 6 * U, {
+      font: `900 ${260 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'center',
+      baseline: 'middle',
+      tracking: -16 * U,
+      scaleX: 0.72,
+      scaleY: 1.06
+    });
+
+    // Surgical Vermilion accent corner wedges framing the bottom characters
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(stripX, lowerCenterY - 82 * U, 10 * U, 164 * U);
+    ctx.fillRect(stripX + stripW - 10 * U, lowerCenterY - 82 * U, 10 * U, 164 * U);
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT IV (18.0 – 24.0s): 《物语式建筑负空间》 MONOGATARI NEGATIVE SPACE
+  // Pure white frame, left 1/3 slanted deep-black monumental pillar + long cast shadow,
+  // right 2/3 vast sacred white negative space suspending one exquisite Chinese Mincho line:
+  // 「世界很吵，但这一刻是安静的。」
+  // -------------------------------------------------------------------------
+  function renderAct4(t) {
+    const lt = t - 18.0;
+    const pillarP = easeOutExpo(invLerp(0.0, 0.85, lt));
+    const shadowP = easeOutQuint(invLerp(0.12, 1.15, lt));
+    const textP = easeOutCubic(invLerp(0.45, 1.45, lt));
+    const stillnessShift = easeInOutQuart(invLerp(1.2, 5.8, lt));
+
+    // Layer 1: Immaculate Pure White Architectural Void
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(0, 0, W, H);
+
+    // Whisper-thin architectural floor datum line
+    const floorY = H * 0.79;
+    ctx.strokeStyle = PAL.paperLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.05, floorY);
+    ctx.lineTo(W * 0.95, floorY);
+    ctx.stroke();
+
+    // Subtle vertical plumb-line grid mark at 1/3 boundary
+    ctx.strokeStyle = 'rgba(7, 7, 9, 0.07)';
+    ctx.beginPath();
+    ctx.moveTo(W * 0.34, H * 0.06);
+    ctx.lineTo(W * 0.34, floorY);
+    ctx.stroke();
+
+    // Layer 2A: Long Crisp Architectural Cast Shadow (Pure Flat Hard-Edge Polygon, ZERO BLUR!)
+    const baseLeftX = W * 0.125;
+    const baseRightX = W * 0.215;
+    const shadowLen = lerp(0, W * 0.45 + stillnessShift * 26 * U, shadowP);
+
+    ctx.save();
+    ctx.fillStyle = PAL.paperShade;
+    ctx.beginPath();
+    ctx.moveTo(baseLeftX, floorY);
+    ctx.lineTo(baseRightX, floorY);
+    ctx.lineTo(baseRightX + shadowLen, floorY + 72 * U);
+    ctx.lineTo(baseLeftX + shadowLen * 0.86, floorY + 72 * U);
+    ctx.closePath();
+    ctx.fill();
+
+    // Secondary crisp dark core shadow right at the monument plinth
+    ctx.fillStyle = 'rgba(7, 7, 9, 0.18)';
+    ctx.beginPath();
+    ctx.moveTo(baseLeftX, floorY);
+    ctx.lineTo(baseRightX, floorY);
+    ctx.lineTo(baseRightX + shadowLen * 0.34, floorY + 24 * U);
+    ctx.lineTo(baseLeftX + shadowLen * 0.28, floorY + 24 * U);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Layer 2B: Towering Slanted Deep-Black Monumental Pillar (Left 1/3)
+    ctx.save();
+    const topLeftX = W * 0.235;
+    const topRightX = W * 0.315;
+    // Slide cleanly along its own diagonal vector during entrance
+    const slideY = (1 - pillarP) * -H * 0.45;
+    const slideX = (1 - pillarP) * (topLeftX - baseLeftX) * 0.45;
+
+    ctx.beginPath();
+    ctx.rect(0, 0, W, floorY); // Cleanly grounded on floorY
+    ctx.clip();
+
+    // Main monolithic dead-black body
+    ctx.fillStyle = PAL.black;
+    ctx.beginPath();
+    ctx.moveTo(topLeftX + slideX, -40 + slideY);
+    ctx.lineTo(topRightX + slideX, -40 + slideY);
+    ctx.lineTo(baseRightX + slideX, floorY + slideY);
+    ctx.lineTo(baseLeftX + slideX, floorY + slideY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Razor-sharp side architectural chamfer facet (hard-edge deep charcoal)
+    ctx.fillStyle = '#22222a';
+    ctx.beginPath();
+    ctx.moveTo(topRightX + slideX, -40 + slideY);
+    ctx.lineTo(topRightX + 16 * U + slideX, -40 + slideY);
+    ctx.lineTo(baseRightX + 18 * U + slideX, floorY + slideY);
+    ctx.lineTo(baseRightX + slideX, floorY + slideY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Single razor-thin vermilion architectural tension plumb-line dropping vertically
+    const wireX = W * 0.255;
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(wireX, 0, 2 * U, floorY * pillarP);
+    ctx.restore();
+
+    // Small crisp black plinth dot where red plumb-line meets floor
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(W * 0.255 - 3 * U, floorY - 3 * U, 6 * U, 6 * U);
+
+    // Layer 2C: Right 2/3 Vast Sacred White Negative Space — Single Exquisite Chinese Mincho Line
+    const quoteX = W * 0.435;
+    const quoteY = H * 0.465;
+
+    ctx.save();
+    // Crisp left-to-right hairline reveal
+    ctx.beginPath();
+    ctx.rect(quoteX - 10 * U, quoteY - 80 * U, W * 0.55 * textP, 200 * U);
+    ctx.clip();
+
+    drawTrackedText('世界很吵，但这一刻是安静的。', quoteX, quoteY, {
+      font: `600 ${38 * U}px ${FONT_SERIF}`,
+      color: PAL.black,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 5.5 * U
+    });
+
+    // Restraint vermilion micro-dash + quiet bilingual archival annotation
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(quoteX, quoteY + 42 * U, 28 * U, 2 * U);
+
+    const subMetaW = drawTrackedText('STILLNESS  /  ACT IV  —  MA', quoteX + 42 * U, quoteY + 43 * U, {
+      font: `400 ${11 * U}px ${FONT_MONO}`,
+      color: PAL.mutedInk,
+      align: 'left',
+      baseline: 'middle',
+      tracking: 2.5 * U
+    });
+    drawTrackedText('間', quoteX + 54 * U + subMetaW, quoteY + 42 * U, {
+      font: `600 ${13 * U}px ${FONT_SERIF}`,
+      color: PAL.black,
+      align: 'left',
+      baseline: 'middle'
+    });
+    ctx.restore();
+
+    // Layer 3: Upper-left crisp black Shaft "白駒" micro-card + light grey crop ticks
+    ctx.save();
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(46 * U, 42 * U, 64 * U, 28 * U);
+    drawTrackedText('白駒', 78 * U, 56 * U, {
+      font: `900 ${15 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'center',
+      baseline: 'middle',
+      tracking: 4 * U
+    });
+    ctx.restore();
+
+    drawCinemaFrame({
+      color: 'rgba(7, 7, 9, 0.26)',
+      accent: PAL.red,
+      cutTag: '',
+      rightTag: 'SCENE 04 // NEGATIVE SPACE'
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT V (24.0 – 30.0s): 《高速分镜蒙太奇》 HIGH-SPEED 6x1s HARD-CUT MONTAGE
+  // 24-25: Black (黒)
+  // 25-26: White (白)
+  // 26-27: Red (赤)
+  // 27-28: Diagonal Split-Screen (2026 / 2027)
+  // 28-29: 4-Panel Architectural Window Grid (四格窗景)
+  // 29-30: 4x 0.25s Titanic Single-Glyph Slams 「迎」「春」「新」「暦」
+  // -------------------------------------------------------------------------
+  function renderAct5(t) {
+    const lt = t - 24.0; // 0..6.0
+    const cutIdx = Math.min(5, Math.floor(lt));
+    const ct = lt - cutIdx; // 0..1.0 within each 1s hard cut
+
+    if (cutIdx === 0) {
+      // --- CUT 5.1 (24–25s): BLACK — Monumental "黒" + Vermilion Diagonal Slash ---
+      const snap = easeOutExpo(invLerp(0.0, 0.22, ct));
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(0, 0, W, H);
+
+      // Architectural vertical white framing rules
+      ctx.fillStyle = 'rgba(246, 244, 238, 0.16)';
+      ctx.fillRect(W * 0.28, 0, 1, H);
+      ctx.fillRect(W * 0.72, 0, 1, H);
+
+      // Titanic white Mincho "黒"
+      const scale = lerp(1.16, 1.0, snap);
+      drawTrackedText('黒', W * 0.5, H * 0.49, {
+        font: `900 ${360 * U * scale}px ${FONT_BLACK}`,
+        color: PAL.white,
+        align: 'center',
+        baseline: 'middle'
+      });
+
+      // Knife-sharp vermilion diagonal slash across frame
+      ctx.save();
+      ctx.strokeStyle = PAL.red;
+      ctx.lineWidth = 10 * U;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.18, H * 0.86);
+      ctx.lineTo(lerp(W * 0.18, W * 0.84, snap), lerp(H * 0.86, H * 0.12, snap));
+      ctx.stroke();
+      ctx.restore();
+
+      drawTrackedText('CUT 05-01  //  BLACK FRAME', W * 0.5, H * 0.84, {
+        font: `400 ${12 * U}px ${FONT_MONO}`,
+        color: PAL.white,
+        align: 'center',
+        tracking: 4 * U
+      });
+    } else if (cutIdx === 1) {
+      // --- CUT 5.2 (25–26s): WHITE — Brutalist Staircase Geometry + Monumental "白" ---
+      const snap = easeOutExpo(invLerp(0.0, 0.24, ct));
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(0, 0, W, H);
+
+      // Left lower brutalist architectural stepped silhouette
+      ctx.fillStyle = PAL.black;
+      const steps = 6;
+      for (let i = 0; i < steps; i++) {
+        const sw = W * (0.58 - i * 0.085) * snap;
+        const sh = H * 0.12;
+        ctx.fillRect(0, H - (i + 1) * sh, sw, sh + 1);
+      }
+
+      // Monumental black Mincho "白" anchored upper right
+      drawTrackedText('白', W * 0.71, H * 0.42, {
+        font: `900 ${340 * U}px ${FONT_BLACK}`,
+        color: PAL.black,
+        align: 'center',
+        baseline: 'middle'
+      });
+
+      // Vermilion architectural seal block
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(W * 0.12, H * 0.14, 150 * U, 34 * U);
+      drawTrackedText('CUT 05-02 // WHITE', W * 0.12 + 75 * U, H * 0.14 + 17 * U, {
+        font: `700 ${11 * U}px ${FONT_MONO}`,
+        color: PAL.white,
+        align: 'center',
+        baseline: 'middle',
+        tracking: 1.5 * U
+      });
+    } else if (cutIdx === 2) {
+      // --- CUT 5.3 (26–27s): RED — Hard-Edge Optical Aperture Rings + Vertical "赤駒" ---
+      const snap = easeOutExpo(invLerp(0.0, 0.28, ct));
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(0, 0, W, H);
+
+      // Concentric razor-sharp black & white geometric rings (zero blur)
+      const cx = W * 0.5, cy = H * 0.49;
+      const radii = [430, 340, 250, 170];
+      radii.forEach((r, idx) => {
+        ctx.strokeStyle = idx % 2 === 0 ? PAL.black : PAL.white;
+        ctx.lineWidth = (idx % 2 === 0 ? 14 : 3) * U;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * U * (0.7 + 0.3 * snap), 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Central stark black-and-white vertical title box
+      const bx = cx - 92 * U, by = cy - 185 * U, bw = 184 * U, bh = 370 * U;
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = PAL.white;
+      ctx.lineWidth = 3 * U;
+      ctx.strokeRect(bx, by, bw, bh);
+
+      drawVerticalText('赤駒', cx, by + 34 * U, {
+        size: 138 * U,
+        color: PAL.white,
+        stepRatio: 1.12
+      });
+    } else if (cutIdx === 3) {
+      // --- CUT 5.4 (27–28s): DIAGONAL SPLIT-SCREEN (2026 Black / 2027 White-Red) ---
+      const snap = easeOutExpo(invLerp(0.0, 0.25, ct));
+      // Upper-left half: Dead black
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(0, 0, W, H);
+
+      // Lower-right diagonal half: Pure white
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(W * 0.68, 0);
+      ctx.lineTo(W, 0);
+      ctx.lineTo(W, H);
+      ctx.lineTo(W * 0.32, H);
+      ctx.closePath();
+      ctx.fillStyle = PAL.white;
+      ctx.fill();
+      ctx.restore();
+
+      // Upper-left typography: "二〇二六" in crisp white
+      drawTrackedText('二〇二六', W * 0.26 - (1 - snap) * 40 * U, H * 0.30, {
+        font: `900 ${116 * U}px ${FONT_BLACK}`,
+        color: PAL.white,
+        align: 'center',
+        baseline: 'middle',
+        scaleX: 0.82
+      });
+      drawTrackedText('ARCHIVE CLOSED', W * 0.26, H * 0.43, {
+        font: `400 ${12 * U}px ${FONT_MONO}`,
+        color: 'rgba(246, 244, 238, 0.65)',
+        align: 'center',
+        tracking: 4 * U
+      });
+
+      // Lower-right typography: "二〇二七" in razor vermilion
+      drawTrackedText('二〇二七', W * 0.74 + (1 - snap) * 40 * U, H * 0.66, {
+        font: `900 ${126 * U}px ${FONT_BLACK}`,
+        color: PAL.red,
+        align: 'center',
+        baseline: 'middle',
+        scaleX: 0.84
+      });
+      drawTrackedText('NEW YEAR IGNITION', W * 0.74, H * 0.79, {
+        font: `700 ${12 * U}px ${FONT_MONO}`,
+        color: PAL.black,
+        align: 'center',
+        tracking: 4 * U
+      });
+
+      // Bold vermilion-and-black razor seam line along diagonal
+      ctx.strokeStyle = PAL.red;
+      ctx.lineWidth = 10 * U;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.68, 0);
+      ctx.lineTo(W * 0.32, H);
+      ctx.stroke();
+    } else if (cutIdx === 4) {
+      // --- CUT 5.5 (28–29s): 4-PANEL ARCHITECTURAL WINDOW GRID (四格窗景) ---
+      ctx.fillStyle = PAL.black;
+      ctx.fillRect(0, 0, W, H);
+
+      const gap = 14 * U;
+      const padX = 48 * U, padY = 44 * U, botPad = 60 * U;
+      const innerW = W - padX * 2;
+      const innerH = H - padY - botPad;
+      const splitX = padX + innerW * 0.56;
+      const splitY = padY + innerH * 0.52;
+
+      const panels = [
+        { x: padX, y: padY, w: splitX - padX - gap * 0.5, h: splitY - padY - gap * 0.5, bg: PAL.red, t0: 0.00 },
+        { x: splitX + gap * 0.5, y: padY, w: padX + innerW - (splitX + gap * 0.5), h: splitY - padY - gap * 0.5, bg: PAL.white, t0: 0.08 },
+        { x: padX, y: splitY + gap * 0.5, w: splitX - padX - gap * 0.5, h: padY + innerH - (splitY + gap * 0.5), bg: '#111116', t0: 0.16 },
+        { x: splitX + gap * 0.5, y: splitY + gap * 0.5, w: padX + innerW - (splitX + gap * 0.5), h: padY + innerH - (splitY + gap * 0.5), bg: PAL.white, t0: 0.24 }
+      ];
+
+      panels.forEach((p, idx) => {
+        const pop = easeOutExpo(invLerp(p.t0, p.t0 + 0.22, ct));
+        if (pop <= 0.01) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(p.x, p.y, p.w, p.h * pop);
+        ctx.clip();
+
+        ctx.fillStyle = idx === 3 ? PAL.black : p.bg;
+        ctx.fillRect(p.x, p.y, p.w, p.h);
+
+        if (idx === 0) {
+          // Panel 1: Red sky + sharp black diagonal architectural rafters & white sun sliver
+          ctx.fillStyle = PAL.white;
+          ctx.beginPath();
+          ctx.arc(p.x + p.w * 0.72, p.y + p.h * 0.58, 76 * U, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = PAL.black;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y + p.h * 0.30);
+          ctx.lineTo(p.x + p.w, p.y + p.h * 0.78);
+          ctx.lineTo(p.x + p.w, p.y + p.h);
+          ctx.lineTo(p.x, p.y + p.h);
+          ctx.closePath();
+          ctx.fill();
+        } else if (idx === 1) {
+          // Panel 2: White architectural frame + giant black vertical "歳末"
+          drawTrackedText('歳末', p.x + p.w * 0.5, p.y + p.h * 0.52, {
+            font: `900 ${126 * U}px ${FONT_BLACK}`,
+            color: PAL.black,
+            align: 'center',
+            baseline: 'middle',
+            scaleX: 0.85
+          });
+          ctx.fillStyle = PAL.red;
+          ctx.fillRect(p.x + 22 * U, p.y + 20 * U, 36 * U, 6 * U);
+        } else if (idx === 2) {
+          // Panel 3: Black window + razor-sharp tabular clock "23:59:59"
+          ctx.strokeStyle = 'rgba(246, 244, 238, 0.22)';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(p.x + 2, p.y + 2, p.w - 4, p.h - 4);
+          drawTrackedText('23:59:59', p.x + p.w * 0.5, p.y + p.h * 0.48, {
+            font: `700 ${78 * U}px ${FONT_MONO}`,
+            color: PAL.white,
+            align: 'center',
+            baseline: 'middle',
+            tracking: 4 * U
+          });
+          drawTrackedText('WINDOW 03 // FINAL SECOND', p.x + p.w * 0.5, p.y + p.h * 0.76, {
+            font: `400 ${11 * U}px ${FONT_MONO}`,
+            color: PAL.red,
+            align: 'center',
+            tracking: 3 * U
+          });
+        } else if (idx === 3) {
+          // Panel 4: White upper sky + monumental red rising semicircle & crisp black horizon base
+          const hy = Math.round(p.y + p.h * 0.68);
+          ctx.fillStyle = PAL.white;
+          ctx.fillRect(p.x, p.y, p.w, hy - p.y);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(p.x, p.y, p.w, hy - p.y);
+          ctx.clip();
+          ctx.fillStyle = PAL.red;
+          ctx.beginPath();
+          ctx.arc(p.x + p.w * 0.5, hy, 108 * U, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      });
+    } else {
+      // --- CUT 5.6 (29–30s): 4× 0.25s TITANIC SINGLE-GLYPH TRAILER SLAMS 「迎」「春」「新」「暦」 ---
+      const subIdx = Math.min(3, Math.floor(ct * 4));
+      const st = (ct * 4) - subIdx;
+      const slamScale = lerp(1.14, 1.0, easeOutExpo(invLerp(0, 0.45, st)));
+
+      const cards = [
+        { glyph: '迎', bg: PAL.black, fg: PAL.white, accent: PAL.red,   tag: '01 / WELCOME' },
+        { glyph: '春', bg: PAL.white, fg: PAL.black, accent: PAL.red,   tag: '02 / SPRING' },
+        { glyph: '新', bg: PAL.red,   fg: PAL.white, accent: PAL.black, tag: '03 / NEW' },
+        { glyph: '暦', bg: PAL.black, fg: PAL.red,   accent: PAL.white, tag: '04 / CALENDAR' }
+      ];
+      const c = cards[subIdx];
+
+      ctx.fillStyle = c.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Stark architectural cross-bars
+      ctx.fillStyle = c.accent;
+      ctx.fillRect(0, H * 0.14, W, 4 * U);
+      ctx.fillRect(0, H * 0.84, W, 4 * U);
+
+      // Titanic single Mincho glyph filling the cinema screen
+      drawTrackedText(c.glyph, W * 0.5, H * 0.50, {
+        font: `900 ${430 * U * slamScale}px ${FONT_BLACK}`,
+        color: c.fg,
+        align: 'center',
+        baseline: 'middle'
+      });
+
+      drawTrackedText(c.tag, W * 0.5, H * 0.89, {
+        font: `700 ${12 * U}px ${FONT_MONO}`,
+        color: c.accent,
+        align: 'center',
+        tracking: 6 * U
+      });
+    }
+
+    drawCinemaFrame({
+      color: cutIdx === 1 ? 'rgba(7,7,9,0.4)' : 'rgba(246,244,238,0.42)',
+      accent: PAL.red,
+      cutTag: `ACT V // MONTAGE 0${cutIdx + 1}`,
+      rightTag: 'HARD CUT 1.0S'
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VI (30.0 – 36.0s): 《光圈几何日出》 APERTURE GEOMETRIC SUNRISE
+  // Dead black bg, knife-sharp solid vermilion disc rising slowly via easeInOutQuart
+  // from behind a pure-white horizontal line, carving a minimalist architectural horizon.
+  // -------------------------------------------------------------------------
+  function renderAct6(t) {
+    const lt = t - 30.0; // 0..6.0
+    const riseP = easeInOutQuart(invLerp(0.0, 5.4, lt));
+    const horizonReveal = easeOutExpo(invLerp(0.0, 0.55, lt));
+
+    // Layer 1: Absolute Dead Black Nocturnal Sky
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(0, 0, W, H);
+
+    const cx = W * 0.5;
+    const horizonY = H * 0.655;
+    const sunR = 198 * U;
+
+    // Subtle dark architectural zenith & degree elevation hairlines above horizon
+    ctx.save();
+    ctx.strokeStyle = '#181820';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx, 0); ctx.lineTo(cx, horizonY);
+    ctx.moveTo(W * 0.14, horizonY - 120 * U); ctx.lineTo(W * 0.86, horizonY - 120 * U);
+    ctx.moveTo(W * 0.14, horizonY - 260 * U); ctx.lineTo(W * 0.86, horizonY - 260 * U);
+    ctx.stroke();
+
+    // Precision optical aperture outer scale arc (thin crisp white hairline, zero glow)
+    const sunCenterY = lerp(horizonY + sunR * 0.62, horizonY - sunR * 1.12, riseP);
+    ctx.beginPath();
+    ctx.rect(0, 0, W, horizonY);
+    ctx.clip();
+
+    ctx.strokeStyle = 'rgba(246, 244, 238, 0.26)';
+    ctx.lineWidth = 1.2 * U;
+    ctx.beginPath();
+    ctx.arc(cx, sunCenterY, sunR + 26 * U, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.stroke();
+
+    // Degree tick marks on outer optical aperture ring
+    for (let deg = -75; deg <= 75; deg += 15) {
+      const rad = (deg - 90) * Math.PI / 180;
+      const r0 = sunR + 26 * U;
+      const r1 = sunR + (deg % 45 === 0 ? 40 : 33) * U;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(rad) * r0, sunCenterY + Math.sin(rad) * r0);
+      ctx.lineTo(cx + Math.cos(rad) * r1, sunCenterY + Math.sin(rad) * r1);
+      ctx.stroke();
+    }
+
+    // Layer 2: KNIFE-SHARP SOLID VERMILION SUN DISC (ZERO GRADIENT, ZERO BLUR!)
+    ctx.fillStyle = PAL.red;
+    ctx.beginPath();
+    ctx.arc(cx, sunCenterY, sunR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Minimalist Architectural Horizon Line (Pure Razor White)
+    const hLineW = W * horizonReveal;
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect((W - hLineW) * 0.5, horizonY - 1.25 * U, hLineW, 2.5 * U);
+
+    // Architectural horizon silhouettes & geometric reflections BELOW horizonY
+    ctx.save();
+    // Flanking minimalist architectural monolith piers on far left and far right
+    ctx.fillStyle = '#101016';
+    ctx.fillRect(W * 0.06, horizonY - 26 * U, W * 0.14, 24 * U);
+    ctx.fillRect(W * 0.82, horizonY - 16 * U, W * 0.12, 14 * U);
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(W * 0.06, horizonY - 26 * U, W * 0.14, 1.5 * U);
+    ctx.fillRect(W * 0.82, horizonY - 16 * U, W * 0.12, 1.5 * U);
+
+    // Crisp geometric solar reflection bars on the dark lower plane (pure modernist vector bars)
+    const barCount = 7;
+    for (let i = 0; i < barCount; i++) {
+      const f = i / (barCount - 1);
+      const by = horizonY + 14 * U + Math.pow(f, 1.55) * 140 * U;
+      const maxW = lerp(sunR * 1.65, sunR * 0.18, f) * (0.35 + 0.65 * riseP);
+      const bh = lerp(3.2 * U, 1.2 * U, f);
+      ctx.fillStyle = i % 2 === 0 ? PAL.red : 'rgba(246, 244, 238, 0.52)';
+      ctx.fillRect(cx - maxW * 0.5, by, maxW, bh);
+    }
+
+    // Minimalist vertical Japanese annotation in open right margin
+    drawVerticalText('初日・黎明', W * 0.905, H * 0.18, {
+      size: 26 * U,
+      weight: '600',
+      family: FONT_SERIF,
+      color: 'rgba(246, 244, 238, 0.82)',
+      stepRatio: 1.25
+    });
+
+    // Elevation angle telemetry at lower left
+    const elevDeg = (riseP * 28.5).toFixed(1);
+    drawTrackedText(`SOLAR ELEVATION  +${elevDeg}°`, W * 0.06, horizonY + 34 * U, {
+      font: `400 ${11 * U}px ${FONT_MONO}`,
+      color: 'rgba(246, 244, 238, 0.65)',
+      align: 'left',
+      tracking: 2.6 * U
+    });
+    drawTrackedText('ACT VI  //  APERTURE DAWN 2027', W * 0.94, horizonY + 34 * U, {
+      font: `400 ${11 * U}px ${FONT_MONO}`,
+      color: 'rgba(246, 244, 238, 0.45)',
+      align: 'right',
+      tracking: 2.4 * U
+    });
+    ctx.restore();
+
+    // Layer 3: Cinema gate
+    drawCinemaFrame({
+      color: 'rgba(246, 244, 238, 0.34)',
+      accent: PAL.red,
+      cutTag: 'ACT VI // SOLAR APERTURE',
+      rightTag: 'FIRST LIGHT'
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VII (36.0 – 42.0s): 《巨字交响》 SYMPHONY OF MONUMENTAL TYPOGRAPHY
+  // Pure white canvas, black & vermilion oversized Mincho "2 0 2 7" landing
+  // beat-by-beat onto an asymmetric Swiss-Japanese architectural grid with
+  // precision Japanese & Chinese editorial annotations.
+  // -------------------------------------------------------------------------
+  function renderAct7(t) {
+    const lt = t - 36.0; // 0..6.0
+    const gridP = easeOutExpo(invLerp(0.0, 0.55, lt));
+
+    // Layer 1: Pure Paper White Sheet + Asymmetric Architectural Grid
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(0, 0, W, H);
+
+    // Asymmetric vertical & horizontal structural axes
+    const gx1 = W * 0.285;
+    const gx2 = W * 0.525;
+    const gx3 = W * 0.725;
+    const gy1 = H * 0.145;
+    const gy2 = H * 0.545;
+    const gy3 = H * 0.835;
+
+    ctx.save();
+    ctx.strokeStyle = PAL.paperLine;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(gx1, 0); ctx.lineTo(gx1, H * gridP);
+    ctx.moveTo(gx2, 0); ctx.lineTo(gx2, H * gridP);
+    ctx.moveTo(gx3, 0); ctx.lineTo(gx3, H * gridP);
+    ctx.moveTo(0, gy1); ctx.lineTo(W * gridP, gy1);
+    ctx.moveTo(0, gy2); ctx.lineTo(W * gridP, gy2);
+    ctx.moveTo(0, gy3); ctx.lineTo(W * gridP, gy3);
+    ctx.stroke();
+
+    // Strong solid black structural accent bars anchoring the asymmetric grid
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(W * 0.055, gy1 - 2 * U, (gx1 - W * 0.055) * gridP, 4 * U);
+    ctx.fillRect(gx2, gy2 - 1.5 * U, (gx3 - gx2) * gridP, 3 * U);
+    ctx.fillRect(gx3, gy1 - 2 * U, (W * 0.945 - gx3) * gridP, 4 * U);
+    ctx.restore();
+
+    // Layer 2: Monumental "2" "0" "2" "7" Landing Beat-by-Beat (0.75s intervals)
+    // Carefully engineered asymmetric coordinates — ZERO overlap, musical zigzag pitch!
+    const digits = [
+      {
+        ch: '2', t0: 0.00, color: PAL.black,
+        x: W * 0.168, y: H * 0.355, size: 280 * U, scaleX: 0.88,
+        fromY: -64 * U, sub: '01 / 二'
+      },
+      {
+        ch: '0', t0: 0.75, color: PAL.red,
+        x: W * 0.405, y: H * 0.505, size: 325 * U, scaleX: 0.86,
+        fromY: 64 * U, sub: '02 / 〇'
+      },
+      {
+        ch: '2', t0: 1.50, color: PAL.black,
+        x: W * 0.625, y: H * 0.345, size: 270 * U, scaleX: 0.88,
+        fromY: -64 * U, sub: '03 / 二'
+      },
+      {
+        ch: '7', t0: 2.25, color: PAL.red,
+        x: W * 0.835, y: H * 0.575, size: 340 * U, scaleX: 0.88,
+        fromY: 72 * U, sub: '04 / 七'
+      }
+    ];
+
+    digits.forEach(d => {
+      const p = easeOutExpo(invLerp(d.t0, d.t0 + 0.48, lt));
+      if (p <= 0.001) return;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(p * 1.4);
+      const curY = d.y + (1 - p) * d.fromY;
+
+      // Crisp clip window per digit for razor theatrical reveal
+      ctx.beginPath();
+      ctx.rect(d.x - d.size * 0.65, d.y - d.size * 0.68, d.size * 1.3, d.size * 1.35);
+      ctx.clip();
+
+      drawTrackedText(d.ch, d.x, curY, {
+        font: `900 ${d.size}px ${FONT_BLACK}`,
+        color: d.color,
+        align: 'center',
+        baseline: 'middle',
+        scaleX: d.scaleX
+      });
+
+      // Architectural index mark near each digit
+      drawTrackedText(d.sub, d.x - d.size * 0.30, d.y - d.size * 0.44, {
+        font: `700 ${10.5 * U}px ${FONT_MONO}`,
+        color: d.color === PAL.red ? PAL.black : PAL.red,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 1.5 * U
+      });
+      ctx.restore();
+    });
+
+    // Precision Bilingual Editorial Annotations tucked cleanly in the open grid pockets
+    const noteP = easeOutCubic(invLerp(2.45, 3.20, lt));
+    if (noteP > 0.001) {
+      ctx.save();
+      ctx.globalAlpha = noteP;
+
+      // Pocket A (Lower-left below first "2"): Editorial Title Block
+      const pxA = W * 0.062;
+      const pyA = gy2 + 34 * U;
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(pxA, pyA, 38 * U, 4 * U);
+
+      drawTrackedText('二零二七年　岁启新章', pxA, pyA + 34 * U, {
+        font: `700 ${24 * U}px ${FONT_SERIF}`,
+        color: PAL.black,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 4 * U
+      });
+      drawTrackedText('新春特別篇　／　黒駒・赤駒', pxA, pyA + 70 * U, {
+        font: `500 ${14 * U}px ${FONT_SERIF}`,
+        color: PAL.mutedInk,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 3.5 * U
+      });
+      drawTrackedText('TYPOGRAPHIC SYMPHONY  NO. 02', pxA, pyA + 102 * U, {
+        font: `400 ${10.5 * U}px ${FONT_MONO}`,
+        color: PAL.black,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 2.4 * U
+      });
+
+      // Pocket B (Upper-right above "7"): Crisp Vermilion Seal + Date Metadata
+      const pxB = gx3 + 24 * U;
+      const pyB = gy1 + 26 * U;
+      ctx.fillStyle = PAL.red;
+      ctx.fillRect(pxB, pyB, 64 * U, 30 * U);
+      drawTrackedText('賀正', pxB + 32 * U, pyB + 15 * U, {
+        font: `900 ${17 * U}px ${FONT_BLACK}`,
+        color: PAL.white,
+        align: 'center',
+        baseline: 'middle',
+        tracking: 4 * U
+      });
+      drawTrackedText('JAN 01 / 2027', pxB + 80 * U, pyB + 10 * U, {
+        font: `700 ${12 * U}px ${FONT_MONO}`,
+        color: PAL.black,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 2 * U
+      });
+      drawTrackedText('00:00:00  NEW ERA', pxB + 80 * U, pyB + 26 * U, {
+        font: `400 ${10 * U}px ${FONT_MONO}`,
+        color: PAL.mutedInk,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 1.8 * U
+      });
+
+      // Pocket C (Lower-center-right below second "2"): Vertical Japanese Epigram
+      const pxC = gx2 + (gx3 - gx2) * 0.5;
+      drawVerticalText('静寂の先に、新光。', pxC, gy2 + 24 * U, {
+        size: 20 * U,
+        weight: '600',
+        family: FONT_SERIF,
+        color: PAL.black,
+        stepRatio: 1.24
+      });
+
+      // Top header catalog line above gy1 — cleanly aligned inside column cells
+      drawTrackedText('FILM 02  //  BLACK · RED', W * 0.062, gy1 * 0.56, {
+        font: `700 ${11 * U}px ${FONT_MONO}`,
+        color: PAL.black,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 2.8 * U
+      });
+      drawTrackedText('SYMPHONY OF 2027', gx1 + 24 * U, gy1 * 0.56, {
+        font: `400 ${10.5 * U}px ${FONT_MONO}`,
+        color: PAL.red,
+        align: 'left',
+        baseline: 'middle',
+        tracking: 2.6 * U
+      });
+      drawTrackedText('EDITION 2027  /  MINCHO ARCHITECTURE', W * 0.942, gy1 * 0.56, {
+        font: `400 ${10.5 * U}px ${FONT_MONO}`,
+        color: PAL.mutedInk,
+        align: 'right',
+        baseline: 'middle',
+        tracking: 2.2 * U
+      });
+      ctx.restore();
+    }
+
+    // Subtle crisp paper hairline slicing across the red "0" at gy2 for Swiss-Japanese precision
+    if (lt > 1.2) {
+      ctx.fillStyle = PAL.white;
+      ctx.fillRect(gx1 + 10 * U, gy2 - 0.75 * U, (gx2 - gx1) - 20 * U, 1.5 * U);
+    }
+
+    // Layer 3: Cinema framing ticks
+    drawCinemaFrame({
+      color: 'rgba(7, 7, 9, 0.34)',
+      accent: PAL.red,
+      cutTag: '',
+      rightTag: 'ACT VII // 2027 SYMPHONY'
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VIII (42.0 – 48.0s): 《终剧 · 余韵》 FINALE / AFTERGLOW
+  // Return to pure dead black, classic EVA small white Mincho closing signature
+  // in lower-right corner:「終 / 二〇二七年 元旦吉日 / HAPPY NEW YEAR」,
+  // preserving vast noble silence across the rest of the frame.
+  // -------------------------------------------------------------------------
+  function renderAct8(t) {
+    const lt = t - 42.0; // 0..6.0
+
+    // Brief razor 0.06s black-out shutter edge, then noble reveal
+    const titleP = easeOutCubic(invLerp(0.12, 0.72, lt));
+    const ruleP  = easeOutExpo(invLerp(0.35, 1.05, lt));
+    const subP   = easeOutCubic(invLerp(0.60, 1.30, lt));
+
+    // Layer 1: Vast, Noble, Uninterrupted Dead Black Silence
+    ctx.fillStyle = PAL.black;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle dark cinema crop ticks (whisper quiet)
+    drawCinemaFrame({
+      color: 'rgba(246, 244, 238, 0.18)',
+      accent: PAL.red,
+      cutTag: '',
+      rightTag: ''
+    });
+
+    // Layer 2: Classic Hideaki Anno EVA Lower-Right Closing Signature
+    const rightEdge = W * 0.915;
+    const baseY = H * 0.805; // Safe above bottom transport strip
+
+    // Giant-relative small crisp "終" anchored above right-aligned closing stack
+    ctx.save();
+    ctx.globalAlpha = titleP;
+    drawTrackedText('終', rightEdge, baseY - 82 * U, {
+      font: `900 ${54 * U}px ${FONT_BLACK}`,
+      color: PAL.white,
+      align: 'right',
+      baseline: 'middle'
+    });
+
+    // Tiny signature vermilion square seal beside "終"
+    ctx.fillStyle = PAL.red;
+    ctx.fillRect(rightEdge + 12 * U, baseY - 68 * U, 8 * U, 8 * U);
+    ctx.restore();
+
+    // Hair-thin pure-white horizontal closing rule drawing cleanly right-to-left
+    ctx.save();
+    const ruleW = 290 * U * ruleP;
+    ctx.fillStyle = 'rgba(246, 244, 238, 0.78)';
+    ctx.fillRect(rightEdge - ruleW, baseY - 40 * U, ruleW, 1.2 * U);
+    ctx.restore();
+
+    // Closing bilingual Mincho colophon
+    ctx.save();
+    ctx.globalAlpha = subP;
+    drawTrackedText('二〇二七年　元旦吉日', rightEdge, baseY - 12 * U, {
+      font: `500 ${20 * U}px ${FONT_SERIF}`,
+      color: PAL.white,
+      align: 'right',
+      baseline: 'middle',
+      tracking: 4.5 * U
+    });
+
+    drawTrackedText('HAPPY NEW YEAR', rightEdge, baseY + 22 * U, {
+      font: `400 ${12 * U}px ${FONT_SERIF}`,
+      color: 'rgba(246, 244, 238, 0.72)',
+      align: 'right',
+      baseline: 'middle',
+      tracking: 5.5 * U
+    });
+
+    // Whisper-quiet archival reel note at far bottom-left
+    drawTrackedText('黒駒・赤駒・二零二七  —  FIN', W * 0.068, baseY + 22 * U, {
+      font: `400 ${10 * U}px ${FONT_MONO}`,
+      color: 'rgba(246, 244, 238, 0.30)',
+      align: 'left',
+      baseline: 'middle',
+      tracking: 2.8 * U
+    });
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 4. MASTER DETERMINISTIC RENDERER renderAt(sec)
+  // =========================================================================
+  function renderAt(sec) {
+    const t = clamp(sec, 0, FILM_DURATION);
+
+    // Ensure clean canvas state every frame
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
+    if (t < 6.0)       renderAct1(t);
+    else if (t < 12.0) renderAct2(t);
+    else if (t < 18.0) renderAct3(t);
+    else if (t < 24.0) renderAct4(t);
+    else if (t < 30.0) renderAct5(t);
+    else if (t < 36.0) renderAct6(t);
+    else if (t < 42.0) renderAct7(t);
+    else               renderAct8(t);
+
+    updateHUD(t);
+  }
+
+  // =========================================================================
+  // 5. BESPOKE WEB AUDIO ENGINE: COLD PIANO + FILM-SPLICE CLICKS + SILENCE
+  // =========================================================================
+  const NOTE_FREQ = {
+    D2: 73.42,  A2: 110.00, Bb2: 116.54,
+    D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.00, A3: 220.00, Bb3: 233.08, C4: 261.63,
+    Cs4: 277.18, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, A4: 440.00,
+    C5: 523.25, Cs5: 554.37, D5: 587.33, E5: 659.25, Fs5: 739.99, A5: 880.00
+  };
+
+  // Millisecond-synced timeline score matching all 8 acts + deliberate silence gaps
+  const SCORE_EVENTS = [
+    // Act I: Black Cut / Silence
+    { t: 0.04, type: 'click', gain: 0.45 },
+    { t: 0.12, type: 'piano', notes: ['A4'], dur: 1.8, gain: 0.18 },
+    { t: 1.48, type: 'splice', gain: 0.72 },
+    { t: 1.52, type: 'piano', notes: ['D2', 'A2', 'F3', 'E4'], dur: 4.2, gain: 0.30 },
+
+    // Act II: Red Cut / Brutalist Colonnade
+    { t: 6.00, type: 'splice', gain: 0.85 },
+    { t: 6.02, type: 'piano', notes: ['D2', 'Bb2', 'D3', 'A3'], dur: 3.4, gain: 0.32 },
+    { t: 7.40, type: 'piano', notes: ['F4'], dur: 1.8, gain: 0.22 },
+    { t: 9.00, type: 'piano', notes: ['E4'], dur: 1.8, gain: 0.22 },
+    { t: 10.60, type: 'piano', notes: ['D4', 'A3'], dur: 1.6, gain: 0.20 },
+
+    // Act III: EVA Warning Protocol — Precision chronometer ticks + cold dissonant chord
+    { t: 12.00, type: 'splice', gain: 0.85 },
+    { t: 12.02, type: 'piano', notes: ['D2', 'D3', 'Eb3', 'A3'], dur: 2.9, gain: 0.28 },
+    { t: 12.50, type: 'tick', gain: 0.26 },
+    { t: 13.00, type: 'tick', gain: 0.34 },
+    { t: 13.50, type: 'tick', gain: 0.26 },
+    { t: 14.00, type: 'tick', gain: 0.34 },
+    { t: 14.50, type: 'tick', gain: 0.26 },
+    { t: 15.00, type: 'piano', notes: ['D2', 'Eb3', 'A3', 'E4'], dur: 2.8, gain: 0.28 },
+    { t: 15.00, type: 'tick', gain: 0.36 },
+    { t: 15.50, type: 'tick', gain: 0.26 },
+    { t: 16.00, type: 'tick', gain: 0.34 },
+    { t: 16.50, type: 'tick', gain: 0.26 },
+    { t: 17.00, type: 'tick', gain: 0.38 },
+    { t: 17.50, type: 'tick', gain: 0.42 },
+
+    // Act IV: White Negative Space — Immediate silence then achingly sparse piano
+    { t: 18.00, type: 'click', gain: 0.40 },
+    { t: 18.85, type: 'piano', notes: ['E4'], dur: 2.8, gain: 0.19 },
+    { t: 20.30, type: 'piano', notes: ['F4', 'A3'], dur: 2.6, gain: 0.18 },
+    { t: 21.85, type: 'piano', notes: ['D4'], dur: 2.2, gain: 0.15 },
+
+    // Act V: High-Speed 6x1s Hard-Cut Montage
+    { t: 24.00, type: 'splice', gain: 0.88 },
+    { t: 24.01, type: 'piano', notes: ['D2', 'D3', 'D4'], dur: 0.75, gain: 0.34 },
+    { t: 25.00, type: 'splice', gain: 0.88 },
+    { t: 25.01, type: 'piano', notes: ['A2', 'A3', 'E4'], dur: 0.75, gain: 0.34 },
+    { t: 26.00, type: 'splice', gain: 0.90 },
+    { t: 26.01, type: 'piano', notes: ['Bb2', 'F3', 'D4'], dur: 0.75, gain: 0.35 },
+    { t: 27.00, type: 'splice', gain: 0.88 },
+    { t: 27.01, type: 'piano', notes: ['C4', 'E4', 'A4'], dur: 0.75, gain: 0.34 },
+    { t: 28.00, type: 'splice', gain: 0.88 },
+    { t: 28.01, type: 'piano', notes: ['D3', 'A3', 'F4'], dur: 0.75, gain: 0.34 },
+    // 4x 0.25s rapid trailer slams「迎」「春」「新」「暦」
+    { t: 29.00, type: 'splice', gain: 0.82 },
+    { t: 29.00, type: 'piano', notes: ['D4'], dur: 0.35, gain: 0.30 },
+    { t: 29.25, type: 'splice', gain: 0.82 },
+    { t: 29.25, type: 'piano', notes: ['E4'], dur: 0.35, gain: 0.31 },
+    { t: 29.50, type: 'splice', gain: 0.84 },
+    { t: 29.50, type: 'piano', notes: ['Fs4'], dur: 0.35, gain: 0.32 },
+    { t: 29.75, type: 'splice', gain: 0.88 },
+    { t: 29.75, type: 'piano', notes: ['A4'], dur: 0.40, gain: 0.34 },
+
+    // Act VI: Aperture Geometric Sunrise — Luminous open D major / fifths
+    { t: 30.00, type: 'splice', gain: 0.72 },
+    { t: 30.02, type: 'piano', notes: ['D2', 'A2', 'E3', 'A3'], dur: 5.5, gain: 0.30 },
+    { t: 31.80, type: 'piano', notes: ['Fs4'], dur: 3.4, gain: 0.22 },
+    { t: 33.20, type: 'piano', notes: ['A4'], dur: 3.2, gain: 0.22 },
+    { t: 34.60, type: 'piano', notes: ['Cs5', 'E4'], dur: 2.8, gain: 0.21 },
+
+    // Act VII: 2027 Typographic Symphony — 4 beat-synced architectural impacts
+    { t: 36.00, type: 'splice', gain: 0.82 },
+    { t: 36.01, type: 'piano', notes: ['D2', 'D3', 'A3', 'Fs4'], dur: 2.6, gain: 0.32 },
+    { t: 36.75, type: 'click',  gain: 0.65 },
+    { t: 36.76, type: 'piano', notes: ['A2', 'E3', 'Cs4', 'A4'], dur: 2.6, gain: 0.31 },
+    { t: 37.50, type: 'click',  gain: 0.65 },
+    { t: 37.51, type: 'piano', notes: ['D2', 'Fs3', 'D4', 'E5'], dur: 2.6, gain: 0.31 },
+    { t: 38.25, type: 'splice', gain: 0.85 },
+    { t: 38.26, type: 'piano', notes: ['D2', 'A2', 'Fs3', 'Cs4', 'E4', 'A4', 'D5'], dur: 4.2, gain: 0.34 },
+
+    // Act VIII: Finale / Afterglow — Quiet splice & lone resolving chord into noble silence
+    { t: 42.00, type: 'click',  gain: 0.45 },
+    { t: 42.35, type: 'piano', notes: ['D2', 'A2', 'E4', 'A4'], dur: 5.4, gain: 0.24 }
+  ];
+
+  class MinimalistScoreEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.reverb = null;
+      this.enabled = false;
+      this.noiseBuf = null;
+    }
+
+    init() {
+      if (this.ctx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.78;
+      this.master.connect(this.ctx.destination);
+
+      // Deterministic cold architectural hall impulse response (no external file)
+      const sr = this.ctx.sampleRate;
+      const irLen = Math.floor(sr * 2.4);
+      const irBuf = this.ctx.createBuffer(2, irLen, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = irBuf.getChannelData(ch);
+        let seed = ch === 0 ? 1234567 : 7654321;
+        for (let i = 0; i < irLen; i++) {
+          seed = (seed * 16807) % 2147483647;
+          const white = (seed / 2147483647) * 2 - 1;
+          const env = Math.pow(1 - i / irLen, 3.2);
+          data[i] = white * env * 0.26;
+        }
+      }
+      this.reverb = this.ctx.createConvolver();
+      this.reverb.buffer = irBuf;
+      const revGain = this.ctx.createGain();
+      revGain.gain.value = 0.42;
+      this.reverb.connect(revGain);
+      revGain.connect(this.master);
+
+      // Short deterministic noise buffer for film-splice clicks & piano hammer attack
+      const nLen = Math.floor(sr * 0.08);
+      this.noiseBuf = this.ctx.createBuffer(1, nLen, sr);
+      const nd = this.noiseBuf.getChannelData(0);
+      let ns = 9876543;
+      for (let i = 0; i < nLen; i++) {
+        ns = (ns * 16807) % 2147483647;
+        nd[i] = ((ns / 2147483647) * 2 - 1) * Math.exp(-i / (sr * 0.008));
+      }
+    }
+
+    setEnabled(flag) {
+      if (flag) {
+        this.init();
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      this.enabled = !!flag;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(this.enabled ? 0.78 : 0.0001, this.ctx.currentTime, 0.02);
+      }
+    }
+
+    playPianoNote(freq, dur, gainVal) {
+      if (!this.ctx || !this.enabled) return;
+      const now = this.ctx.currentTime;
+
+      const out = this.ctx.createGain();
+      out.gain.setValueAtTime(0.0001, now);
+      out.gain.linearRampToValueAtTime(gainVal, now + 0.009);
+      out.gain.exponentialRampToValueAtTime(gainVal * 0.36, now + Math.min(0.45, dur * 0.3));
+      out.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      // Cold Steinway-inspired lowpass tone shaping
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(5800, freq * 9), now);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 2.2), now + dur * 0.85);
+
+      out.connect(lp);
+      lp.connect(this.master);
+      lp.connect(this.reverb);
+
+      // Fundamental sine + slight detuned triangle + glassy 2nd harmonic
+      const osc1 = this.ctx.createOscillator();
+      osc1.type = 'triangle';
+      osc1.frequency.setValueAtTime(freq, now);
+
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq * 1.0014, now);
+
+      const osc3 = this.ctx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 2.0, now);
+      const g3 = this.ctx.createGain();
+      g3.gain.value = 0.22;
+
+      osc1.connect(out);
+      osc2.connect(out);
+      osc3.connect(g3);
+      g3.connect(out);
+
+      osc1.start(now); osc1.stop(now + dur + 0.05);
+      osc2.start(now); osc2.stop(now + dur + 0.05);
+      osc3.start(now); osc3.stop(now + dur + 0.05);
+
+      // Subtle hammer felt transient
+      if (this.noiseBuf) {
+        const ns = this.ctx.createBufferSource();
+        ns.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = Math.min(3200, freq * 4);
+        bp.Q.value = 2.0;
+        const ng = this.ctx.createGain();
+        ng.gain.value = gainVal * 0.18;
+        ns.connect(bp); bp.connect(ng); ng.connect(this.master);
+        ns.start(now);
+      }
+    }
+
+    playSplice(gainVal, metallic = false) {
+      if (!this.ctx || !this.enabled || !this.noiseBuf) return;
+      const now = this.ctx.currentTime;
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = metallic ? 2800 : 1950;
+      bp.Q.value = metallic ? 5.0 : 2.2;
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gainVal * 0.52, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(now);
+
+      // Crisp short mechanical shutter body click
+      const osc = this.ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(metallic ? 3600 : 1120, now);
+      osc.frequency.exponentialRampToValueAtTime(180, now + 0.018);
+      const og = this.ctx.createGain();
+      og.gain.setValueAtTime(gainVal * 0.16, now);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+      osc.connect(og); og.connect(this.master);
+      osc.start(now); osc.stop(now + 0.025);
+    }
+
+    triggerRange(prevT, currT) {
+      if (!this.enabled || currT <= prevT) return;
+      for (let i = 0; i < SCORE_EVENTS.length; i++) {
+        const ev = SCORE_EVENTS[i];
+        if (ev.t > prevT && ev.t <= currT) {
+          if (ev.type === 'piano') {
+            const perNoteGain = ev.gain / Math.sqrt(ev.notes.length);
+            ev.notes.forEach(n => {
+              const f = NOTE_FREQ[n];
+              if (f) this.playPianoNote(f, ev.dur, perNoteGain);
+            });
+          } else if (ev.type === 'splice') {
+            this.playSplice(ev.gain, false);
+          } else if (ev.type === 'click') {
+            this.playSplice(ev.gain * 0.72, false);
+          } else if (ev.type === 'tick') {
+            this.playSplice(ev.gain, true);
+          }
+        }
+      }
+    }
+  }
+
+  const audio = new MinimalistScoreEngine();
+
+  // =========================================================================
+  // 6. PLAYBACK CONTROLLER, HUD & GLOBAL CONTRACT API
+  // =========================================================================
+  const hud = document.getElementById('hud');
+  const scoreHint = document.getElementById('score-hint');
+  const btnPlay = document.getElementById('btn-play');
+  const btnSound = document.getElementById('btn-sound');
+  const btnReplay = document.getElementById('btn-replay');
+  const actLabel = document.getElementById('act-label');
+  const timeLabel = document.getElementById('time-label');
+  const timelineWrap = document.getElementById('timeline-wrap');
+  const timelineTrack = document.getElementById('timeline-track');
+  const timelineFill = document.getElementById('timeline-fill');
+
+  // Render crisp Act tick marks on 3px progress bar
+  ACTS.forEach(a => {
+    if (a.t === 0) return;
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = `${(a.t / FILM_DURATION) * 100}%`;
+    timelineTrack.appendChild(tick);
+  });
+
+  const state = {
+    t: 0,
+    playing: false,
+    rafId: null,
+    lastPerf: 0,
+    dimTimer: null
+  };
+
+  function updateHUD(sec) {
+    const act = getActAt(sec);
+    actLabel.textContent = act.name;
+    timeLabel.textContent = `${formatTime(sec)} / ${formatTime(FILM_DURATION)}`;
+    timelineFill.style.width = `${(clamp(sec, 0, FILM_DURATION) / FILM_DURATION) * 100}%`;
+    btnPlay.textContent = state.playing ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = audio.enabled ? 'SOUND ON' : 'SOUND OFF';
+    btnSound.classList.toggle('on', audio.enabled);
+  }
+
+  function scheduleHudDim() {
+    clearTimeout(state.dimTimer);
+    hud.classList.remove('dimmed');
+    if (state.playing) {
+      state.dimTimer = setTimeout(() => {
+        if (state.playing) hud.classList.add('dimmed');
+      }, 2200);
+    }
+  }
+
+  function loop(now) {
+    if (!state.playing) return;
+    const dt = Math.min(0.1, Math.max(0, (now - state.lastPerf) / 1000));
+    state.lastPerf = now;
+
+    const prevT = state.t;
+    state.t = Math.min(FILM_DURATION, state.t + dt);
+    audio.triggerRange(prevT, state.t);
+    renderAt(state.t);
+
+    if (state.t >= FILM_DURATION) {
+      state.playing = false;
+      hud.classList.remove('dimmed');
+      updateHUD(state.t);
+      return;
+    }
+    state.rafId = requestAnimationFrame(loop);
+  }
+
+  function play() {
+    if (state.t >= FILM_DURATION - 0.01) {
+      state.t = 0;
+    }
+    if (state.playing) return;
+    state.playing = true;
+    state.lastPerf = performance.now();
+    // Fire events right at t=0 when starting from 0
+    if (state.t === 0 && audio.enabled) {
+      audio.triggerRange(-0.01, 0.05);
+    }
+    updateHUD(state.t);
+    scheduleHudDim();
+    state.rafId = requestAnimationFrame(loop);
+  }
+
+  function pause() {
+    state.playing = false;
+    if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
+    hud.classList.remove('dimmed');
+    updateHUD(state.t);
+  }
+
+  function seek(sec) {
+    pause();
+    state.t = clamp(Number(sec) || 0, 0, FILM_DURATION);
+    renderAt(state.t);
+  }
+
+  function toggleSound(forceVal) {
+    const next = typeof forceVal === 'boolean' ? forceVal : !audio.enabled;
+    audio.setEnabled(next);
+    if (next) scoreHint.classList.add('hidden');
+    updateHUD(state.t);
+  }
+
+  // Expose Mandatory Public Technical Contract
+  window.__seek = seek;
+  window.__play = play;
+  window.__pause = pause;
+  window.renderAt = renderAt;
+
+  // UI & Keyboard Interaction
+  btnPlay.addEventListener('click', e => {
+    e.stopPropagation();
+    state.playing ? pause() : play();
+  });
+
+  btnSound.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleSound();
+  });
+
+  btnReplay.addEventListener('click', e => {
+    e.stopPropagation();
+    state.t = 0;
+    play();
+  });
+
+  scoreHint.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleSound(true);
+    if (!state.playing && state.t < FILM_DURATION) play();
+  });
+
+  canvas.addEventListener('click', () => {
+    if (!audio.enabled) {
+      toggleSound(true);
+      if (!state.playing && state.t < FILM_DURATION) play();
+    } else {
+      state.playing ? pause() : play();
+    }
+  });
+
+  function seekFromPointer(e) {
+    const rect = timelineWrap.getBoundingClientRect();
+    const ratio = clamp((e.clientX - rect.left) / rect.width);
+    const wasPlaying = state.playing;
+    seek(ratio * FILM_DURATION);
+    if (wasPlaying) play();
+  }
+
+  let dragging = false;
+  timelineWrap.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    dragging = true;
+    timelineWrap.setPointerCapture(e.pointerId);
+    seekFromPointer(e);
+  });
+  timelineWrap.addEventListener('pointermove', e => {
+    if (dragging) seekFromPointer(e);
+  });
+  timelineWrap.addEventListener('pointerup', () => { dragging = false; });
+
+  window.addEventListener('mousemove', () => {
+    if (state.playing) scheduleHudDim();
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      state.playing ? pause() : play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleSound();
+    } else if (e.key === 'r' || e.key === 'R') {
+      state.t = 0;
+      play();
+    } else if (e.code === 'ArrowRight') {
+      seek(state.t + 1.0);
+    } else if (e.code === 'ArrowLeft') {
+      seek(state.t - 1.0);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resize();
+    renderAt(state.t);
+  });
+
+  // =========================================================================
+  // 7. BOOTSTRAP & URL QUERY PARAMETER PARSING (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  resize();
+
+  const params = new URLSearchParams(window.location.search);
+  const cleanMode = params.get('clean') === '1';
+  if (cleanMode) {
+    document.body.classList.add('clean-mode');
+  }
+
+  const tParam = params.get('t');
+  if (tParam !== null && tParam !== '' && !Number.isNaN(Number(tParam))) {
+    scoreHint.classList.add('hidden');
+    seek(Number(tParam));
+  } else {
+    renderAt(0);
+    play();
+  }
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      renderAt(state.t);
+    });
+  }
+})();
+</script>
+</body>
+</html>

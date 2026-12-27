@@ -1,0 +1,3231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>2027 错版狂想 · OVERPRINT FEST — RISOGRAPH &amp; SPIDER-VERSE PRINT CRAFT</title>
+<style>
+  :root {
+    --paper: #f6f1e5;
+    --pink: #ff2a6d;
+    --teal: #00a896;
+    --yellow: #ffd166;
+    --navy: #171c36;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--navy);
+    font-family: "Cascadia Mono", "Consolas", "Noto Sans SC", "Microsoft YaHei", monospace;
+    color: var(--paper);
+  }
+  #stage-wrap {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    cursor: pointer;
+    background: var(--paper);
+  }
+  #film-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Minimalist Top-Right Sound Prompt (no SaaS card, pure print stamp strip) */
+  #audio-prompt {
+    position: fixed;
+    top: 14px;
+    right: 18px;
+    z-index: 20;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    font-weight: 700;
+    padding: 4px 9px;
+    background: var(--navy);
+    color: var(--paper);
+    border-left: 3px solid var(--pink);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity 0.25s ease;
+    text-transform: uppercase;
+  }
+  #audio-prompt.hidden {
+    display: none !important;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* Minimal Cinema Bottom HUD (<=3.5% screen height, 3px timeline + single ultra-slim strip) */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    pointer-events: auto;
+    transition: opacity 0.35s ease;
+  }
+  #hud.dimmed {
+    opacity: 0.28;
+  }
+  #hud:hover, #hud.paused {
+    opacity: 1;
+  }
+  #timeline-hit {
+    position: relative;
+    width: 100%;
+    height: 12px;
+    display: flex;
+    align-items: flex-end;
+    cursor: pointer;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(23, 28, 54, 0.32);
+    transition: height 0.15s ease;
+  }
+  #timeline-hit:hover #timeline-track {
+    height: 5px;
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: var(--pink);
+  }
+  .act-tick {
+    position: absolute;
+    top: -2px;
+    bottom: -1px;
+    width: 2px;
+    background: var(--yellow);
+    transform: translateX(-1px);
+    pointer-events: none;
+  }
+  #controls-bar {
+    height: 26px;
+    padding: 0 14px;
+    background: rgba(23, 28, 54, 0.92);
+    color: var(--paper);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    border-top: 1px solid rgba(246, 241, 229, 0.14);
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .ctrl-btn {
+    background: none;
+    border: none;
+    color: var(--paper);
+    font: inherit;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    padding: 2px 4px;
+    text-transform: uppercase;
+  }
+  .ctrl-btn:hover {
+    color: var(--yellow);
+  }
+  .ctrl-btn.active {
+    color: var(--pink);
+  }
+  #act-label {
+    color: var(--yellow);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+  #film-tag {
+    color: rgba(246, 241, 229, 0.58);
+    letter-spacing: 0.14em;
+  }
+  #timecode {
+    font-variant-numeric: tabular-nums;
+    color: var(--paper);
+    min-width: 82px;
+    text-align: right;
+  }
+
+  body.clean-mode #hud,
+  body.clean-mode #audio-prompt {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+  <canvas id="film-canvas"></canvas>
+</div>
+
+<div id="audio-prompt" title="Click or press M to enable Shibuya Nu-Jazz Score">CLICK / [M] ENABLE SCORE</div>
+
+<div id="hud">
+  <div id="timeline-hit" title="Seek timeline">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+    </div>
+  </div>
+  <div id="controls-bar">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btn-play">PAUSE</button>
+      <button class="ctrl-btn" id="btn-replay">REPLAY</button>
+      <span id="act-label">ACT I · 三色套印校准</span>
+    </div>
+    <div class="ctrl-group">
+      <span id="film-tag">07 // RISOGRAPH OVERPRINT FEST</span>
+      <button class="ctrl-btn" id="btn-sound">SOUND: OFF</button>
+      <span id="timecode">00:00 / 00:48</span>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. FILM METADATA & GLOBAL CONTRACT
+  // =========================================================================
+  const DURATION = 48.0;
+  const ACTS = [
+    { t: 0.0,  end: 7.0,  id: 'I',   name: 'ACT I · 三色套印校准 // 3-PLATE REGISTRATION' },
+    { t: 7.0,  end: 14.0, id: 'II',  name: 'ACT II · Ben-Day 网点狂潮 // HALFTONE STORM' },
+    { t: 14.0, end: 21.0, id: 'III', name: 'ACT III · 绝区零式街头拼贴 // SHIBUYA ZINE' },
+    { t: 21.0, end: 28.0, id: 'IV',  name: 'ACT IV · 四色套印烟花版画 // 4-PLATE HANABI' },
+    { t: 28.0, end: 35.0, id: 'V',   name: 'ACT V · 纵横宇宙斜格蒙太奇 // POLYGONAL MONTAGE' },
+    { t: 35.0, end: 42.0, id: 'VI',  name: 'ACT VI · 丝网印刷宣言 // SILKSCREEN MANIFESTO' },
+    { t: 42.0, end: 48.0, id: 'VII', name: 'ACT VII · 限量版画终帧 // EDITION 001/2027' }
+  ];
+
+  window.FILM_DURATION = DURATION;
+  window.__meta = {
+    id: '07_riso_verse_2027',
+    title: '2027 错版狂想 · OVERPRINT FEST',
+    style: 'Risograph & Spider-Verse Print Craft × Shibuya Street Pop',
+    duration: DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  // Authentic 4-Drum Risograph Ink Palette on Uncoated Cream Print Stock
+  const C = {
+    PAPER:  '#f6f1e5',
+    PAPER2: '#ede5d2',
+    PINK:   '#ff2a6d',
+    TEAL:   '#00a896',
+    YELLOW: '#ffd166',
+    NAVY:   '#171c36'
+  };
+
+  // Local high-impact display & Chinese/Japanese typography stacks (zero CDN!)
+  const FONT = {
+    DISPLAY: '"Arial Black", "Impact", "Noto Sans SC Black", "Noto Sans SC", "Yu Gothic", "Microsoft YaHei", sans-serif',
+    COND:    '"Bahnschrift Condensed", "Arial Narrow", "Impact", "Noto Sans SC Black", "Noto Sans SC", sans-serif',
+    CN_BOLD: '"Noto Sans SC Black", "Noto Sans SC", "Microsoft YaHei", "SimHei", sans-serif',
+    SERIF:   '"Noto Serif SC Black", "Noto Serif SC", "STSong", Georgia, serif',
+    MONO:    '"Cascadia Mono", "Consolas", "Noto Sans SC", monospace'
+  };
+
+  // Virtual Master Composition Coordinate Space (1440 x 900)
+  const VW = 1440;
+  const VH = 900;
+
+  // =========================================================================
+  // 2. DETERMINISTIC MATH, EASING & SEEDED PRNG (ZERO RANDOM JITTER!)
+  // =========================================================================
+  const clamp = (v, lo = 0, hi = 1) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+
+  const easeOutExpo = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeInExpo = t => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, 10 * t - 10));
+  const easeOutQuint = t => 1 - Math.pow(1 - clamp(t), 5);
+  const easeInOutQuart = t => {
+    const x = clamp(t);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeOutCubic = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeOutBackSubtle = t => {
+    const x = clamp(t);
+    const c1 = 0.85; // disciplined mechanical press lock-in, never rubbery
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+
+  function seg(t, t0, t1, easeFn = easeOutExpo) {
+    return easeFn(invLerp(t0, t1, t));
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // =========================================================================
+  // 3. PRE-BAKED PROCEDURAL PRINTMAKING ASSETS (PAPER STOCK + BEN-DAY PATTERNS)
+  // =========================================================================
+  const canvas = document.getElementById('film-canvas');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  function makePaperPattern() {
+    const s = 256;
+    const off = document.createElement('canvas');
+    off.width = s;
+    off.height = s;
+    const c = off.getContext('2d');
+    c.fillStyle = C.PAPER;
+    c.fillRect(0, 0, s, s);
+
+    const rng = mulberry32(202707);
+    // Subtle authentic uncoated cotton paper fibers (100% static, zero flicker)
+    for (let i = 0; i < 420; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const len = 3 + rng() * 9;
+      const ang = rng() * Math.PI * 2;
+      c.strokeStyle = rng() > 0.5 ? 'rgba(182, 168, 140, 0.16)' : 'rgba(255, 252, 245, 0.35)';
+      c.lineWidth = 0.7;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      c.stroke();
+    }
+    // Fine natural cellulose micro-flecks
+    for (let i = 0; i < 650; i++) {
+      const x = rng() * s;
+      const y = rng() * s;
+      const r = 0.4 + rng() * 0.7;
+      c.fillStyle = rng() > 0.35 ? 'rgba(165, 150, 122, 0.11)' : 'rgba(23, 28, 54, 0.04)';
+      c.fillRect(x, y, r, r);
+    }
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  function makeDotPattern(color, spacing, radius, offsetHalf = true) {
+    const w = spacing * 2;
+    const h = spacing * 2;
+    const off = document.createElement('canvas');
+    off.width = w;
+    off.height = h;
+    const c = off.getContext('2d');
+    c.fillStyle = color;
+    const pts = offsetHalf
+      ? [
+          [spacing * 0.5, spacing * 0.5],
+          [spacing * 1.5, spacing * 0.5],
+          [spacing * 0.5, spacing * 1.5],
+          [spacing * 1.5, spacing * 1.5],
+          [0, 0], [w, 0], [0, h], [w, h], [spacing, spacing],
+          [spacing, 0], [spacing, h], [0, spacing], [w, spacing]
+        ]
+      : [
+          [spacing * 0.5, spacing * 0.5],
+          [spacing * 1.5, spacing * 0.5],
+          [spacing * 0.5, spacing * 1.5],
+          [spacing * 1.5, spacing * 1.5]
+        ];
+
+    if (offsetHalf) {
+      // Classic 45-degree rotated Ben-Day screen grid (exact tileable diamond lattice)
+      const tile = document.createElement('canvas');
+      tile.width = spacing;
+      tile.height = spacing;
+      const tc = tile.getContext('2d');
+      tc.fillStyle = color;
+      const d = [
+        [0, 0], [spacing, 0], [0, spacing], [spacing, spacing],
+        [spacing * 0.5, spacing * 0.5]
+      ];
+      for (const [px, py] of d) {
+        tc.beginPath();
+        tc.arc(px, py, radius, 0, Math.PI * 2);
+        tc.fill();
+      }
+      return ctx.createPattern(tile, 'repeat');
+    }
+
+    for (const [px, py] of pts) {
+      c.beginPath();
+      c.arc(px, py, radius, 0, Math.PI * 2);
+      c.fill();
+    }
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  function makeLinePattern(color, spacing, thickness, angleDeg = 45) {
+    const s = spacing * 4;
+    const off = document.createElement('canvas');
+    off.width = s;
+    off.height = s;
+    const c = off.getContext('2d');
+    c.strokeStyle = color;
+    c.lineWidth = thickness;
+    if (angleDeg === 45) {
+      for (let i = -s; i <= s * 2; i += spacing) {
+        c.beginPath();
+        c.moveTo(i, 0);
+        c.lineTo(i - s, s);
+        c.stroke();
+      }
+    } else if (angleDeg === -45) {
+      for (let i = -s; i <= s * 2; i += spacing) {
+        c.beginPath();
+        c.moveTo(i, 0);
+        c.lineTo(i + s, s);
+        c.stroke();
+      }
+    } else if (angleDeg === 0) {
+      for (let y = spacing * 0.5; y < s; y += spacing) {
+        c.beginPath();
+        c.moveTo(0, y);
+        c.lineTo(s, y);
+        c.stroke();
+      }
+    }
+    return ctx.createPattern(off, 'repeat');
+  }
+
+  const PAT = {
+    paper:       makePaperPattern(),
+    dotsPinkS:   makeDotPattern(C.PINK, 10, 2.2),
+    dotsPinkM:   makeDotPattern(C.PINK, 14, 3.8),
+    dotsPinkL:   makeDotPattern(C.PINK, 20, 6.2),
+    dotsTealS:   makeDotPattern(C.TEAL, 10, 2.2),
+    dotsTealM:   makeDotPattern(C.TEAL, 14, 3.8),
+    dotsTealL:   makeDotPattern(C.TEAL, 20, 6.0),
+    dotsYellowS: makeDotPattern(C.YELLOW, 10, 2.5),
+    dotsYellowM: makeDotPattern(C.YELLOW, 15, 4.4),
+    dotsYellowL: makeDotPattern(C.YELLOW, 22, 6.8),
+    dotsNavyS:   makeDotPattern(C.NAVY, 10, 1.9),
+    dotsNavyM:   makeDotPattern(C.NAVY, 14, 3.4),
+    dotsPaperS:  makeDotPattern(C.PAPER, 12, 2.6),
+    linesNavy45: makeLinePattern(C.NAVY, 12, 3.5, 45),
+    linesPink45: makeLinePattern(C.PINK, 14, 4.2, -45),
+    linesTeal0:  makeLinePattern(C.TEAL, 8, 2.5, 0),
+    linesYellow45: makeLinePattern(C.YELLOW, 16, 6.0, 45)
+  };
+
+  // =========================================================================
+  // 4. RISOGRAPH PRINTMAKING DRAWING PRIMITIVES
+  // =========================================================================
+
+  // True Risograph Soy-Ink Plate Overprint Helper using real 'multiply'
+  function risoPlate(c, dx, dy, color, alpha, drawFn, composite = 'multiply') {
+    c.save();
+    c.globalCompositeOperation = composite;
+    c.globalAlpha = alpha;
+    c.translate(dx, dy);
+    c.fillStyle = color;
+    c.strokeStyle = color;
+    drawFn(c);
+    c.restore();
+  }
+
+  // Crisp Registration Crosshair (Printmaker's Target Mark)
+  function drawRegMark(c, x, y, r = 13, color = C.NAVY, alpha = 0.88) {
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = alpha;
+    c.strokeStyle = color;
+    c.fillStyle = color;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(x, y, r * 0.56, 0, Math.PI * 2);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(x - r, y); c.lineTo(x + r, y);
+    c.moveTo(x, y - r); c.lineTo(x, y + r);
+    c.stroke();
+    // Alternating inner quadrants
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, r * 0.3, 0, Math.PI * 0.5);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(x, y);
+    c.arc(x, y, r * 0.3, Math.PI, Math.PI * 1.5);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  // Press Corner Crop Marks
+  function drawCropMarks(c, x, y, w, h, len = 22, gap = 8, color = C.NAVY, alpha = 0.72) {
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.globalAlpha = alpha;
+    c.strokeStyle = color;
+    c.lineWidth = 1.4;
+    const corners = [
+      [x, y, -1, -1],
+      [x + w, y, 1, -1],
+      [x, y + h, -1, 1],
+      [x + w, y + h, 1, 1]
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      c.beginPath();
+      c.moveTo(cx + sx * gap, cy);
+      c.lineTo(cx + sx * (gap + len), cy);
+      c.moveTo(cx, cy + sy * gap);
+      c.lineTo(cx, cy + sy * (gap + len));
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // Variable-Radius Hard-Edge Ben-Day Halftone Field (Zero blur, pure Spider-Verse print dots!)
+  function drawBenDayGradientField(c, x, y, w, h, spacing, maxR, minR, dirAngleRad, color, alpha = 0.9, composite = 'multiply') {
+    c.save();
+    c.globalCompositeOperation = composite;
+    c.globalAlpha = alpha;
+    c.fillStyle = color;
+    const dx = Math.cos(dirAngleRad);
+    const dy = Math.sin(dirAngleRad);
+    // Project corners to normalize [0,1]
+    const projs = [
+      x * dx + y * dy,
+      (x + w) * dx + y * dy,
+      x * dx + (y + h) * dy,
+      (x + w) * dx + (y + h) * dy
+    ];
+    const pMin = Math.min(...projs);
+    const pMax = Math.max(...projs);
+    const pSpan = Math.max(1, pMax - pMin);
+
+    c.beginPath();
+    let row = 0;
+    for (let py = y; py <= y + h; py += spacing) {
+      const xShift = (row % 2) * (spacing * 0.5);
+      for (let px = x - xShift; px <= x + w + spacing; px += spacing) {
+        if (px < x - spacing || px > x + w + spacing) continue;
+        const proj = px * dx + py * dy;
+        const u = clamp((proj - pMin) / pSpan);
+        const r = lerp(maxR, minR, u);
+        if (r > 0.65) {
+          c.moveTo(px + r, py);
+          c.arc(px, py, r, 0, Math.PI * 2);
+        }
+      }
+      row++;
+    }
+    c.fill();
+    c.restore();
+  }
+
+  // Radial Hard-Edge Ben-Day Burst (True graphic screen dots radiating outward)
+  function drawRadialHalftone(c, cx, cy, innerR, outerR, rings, baseDots, dotMax, dotMin, color, alpha = 0.88, composite = 'multiply', rotOffset = 0) {
+    c.save();
+    c.globalCompositeOperation = composite;
+    c.globalAlpha = alpha;
+    c.fillStyle = color;
+    c.beginPath();
+    for (let i = 0; i < rings; i++) {
+      const u = rings > 1 ? i / (rings - 1) : 0;
+      const dist = lerp(innerR, outerR, u);
+      const count = Math.max(8, Math.round(baseDots * (0.45 + 0.9 * u)));
+      const rad = lerp(dotMax, dotMin, u);
+      if (rad < 0.7) continue;
+      const phase = rotOffset + (i % 2) * (Math.PI / count);
+      for (let j = 0; j < count; j++) {
+        const a = phase + (j / count) * Math.PI * 2;
+        const px = cx + Math.cos(a) * dist;
+        const py = cy + Math.sin(a) * dist;
+        c.moveTo(px + rad, py);
+        c.arc(px, py, rad, 0, Math.PI * 2);
+      }
+    }
+    c.fill();
+    c.restore();
+  }
+
+  // Sharp Starburst Polygon Helper
+  function traceStarburst(c, cx, cy, spikes, rOuter, rInner, rot = 0) {
+    c.beginPath();
+    const step = Math.PI / spikes;
+    for (let i = 0; i < spikes * 2; i++) {
+      const r = i % 2 === 0 ? rOuter : rInner;
+      const a = rot + i * step;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+    }
+    c.closePath();
+  }
+
+  // Serrated Print Stamp Badge Helper
+  function traceStampSeal(c, cx, cy, teeth, rOut, rIn, rot = 0) {
+    traceStarburst(c, cx, cy, teeth, rOut, rIn, rot);
+  }
+
+  // Polygon Path Helper
+  function tracePoly(c, pts) {
+    c.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      if (i === 0) c.moveTo(pts[i][0], pts[i][1]);
+      else c.lineTo(pts[i][0], pts[i][1]);
+    }
+    c.closePath();
+  }
+
+  // Crisp Registration Color Step Bar (Authentic Print Press Control Strip)
+  function drawRegistrationColorBar(c, x, y, w, h, progress = 1) {
+    const inks = [
+      { col: C.YELLOW, label: 'Y-03' },
+      { col: C.PINK,   label: 'P-01' },
+      { col: C.TEAL,   label: 'T-02' },
+      { col: C.NAVY,   label: 'K-04' }
+    ];
+    const steps = [1.0, 0.78, 0.55, 0.32];
+    const overprints = [
+      [C.YELLOW, C.PINK],
+      [C.YELLOW, C.TEAL],
+      [C.PINK, C.TEAL],
+      [C.YELLOW, C.PINK, C.TEAL]
+    ];
+    const totalCells = inks.length * steps.length + overprints.length;
+    const cellW = w / totalCells;
+    const visibleCells = Math.ceil(totalCells * clamp(progress));
+
+    c.save();
+    let idx = 0;
+    for (const ink of inks) {
+      for (const a of steps) {
+        if (idx < visibleCells) {
+          c.save();
+          c.globalCompositeOperation = 'multiply';
+          c.globalAlpha = a * 0.92;
+          c.fillStyle = ink.col;
+          c.fillRect(x + idx * cellW + 1, y, cellW - 2, h);
+          c.restore();
+        }
+        idx++;
+      }
+    }
+    for (const combo of overprints) {
+      if (idx < visibleCells) {
+        for (const col of combo) {
+          c.save();
+          c.globalCompositeOperation = 'multiply';
+          c.globalAlpha = 0.84;
+          c.fillStyle = col;
+          c.fillRect(x + idx * cellW + 1, y, cellW - 2, h);
+          c.restore();
+        }
+      }
+      idx++;
+    }
+    // Thin press baseline ticks
+    c.strokeStyle = C.NAVY;
+    c.globalAlpha = 0.5;
+    c.lineWidth = 1;
+    c.strokeRect(x, y, w, h);
+    c.restore();
+  }
+
+  // Fill entire physical canvas with pristine warm uncoated paper stock
+  function fillPaperCanvas(c, fullW, fullH) {
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = PAT.paper || C.PAPER;
+    c.fillRect(0, 0, fullW, fullH);
+    c.restore();
+  }
+
+  // =========================================================================
+  // 5. SEVEN ZERO-REPETITION ACTS (PURE DETERMINISTIC renderAt(sec))
+  // =========================================================================
+
+  // -------------------------------------------------------------------------
+  // ACT I (0.0s - 7.0s): 《三色套印校准 · 3-PLATE REGISTRATION》
+  // -------------------------------------------------------------------------
+  function drawAct1(c, t) {
+    // Timing choreography
+    const pFrame = seg(t, 0.05, 0.75, easeOutExpo);
+    const pYel   = seg(t, 0.55, 2.25, easeOutExpo);
+    const pTeal  = seg(t, 0.95, 2.65, easeOutExpo);
+    const pPink  = seg(t, 1.35, 3.05, easeOutExpo);
+    const pKey   = seg(t, 2.55, 3.55, easeOutQuint);
+    const pStamp = seg(t, 3.15, 3.85, easeOutExpo);
+
+    // Master intentional 4px Risograph artistic misregistration offsets once locked
+    const yOffX = lerp(0, -4, pYel);
+    const yOffY = lerp(-440, -4, pYel);
+
+    const tOffX = lerp(-620, 0, pTeal);
+    const tOffY = lerp(0, +4, pTeal);
+
+    const pOffX = lerp(+620, +4, pPink);
+    const pOffY = lerp(0, -2, pPink);
+
+    // Layer 0: Architectural margin grid & press bed guides (lifted cleanly above bottom HUD)
+    c.save();
+    c.globalAlpha = pFrame * 0.22;
+    c.strokeStyle = C.NAVY;
+    c.lineWidth = 1;
+    c.strokeRect(56, 48, VW - 112, VH - 116);
+    // Subtle vertical thirds registration guides
+    c.setLineDash([4, 6]);
+    c.beginPath();
+    c.moveTo(492, 48); c.lineTo(492, VH - 68);
+    c.moveTo(948, 48); c.lineTo(948, VH - 68);
+    c.moveTo(56, 442); c.lineTo(VW - 56, 442);
+    c.stroke();
+    c.setLineDash([]);
+    c.restore();
+
+    // Common monumental hero typography renderer shared across all 3 plates
+    const drawHeroType = (ctx2) => {
+      ctx2.textBaseline = 'alphabetic';
+      ctx2.textAlign = 'left';
+      // Upper monumental "2026"
+      ctx2.font = `900 186px ${FONT.DISPLAY}`;
+      ctx2.fillText('2026', 142, 344);
+
+      // Bold architectural arrow block connecting 2026 -> 2027
+      ctx2.fillRect(690, 265, 212, 34);
+      ctx2.beginPath();
+      ctx2.moveTo(884, 221);
+      ctx2.lineTo(988, 282);
+      ctx2.lineTo(884, 343);
+      ctx2.closePath();
+      ctx2.fill();
+
+      // Colossal lower-right anchor "2027"
+      ctx2.font = `900 284px ${FONT.DISPLAY}`;
+      ctx2.fillText('2027', 426, 636);
+    };
+
+    // === PLATE 01: SUNFLOWER YELLOW (#ffd166) slides down from top ===
+    if (pYel > 0.001) {
+      risoPlate(c, yOffX, yOffY, C.YELLOW, 0.94 * clamp(pYel * 1.8), (ctx2) => {
+        // Large geometric sun-disc behind the arrow/transition
+        ctx2.beginPath();
+        ctx2.arc(1075, 280, 144, 0, Math.PI * 2);
+        ctx2.fill();
+
+        // Diagonal Ben-Day halftone slab lower-left
+        ctx2.save();
+        ctx2.fillStyle = PAT.dotsYellowL;
+        ctx2.fillRect(92, 400, 316, 256);
+        ctx2.restore();
+
+        // Horizontal yellow accent ruler bar
+        ctx2.fillRect(142, 672, 1140, 20);
+
+        // Hero Typography Plate 1
+        drawHeroType(ctx2);
+      });
+    }
+
+    // === PLATE 02: PEACOCK TEAL (#00a896) slides in from left ===
+    if (pTeal > 0.001) {
+      risoPlate(c, tOffX, tOffY, C.TEAL, 0.84 * clamp(pTeal * 1.8), (ctx2) => {
+        // Bold halftone vertical architectural column on right edge
+        ctx2.save();
+        ctx2.fillStyle = PAT.dotsTealM;
+        ctx2.fillRect(1148, 120, 180, 514);
+        ctx2.restore();
+
+        // Geometric stepped corner bracket lower-left (creates rich Riso Emerald over Yellow!)
+        ctx2.fillRect(142, 462, 238, 172);
+
+        // Crisp circle overlapping Yellow Sun-disc (creates lush emerald crescent!)
+        ctx2.beginPath();
+        ctx2.arc(1146, 240, 94, 0, Math.PI * 2);
+        ctx2.fill();
+
+        // Hero Typography Plate 2
+        drawHeroType(ctx2);
+      });
+    }
+
+    // === PLATE 03: FLUO PINK (#ff2a6d) slides in from right ===
+    if (pPink > 0.001) {
+      risoPlate(c, pOffX, pOffY, C.PINK, 0.86 * clamp(pPink * 1.8), (ctx2) => {
+        // Bold slanted print-tape ribbon intersecting the upper composition (orange over Yellow, deep violet over Teal!)
+        ctx2.beginPath();
+        ctx2.moveTo(960, 114);
+        ctx2.lineTo(1312, 114);
+        ctx2.lineTo(1268, 190);
+        ctx2.lineTo(916, 190);
+        ctx2.closePath();
+        ctx2.fill();
+
+        // Crisp Ben-Day pink halftone band anchoring bottom-left
+        ctx2.save();
+        ctx2.fillStyle = PAT.dotsPinkM;
+        ctx2.fillRect(142, 528, 290, 132);
+        ctx2.restore();
+
+        // Sharp circle interlocking with Teal+Yellow on upper right (tri-color Venn proof!)
+        ctx2.beginPath();
+        ctx2.arc(1055, 334, 80, 0, Math.PI * 2);
+        ctx2.fill();
+
+        // Hero Typography Plate 3
+        drawHeroType(ctx2);
+      });
+    }
+
+    // === PLATE 04 (KEY PLATE): MIDNIGHT NAVY TYPOGRAPHIC ARCHITECTURE ===
+    if (pKey > 0.001) {
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      c.globalAlpha = pKey;
+
+      // Top editorial masthead rule
+      c.fillStyle = C.NAVY;
+      c.fillRect(92, 82, (VW - 184) * pKey, 3);
+      c.fillRect(92, 722, (VW - 184) * pKey, 3);
+
+      // High-contrast small printmaker metadata (13px vs 284px monumental scale contrast!)
+      c.font = `700 13px ${FONT.MONO}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillText('RISOGRAPH MZ-2027 // 3-DRUM OVERPRINT REGISTRATION PROOF', 92, 58);
+      c.textAlign = 'right';
+      c.fillText('OFFSET SPEC: Y(-4,-4)  T(0,+4)  P(+4,-2)  300 LPI', VW - 92, 58);
+
+      // Bold Chinese & English Title Subtitle Lock-in bottom left
+      c.textAlign = 'left';
+      c.font = `900 44px ${FONT.CN_BOLD}`;
+      c.fillText('错版狂想', 142, 740);
+      c.font = `900 22px ${FONT.DISPLAY}`;
+      c.fillText('OVERPRINT FEST // 2027', 354, 754);
+
+      // Drum registration readout pills (pure sharp ink rectangles, zero border-radius!)
+      const drums = [
+        { label: '01 YELLOW  -4,-4', col: C.YELLOW, x: 774 },
+        { label: '02 TEAL     0,+4', col: C.TEAL,   x: 966 },
+        { label: '03 PINK    +4,-2', col: C.PINK,   x: 1158 }
+      ];
+      for (const d of drums) {
+        c.save();
+        c.fillStyle = d.col;
+        c.fillRect(d.x, 744, 18, 28);
+        c.fillStyle = C.NAVY;
+        c.strokeStyle = C.NAVY;
+        c.lineWidth = 1.6;
+        c.strokeRect(d.x, 744, 178, 28);
+        c.font = `700 11px ${FONT.MONO}`;
+        c.textBaseline = 'middle';
+        c.fillText(d.label, d.x + 26, 758);
+        c.restore();
+      }
+      c.restore();
+    }
+
+    // Precision Stamp Callout locked cleanly inside left graphic block (at t>=3.15s)
+    if (pStamp > 0.001) {
+      c.save();
+      c.translate(260, 548);
+      const sc = lerp(1.18, 1.0, pStamp);
+      c.scale(sc, sc);
+      c.globalAlpha = pStamp;
+      c.fillStyle = C.PAPER;
+      c.fillRect(-108, -28, 216, 56);
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 3;
+      c.strokeRect(-108, -28, 216, 56);
+      c.fillStyle = C.NAVY;
+      c.font = `900 20px ${FONT.MONO}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('LOCKED · 4px', 0, -4);
+      c.font = `700 10px ${FONT.MONO}`;
+      c.fillText('MISREGISTRATION OK', 0, 15);
+      c.restore();
+    }
+
+    // Layer 2: Four Corner Registration Crosshairs & Crop Marks (clear above bottom HUD)
+    if (pFrame > 0.01) {
+      const mx = 40;
+      const myTop = 36;
+      const myBot = VH - 54;
+      drawRegMark(c, mx, myTop, 14, C.NAVY, pFrame * 0.9);
+      drawRegMark(c, VW - mx, myTop, 14, C.NAVY, pFrame * 0.9);
+      drawRegMark(c, mx, myBot, 14, C.NAVY, pFrame * 0.9);
+      drawRegMark(c, VW - mx, myBot, 14, C.NAVY, pFrame * 0.9);
+      // Center-top & center-bottom registration targets
+      drawRegMark(c, VW / 2, 26, 11, C.PINK, pFrame * 0.85);
+      drawRegMark(c, VW / 2, VH - 48, 11, C.TEAL, pFrame * 0.85);
+      drawCropMarks(c, 56, 48, VW - 112, VH - 116, 16, 6, C.NAVY, pFrame * 0.65);
+    }
+
+    // Transition Out (6.35s - 7.0s): Diagonal Comic Blade Guillotine Cut
+    if (t > 6.35) {
+      const tr = seg(t, 6.35, 7.0, easeInOutQuart);
+      c.save();
+      const blades = [
+        { col: C.YELLOW, delay: 0.0,  xBase: -220 },
+        { col: C.PINK,   delay: 0.14, xBase: -220 },
+        { col: C.NAVY,   delay: 0.28, xBase: -220 }
+      ];
+      for (const b of blades) {
+        const u = clamp((tr - b.delay) / (1 - b.delay));
+        if (u <= 0) continue;
+        const xEnd = lerp(-240, VW + 340, easeOutExpo(u));
+        c.fillStyle = b.col;
+        c.beginPath();
+        c.moveTo(-260, 0);
+        c.lineTo(xEnd, 0);
+        c.lineTo(xEnd - 220, VH);
+        c.lineTo(-480, VH);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT II (7.0s - 14.0s): 《Ben-Day 网点狂潮 · BEN-DAY HALFTONE STORM》
+  // -------------------------------------------------------------------------
+  function drawAct2(c, t) {
+    const lt = t - 7.0; // 0..7s
+    const p1 = seg(lt, 0.0, 0.85, easeOutExpo);
+    const p2 = seg(lt, 0.45, 1.35, easeOutExpo);
+    const p3 = seg(lt, 0.90, 1.80, easeOutExpo);
+    const pTitle = seg(lt, 1.20, 2.20, easeOutExpo);
+    const pStamp1 = seg(lt, 2.20, 2.75, easeOutExpo);
+    const pStamp2 = seg(lt, 2.90, 3.45, easeOutExpo);
+    const pStamp3 = seg(lt, 3.60, 4.15, easeOutExpo);
+
+    // Three razor-sharp slanted comic panels spanning 1440x900
+    const pad = 26;
+    const gap = 18;
+    // Diagonal split lines: top x -> bottom x (slanted -12 degrees)
+    const cut1Top = 486, cut1Bot = 336;
+    const cut2Top = 1046, cut2Bot = 896;
+
+    const polyLeft = [
+      [pad, pad],
+      [cut1Top - gap * 0.5, pad],
+      [cut1Bot - gap * 0.5, VH - pad],
+      [pad, VH - pad]
+    ];
+    const polyMid = [
+      [cut1Top + gap * 0.5, pad],
+      [cut2Top - gap * 0.5, pad],
+      [cut2Bot - gap * 0.5, VH - pad],
+      [cut1Bot + gap * 0.5, VH - pad]
+    ];
+    const polyRight = [
+      [cut2Top + gap * 0.5, pad],
+      [VW - pad, pad],
+      [VW - pad, VH - pad],
+      [cut2Bot + gap * 0.5, VH - pad]
+    ];
+
+    // Deep Navy comic page gutter background
+    c.save();
+    c.fillStyle = C.NAVY;
+    c.fillRect(0, 0, VW, VH);
+    c.restore();
+
+    // Helper to draw a slanted panel with wipe reveal
+    function drawComicPanel(poly, reveal, slideDir, drawContent) {
+      if (reveal <= 0.001) return;
+      c.save();
+      // Reveal offset along slanted axis
+      const sx = slideDir[0] * (1 - reveal);
+      const sy = slideDir[1] * (1 - reveal);
+      c.translate(sx, sy);
+
+      // Paper base + crisp border
+      tracePoly(c, poly);
+      c.fillStyle = PAT.paper || C.PAPER;
+      c.fill();
+
+      c.save();
+      tracePoly(c, poly);
+      c.clip();
+      drawContent(c);
+      c.restore();
+
+      // Double-edge comic ink frame (outer paper hairline + inner thick navy stroke)
+      tracePoly(c, poly);
+      c.lineWidth = 6;
+      c.strokeStyle = C.NAVY;
+      c.stroke();
+      c.restore();
+    }
+
+    // === PANEL 1 (LEFT): YELLOW + PINK BEN-DAY WAVE + SHIBUYA CROSSING ===
+    drawComicPanel(polyLeft, p1, [0, -VH * 0.95], (ctx2) => {
+      // Base rich Yellow halftone wash
+      risoPlate(ctx2, 0, 0, C.YELLOW, 0.95, g => {
+        g.fillRect(0, 0, 560, VH);
+      });
+      // Sweeping graduated Pink Ben-Day halftone dots from top-left to bottom-right
+      drawBenDayGradientField(ctx2, 20, 20, 500, VH - 40, 20, 8.8, 1.4, Math.PI * 0.35, C.PINK, 0.90);
+
+      // Abstract Shibuya Zebra Crosswalk diagonal stripes in multiplied Teal & Navy
+      risoPlate(ctx2, -4, 4, C.TEAL, 0.85, g => {
+        for (let i = 0; i < 6; i++) {
+          g.beginPath();
+          g.moveTo(40, 560 + i * 54);
+          g.lineTo(390, 492 + i * 54);
+          g.lineTo(390, 520 + i * 54);
+          g.lineTo(40, 588 + i * 54);
+          g.closePath();
+          g.fill();
+        }
+      });
+
+      // Vertical Tokyo Print Masthead Banner inside left panel
+      ctx2.save();
+      ctx2.fillStyle = C.NAVY;
+      ctx2.fillRect(58, 66, 78, 412);
+      ctx2.fillStyle = C.PAPER;
+      ctx2.font = `900 44px ${FONT.CN_BOLD}`;
+      ctx2.textAlign = 'center';
+      ctx2.textBaseline = 'middle';
+      const vChars = ['渋', '谷', '歳', '末', '狂', '想'];
+      vChars.forEach((ch, idx) => {
+        ctx2.fillText(ch, 97, 108 + idx * 64);
+      });
+      ctx2.restore();
+
+      // Oversized comic number accent + razor-legible knockout spec strip
+      risoPlate(ctx2, 4, -4, C.NAVY, 0.94, g => {
+        g.font = `900 120px ${FONT.DISPLAY}`;
+        g.textAlign = 'left';
+        g.textBaseline = 'alphabetic';
+        g.fillText('01', 166, 204);
+      });
+      ctx2.save();
+      ctx2.fillStyle = C.NAVY;
+      ctx2.fillRect(166, 220, 214, 48);
+      ctx2.fillStyle = C.YELLOW;
+      ctx2.font = `700 12px ${FONT.MONO}`;
+      ctx2.textAlign = 'left';
+      ctx2.textBaseline = 'top';
+      ctx2.fillText('BEN-DAY 45° SCREEN', 178, 229);
+      ctx2.fillStyle = C.PAPER;
+      ctx2.fillText('FLUO-PINK × YELLOW', 178, 247);
+      ctx2.restore();
+
+      // Stamp 1 lock-in
+      if (pStamp1 > 0.01) {
+        ctx2.save();
+        ctx2.translate(230, 380);
+        ctx2.rotate(-0.14);
+        ctx2.scale(lerp(1.25, 1, pStamp1), lerp(1.25, 1, pStamp1));
+        ctx2.globalAlpha = pStamp1;
+        ctx2.fillStyle = C.PAPER;
+        ctx2.fillRect(-102, -24, 204, 48);
+        ctx2.strokeStyle = C.NAVY;
+        ctx2.lineWidth = 4;
+        ctx2.strokeRect(-102, -24, 204, 48);
+        ctx2.fillStyle = C.PINK;
+        ctx2.font = `900 20px ${FONT.DISPLAY}`;
+        ctx2.textAlign = 'center';
+        ctx2.textBaseline = 'middle';
+        ctx2.fillText('100% SOY INK', 0, 1);
+        ctx2.restore();
+      }
+    });
+
+    // === PANEL 2 (CENTER HERO): RADIAL SPEEDLINES + SLANTED 「SHIBUYA / 歳末狂想」 ===
+    drawComicPanel(polyMid, p2, [0, VH * 0.95], (ctx2) => {
+      const cx = 695, cy = 440;
+
+      // Subtle Teal halftone background field
+      risoPlate(ctx2, 0, 0, PAT.dotsTealS, 0.55, g => {
+        g.fillRect(300, 0, 800, VH);
+      });
+
+      // Dramatic crisp Manga Speedlines (集中線) radiating from center — pure sharp triangles, ZERO blur!
+      const rng = mulberry32(202702);
+      risoPlate(ctx2, -3, 2, C.TEAL, 0.82, g => {
+        for (let i = 0; i < 42; i++) {
+          const ang = (i / 42) * Math.PI * 2 + (rng() - 0.5) * 0.04;
+          const inner = 155 + rng() * 95;
+          const outer = 680;
+          const halfSpread = 0.014 + rng() * 0.022;
+          g.beginPath();
+          g.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+          g.lineTo(cx + Math.cos(ang - halfSpread) * outer, cy + Math.sin(ang - halfSpread) * outer);
+          g.lineTo(cx + Math.cos(ang + halfSpread) * outer, cy + Math.sin(ang + halfSpread) * outer);
+          g.closePath();
+          g.fill();
+        }
+      });
+
+      // Second offset layer of crisp Navy speedlines
+      risoPlate(ctx2, 2, -2, C.NAVY, 0.88, g => {
+        for (let i = 0; i < 24; i++) {
+          const ang = ((i + 0.5) / 24) * Math.PI * 2;
+          const inner = 210 + (i % 3) * 45;
+          const outer = 680;
+          const halfSpread = 0.011;
+          g.beginPath();
+          g.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+          g.lineTo(cx + Math.cos(ang - halfSpread) * outer, cy + Math.sin(ang - halfSpread) * outer);
+          g.lineTo(cx + Math.cos(ang + halfSpread) * outer, cy + Math.sin(ang + halfSpread) * outer);
+          g.closePath();
+          g.fill();
+        }
+      });
+
+      // Giant Starburst Comic Impact Shape behind the hero typography (Yellow × Pink multiply!)
+      const burstScale = lerp(0.55, 1.0, pTitle);
+      ctx2.save();
+      ctx2.translate(cx, cy);
+      ctx2.scale(burstScale, burstScale);
+      risoPlate(ctx2, -6, -5, C.YELLOW, 0.96, g => {
+        traceStarburst(g, 0, 0, 14, 275, 178, -0.18);
+        g.fill();
+      });
+      risoPlate(ctx2, 6, 5, C.PINK, 0.85, g => {
+        traceStarburst(g, 0, 0, 14, 248, 158, -0.11);
+        g.fill();
+      });
+      // Crisp radial Ben-Day dots orbiting the impact burst
+      drawRadialHalftone(ctx2, 0, 0, 195, 315, 5, 22, 6.2, 1.8, C.NAVY, 0.72);
+      ctx2.restore();
+
+      // Slanted High-Impact Pop Typography: 「SHIBUYA」 + 「歳末狂想」
+      if (pTitle > 0.01) {
+        ctx2.save();
+        ctx2.translate(cx, cy);
+        ctx2.rotate(-0.18);
+        const ts = lerp(1.32, 1.0, pTitle);
+        ctx2.scale(ts, ts);
+        ctx2.globalAlpha = pTitle;
+
+        // Thick cream knockout backing banner for razor legibility
+        ctx2.fillStyle = C.PAPER;
+        ctx2.fillRect(-265, -104, 530, 114);
+        ctx2.strokeStyle = C.NAVY;
+        ctx2.lineWidth = 6;
+        ctx2.strokeRect(-265, -104, 530, 114);
+
+        // Overprinted "SHIBUYA" (Teal + Pink + Navy key)
+        const drawShibuya = g => {
+          g.font = `900 88px ${FONT.COND}`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText('SHIBUYA', 0, -45);
+        };
+        risoPlate(ctx2, -5, -4, C.TEAL, 0.88, drawShibuya);
+        risoPlate(ctx2, 5, 3, C.PINK, 0.88, drawShibuya);
+        risoPlate(ctx2, 0, 0, C.NAVY, 0.92, drawShibuya);
+
+        // Lower slanted black-ink block for 「歳末狂想」
+        ctx2.fillStyle = C.NAVY;
+        ctx2.fillRect(-222, 24, 444, 92);
+        // Yellow & Pink overprint shadow edge
+        ctx2.fillStyle = C.YELLOW;
+        ctx2.font = `900 68px ${FONT.CN_BOLD}`;
+        ctx2.textAlign = 'center';
+        ctx2.textBaseline = 'middle';
+        ctx2.fillText('歳末狂想', -3, 71);
+        ctx2.fillStyle = C.PAPER;
+        ctx2.fillText('歳末狂想', 2, 68);
+        ctx2.restore();
+      }
+
+      // Stamp 2: Top corner comic caption tag
+      if (pStamp2 > 0.01) {
+        ctx2.save();
+        ctx2.globalAlpha = pStamp2;
+        ctx2.fillStyle = C.NAVY;
+        ctx2.fillRect(512, 54, 276, 36);
+        ctx2.fillStyle = C.YELLOW;
+        ctx2.font = `700 13px ${FONT.MONO}`;
+        ctx2.textAlign = 'left';
+        ctx2.textBaseline = 'middle';
+        ctx2.fillText('ISSUE #07 // OVERPRINT STORM', 526, 72);
+        ctx2.restore();
+      }
+    });
+
+    // === PANEL 3 (RIGHT): TEAL + NAVY BLOCK + YELLOW BEN-DAY HALFTONE COLUMNS ===
+    drawComicPanel(polyRight, p3, [0, -VH * 0.95], (ctx2) => {
+      // Rich Teal solid upper field
+      risoPlate(ctx2, 0, 0, C.TEAL, 0.94, g => {
+        g.fillRect(870, 0, 570, VH);
+      });
+      // Deep Navy geometric lower diagonal block
+      risoPlate(ctx2, 0, 0, C.NAVY, 0.86, g => {
+        g.beginPath();
+        g.moveTo(860, 490);
+        g.lineTo(VW, 360);
+        g.lineTo(VW, VH);
+        g.lineTo(860, VH);
+        g.closePath();
+        g.fill();
+      });
+
+      // Crisp Yellow graduated Ben-Day wave sweeping across the dark right panel (source-over for bright opaque screen ink pop on dark teal/navy!)
+      drawBenDayGradientField(ctx2, 910, 40, 500, 820, 22, 9.0, 1.5, -Math.PI * 0.32, C.YELLOW, 0.95, 'source-over');
+
+      // Pink diagonal halftone slash stripe
+      ctx2.save();
+      ctx2.fillStyle = C.PINK;
+      ctx2.beginPath();
+      ctx2.moveTo(960, 290);
+      ctx2.lineTo(VW, 195);
+      ctx2.lineTo(VW, 278);
+      ctx2.lineTo(942, 373);
+      ctx2.closePath();
+      ctx2.fill();
+      ctx2.restore();
+
+      // Rotated oversized print spec typography inside crisp Navy graphic plate (100% legible over dots!)
+      ctx2.save();
+      ctx2.translate(1254, 540);
+      ctx2.rotate(-Math.PI / 2);
+      ctx2.fillStyle = C.NAVY;
+      ctx2.fillRect(-138, -68, 276, 126);
+      ctx2.strokeStyle = C.YELLOW;
+      ctx2.lineWidth = 4;
+      ctx2.strokeRect(-138, -68, 276, 126);
+      ctx2.fillStyle = C.PAPER;
+      ctx2.font = `900 74px ${FONT.DISPLAY}`;
+      ctx2.textAlign = 'center';
+      ctx2.textBaseline = 'middle';
+      ctx2.fillText('2027', 0, -20);
+      ctx2.font = `700 16px ${FONT.MONO}`;
+      ctx2.fillStyle = C.YELLOW;
+      ctx2.fillText('HALFTONE // 65 LPI', 0, 32);
+      ctx2.restore();
+
+      // Stamp 3: Bottom right geometric print badge
+      if (pStamp3 > 0.01) {
+        ctx2.save();
+        ctx2.translate(1152, 764);
+        ctx2.scale(lerp(1.2, 1, pStamp3), lerp(1.2, 1, pStamp3));
+        ctx2.globalAlpha = pStamp3;
+        ctx2.fillStyle = C.PAPER;
+        ctx2.fillRect(-132, -34, 264, 68);
+        ctx2.strokeStyle = C.PINK;
+        ctx2.lineWidth = 4;
+        ctx2.strokeRect(-132, -34, 264, 68);
+        ctx2.fillStyle = C.NAVY;
+        ctx2.font = `900 22px ${FONT.CN_BOLD}`;
+        ctx2.textAlign = 'center';
+        ctx2.textBaseline = 'middle';
+        ctx2.fillText('东京版画狂潮', 0, -7);
+        ctx2.font = `700 11px ${FONT.MONO}`;
+        ctx2.fillText('PANEL 03 // OVERPRINT', 0, 17);
+        ctx2.restore();
+      }
+    });
+
+    // Outer white-paper registration ticks on the dark comic gutter frame
+    drawRegMark(c, 18, 18, 9, C.PAPER, 0.85);
+    drawRegMark(c, VW - 18, 18, 9, C.PAPER, 0.85);
+    drawRegMark(c, 18, VH - 18, 9, C.PAPER, 0.85);
+    drawRegMark(c, VW - 18, VH - 18, 9, C.PAPER, 0.85);
+
+    // Transition Out (13.3s - 14.0s): Dual Ink-Roller Diagonal Sweep
+    if (t > 13.3) {
+      const tr = seg(t, 13.3, 14.0, easeInOutQuart);
+      c.save();
+      const d = lerp(-360, VW + VH + 360, tr);
+      // Pink leading ink roller band
+      c.fillStyle = C.PINK;
+      c.beginPath();
+      c.moveTo(0, VH);
+      c.lineTo(d + 160, VH);
+      c.lineTo(0, VH - (d + 160));
+      c.closePath();
+      c.fill();
+      // Fresh paper trailing sheet
+      c.fillStyle = PAT.paper || C.PAPER;
+      c.beginPath();
+      c.moveTo(0, VH);
+      c.lineTo(d, VH);
+      c.lineTo(0, VH - d);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT III (14.0s - 21.0s): 《绝区零式街头海报拼贴 · SHIBUYA ZINE SPREAD》
+  // -------------------------------------------------------------------------
+  function drawAct3(c, t) {
+    const lt = t - 14.0; // 0..7s
+    const pGrid   = seg(lt, 0.0, 0.65, easeOutExpo);
+    const pStripe = seg(lt, 0.25, 1.05, easeOutExpo);
+    const pStar   = seg(lt, 0.60, 1.55, easeOutBackSubtle);
+    const pRight  = seg(lt, 0.85, 1.85, easeOutExpo);
+    const pBadges = seg(lt, 1.45, 2.40, easeOutExpo);
+    const pAccent = seg(lt, 2.20, 3.00, easeOutQuint);
+
+    // Center magazine fold line & editorial page numbers
+    c.save();
+    c.strokeStyle = C.NAVY;
+    c.globalAlpha = 0.22 * pGrid;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(VW / 2, 24);
+    c.lineTo(VW / 2, VH - 24);
+    c.stroke();
+    c.globalAlpha = 0.8 * pGrid;
+    c.fillStyle = C.NAVY;
+    c.font = `700 11px ${FONT.MONO}`;
+    c.textAlign = 'left';
+    c.fillText('P.014 // SHIBUYA PRINT ZINE — VOL.2027', 48, 38);
+    c.textAlign = 'right';
+    c.fillText('RISOGRAPH STREET COLLAGE // P.015', VW - 48, 38);
+    c.restore();
+
+    // === LEFT SPREAD: HIGH-CONTRAST BLACK-PINK HAZARD STRIPES + MASSIVE STARBURST ===
+    // 1. Angled High-Contrast Navy & Pink Diagonal Stripe Block (ZZZ / Hi-Fi Rush iconic visual!)
+    if (pStripe > 0.001) {
+      c.save();
+      const bx = 52, by = 68, bw = 616, bh = 228;
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.lineTo(bx + bw * pStripe, by);
+      c.lineTo(bx + bw * pStripe - 38, by + bh);
+      c.lineTo(bx, by + bh);
+      c.closePath();
+      c.save();
+      c.clip();
+      // Alternating crisp diagonal Navy & Fluo Pink street hazard stripes
+      c.fillStyle = C.NAVY;
+      c.fillRect(bx, by, bw, bh);
+      c.fillStyle = C.PINK;
+      for (let sx = -bh; sx < bw + bh; sx += 44) {
+        c.beginPath();
+        c.moveTo(bx + sx, by + bh);
+        c.lineTo(bx + sx + 22, by + bh);
+        c.lineTo(bx + sx + 22 + bh * 0.65, by);
+        c.lineTo(bx + sx + bh * 0.65, by);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+      // Re-trace the exact outer trapezoid before stroking (Canvas restore() preserves clip, not path!)
+      c.beginPath();
+      c.moveTo(bx, by);
+      c.lineTo(bx + bw * pStripe, by);
+      c.lineTo(bx + bw * pStripe - 38, by + bh);
+      c.lineTo(bx, by + bh);
+      c.closePath();
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 4;
+      c.stroke();
+
+      // Knockout editorial tape label across the stripes
+      c.fillStyle = C.PAPER;
+      c.fillRect(bx + 24, by + 154, 412 * pStripe, 48);
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 3;
+      c.strokeRect(bx + 24, by + 154, 412 * pStripe, 48);
+      if (pStripe > 0.5) {
+        c.fillStyle = C.NAVY;
+        c.font = `900 26px ${FONT.COND}`;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillText('CAUTION // HIGH-VOLTAGE PRINT', bx + 40, by + 179);
+      }
+      c.restore();
+    }
+
+    // 2. Massive 18-Point Starburst Polygon (Yellow × Pink multiply -> vivid vermilion!)
+    if (pStar > 0.001) {
+      const scx = 342, scy = 534;
+      c.save();
+      c.translate(scx, scy);
+      c.scale(pStar, pStar);
+
+      // Teal Ben-Day halftone square behind the starburst
+      risoPlate(c, -182, -172, PAT.dotsTealL, 0.85, g => {
+        g.fillRect(0, 0, 364, 344);
+      });
+
+      // Yellow outer starburst plate
+      risoPlate(c, -7, -5, C.YELLOW, 0.96, g => {
+        traceStarburst(g, 0, 0, 18, 218, 146, 0.12);
+        g.fill();
+      });
+      // Pink overprint starburst plate (creates flaming orange inner core!)
+      risoPlate(c, 6, 4, C.PINK, 0.88, g => {
+        traceStarburst(g, 0, 0, 18, 198, 128, 0.21);
+        g.fill();
+      });
+
+      // Crisp Midnight Navy inner octagon emblem
+      c.fillStyle = C.NAVY;
+      traceStarburst(c, 0, 0, 8, 112, 112, Math.PI / 8);
+      c.fill();
+      c.strokeStyle = C.PAPER;
+      c.lineWidth = 5;
+      c.stroke();
+
+      // Bold graphic core numeral "27"
+      c.fillStyle = C.YELLOW;
+      c.font = `900 104px ${FONT.DISPLAY}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('27', 0, -6);
+      c.fillStyle = C.PAPER;
+      c.font = `700 12px ${FONT.MONO}`;
+      c.fillText('NEW ERA // TOKYO', 0, 56);
+      c.restore();
+    }
+
+    // 3. Bottom-Left Barcode & Print Press Spec Box (crisp vector barcode, zero rounded SaaS look!)
+    if (pBadges > 0.01) {
+      c.save();
+      c.globalAlpha = pBadges;
+      const x = 52, y = 786;
+      c.fillStyle = C.NAVY;
+      const bars = [4,2,6,2,2,4,8,2,4,2,2,6,4,2,2,8,2,4,6,2,4,2,6,2,2,4];
+      let bx = x;
+      for (let i = 0; i < bars.length; i++) {
+        if (i % 2 === 0) c.fillRect(bx, y, bars[i], 54);
+        bx += bars[i] + 2;
+      }
+      c.font = `700 12px ${FONT.MONO}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'top';
+      c.fillText('ISSN 2027-07-RISO', x + 178, y + 4);
+      c.fillText('SIDE-A // SHIBUYA', x + 178, y + 22);
+      c.fillText('PRINT RUN: 2027 ED.', x + 178, y + 40);
+      c.restore();
+    }
+
+    // === RIGHT SPREAD: OBLIQUE STREET TYPOGRAPHY + GEOMETRIC BADGES ===
+    if (pRight > 0.001) {
+      c.save();
+      const rxOff = lerp(260, 0, pRight);
+      c.translate(rxOff, 0);
+
+      // Bold Teal geometric backdrop polygon
+      risoPlate(c, 0, 0, C.TEAL, 0.90, g => {
+        g.beginPath();
+        g.moveTo(760, 74);
+        g.lineTo(1388, 74);
+        g.lineTo(1388, 376);
+        g.lineTo(724, 434);
+        g.closePath();
+        g.fill();
+      });
+
+      // Diagonal Yellow Ben-Day dot wedge intersecting Teal (creates lush emerald!)
+      risoPlate(c, 0, 0, C.YELLOW, 0.88, g => {
+        g.save();
+        g.beginPath();
+        g.moveTo(1060, 74);
+        g.lineTo(1388, 74);
+        g.lineTo(1388, 376);
+        g.lineTo(940, 412);
+        g.closePath();
+        g.clip();
+        g.fillStyle = PAT.dotsYellowL;
+        g.fillRect(920, 60, 480, 380);
+        g.restore();
+      });
+
+      // Tilted Monumental Street Headline: 「OVERPRINT」 / 「街头宣言」
+      c.save();
+      c.translate(1064, 244);
+      c.rotate(-0.085);
+
+      // Knockout bold paper box
+      c.fillStyle = C.PAPER;
+      c.fillRect(-300, -96, 600, 128);
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 6;
+      c.strokeRect(-300, -96, 600, 128);
+
+      const drawOverprintWord = g => {
+        g.font = `900 84px ${FONT.COND}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('OVERPRINT', 0, -32);
+      };
+      risoPlate(c, -5, -4, C.PINK, 0.90, drawOverprintWord);
+      risoPlate(c, 5, 3, C.TEAL, 0.86, drawOverprintWord);
+      risoPlate(c, 0, 0, C.NAVY, 0.95, drawOverprintWord);
+
+      // Slanted Navy tag below
+      c.fillStyle = C.NAVY;
+      c.fillRect(-260, 48, 520, 62);
+      c.fillStyle = C.YELLOW;
+      c.font = `900 38px ${FONT.CN_BOLD}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('街头宣言 · 涩谷特刊', 0, 79);
+      c.restore();
+      c.restore();
+    }
+
+    // Geometric Street Badges (Serrated Postage Seal + Cassette Disc + Angled Tape Strip)
+    if (pBadges > 0.001) {
+      // Badge A: Serrated Riso Ink Seal (Teal × Pink overprint)
+      c.save();
+      c.translate(874, 594);
+      c.scale(pBadges, pBadges);
+      c.rotate(-0.14);
+      risoPlate(c, -4, -3, C.PINK, 0.88, g => {
+        traceStampSeal(g, 0, 0, 24, 118, 104, 0);
+        g.fill();
+      });
+      risoPlate(c, 4, 3, C.TEAL, 0.82, g => {
+        traceStampSeal(g, 0, 0, 24, 112, 98, 0.08);
+        g.fill();
+      });
+      c.fillStyle = C.PAPER;
+      c.beginPath();
+      c.arc(0, 0, 82, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 3;
+      c.stroke();
+      c.fillStyle = C.NAVY;
+      c.font = `900 22px ${FONT.DISPLAY}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('RISO', 0, -20);
+      c.fillText('PRESS', 0, 5);
+      c.font = `700 12px ${FONT.MONO}`;
+      c.fillText('SOY INK · 07', 0, 32);
+      c.restore();
+
+      // Badge B: Geometric Vinyl/CD-Quarter Emblem (Right)
+      c.save();
+      c.translate(1214, 594);
+      c.scale(pBadges, pBadges);
+      // Four distinct riso quarters
+      const quarters = [
+        { a0: 0, a1: Math.PI * 0.5, col: C.YELLOW, r: 122 },
+        { a0: Math.PI * 0.5, a1: Math.PI, col: C.PINK, r: 116 },
+        { a0: Math.PI, a1: Math.PI * 1.5, col: C.TEAL, r: 126 },
+        { a0: Math.PI * 1.5, a1: Math.PI * 2, col: C.NAVY, r: 112 }
+      ];
+      for (const q of quarters) {
+        risoPlate(c, 0, 0, q.col, 0.9, g => {
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.arc(0, 0, q.r, q.a0, q.a1);
+          g.closePath();
+          g.fill();
+        });
+      }
+      // Crisp concentric vinyl grooves
+      c.strokeStyle = C.PAPER;
+      c.lineWidth = 2.5;
+      for (const rr of [46, 68, 90]) {
+        c.beginPath();
+        c.arc(0, 0, rr, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.fillStyle = C.PAPER;
+      c.beginPath();
+      c.arc(0, 0, 26, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 4;
+      c.stroke();
+      c.fillStyle = C.NAVY;
+      c.beginPath();
+      c.arc(0, 0, 8, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+
+    // Slanted Bottom-Right Street Tape Banner
+    if (pAccent > 0.001) {
+      c.save();
+      c.translate(1058, 792);
+      c.rotate(-0.032);
+      const bw = 636 * pAccent;
+      // Yellow misregistered drop plate
+      risoPlate(c, 6, 6, C.YELLOW, 0.95, g => {
+        g.fillRect(-318, -28, bw, 56);
+      });
+      // Solid Navy street tape
+      c.fillStyle = C.NAVY;
+      c.fillRect(-318, -28, bw, 56);
+      if (pAccent > 0.45) {
+        c.fillStyle = C.PAPER;
+        c.font = `900 20px ${FONT.MONO}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('ZERO BLUR · PURE INK · 2027 SHIBUYA CRAFT', 0, 1);
+      }
+      c.restore();
+    }
+
+    // Transition Out (20.35s - 21.0s): 4-Color Squeegee Pull Clearing to Virgin Print Paper
+    if (t > 20.35) {
+      const tr = seg(t, 20.35, 21.0, easeInOutQuart);
+      const yPos = lerp(-140, VH + 140, tr);
+      c.save();
+      // Fresh paper revealed behind squeegee
+      c.fillStyle = PAT.paper || C.PAPER;
+      c.fillRect(0, 0, VW, Math.max(0, yPos));
+      // 4-color ink squeegee edge bar
+      const cols = [C.YELLOW, C.PINK, C.TEAL, C.NAVY];
+      cols.forEach((col, i) => {
+        c.fillStyle = col;
+        c.fillRect(0, yPos + i * 16, VW, 16);
+      });
+      c.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT IV (21.0s - 28.0s): 《四色套印烟花版画 · 4-PLATE RISO FIREWORK PRINT》
+  // -------------------------------------------------------------------------
+  function drawAct4(c, t) {
+    const lt = t - 21.0; // 0..7s
+
+    // 4 Sequential Master Print Passes — ALL 4 locked cleanly before t=25.0s (lt=4.0s)!
+    const pBed   = seg(lt, 0.00, 0.45, easeOutExpo);
+    const pPass1 = seg(lt, 0.25, 1.15, easeOutExpo); // Yellow discs & golden arcs (21.25-22.15)
+    const pPass2 = seg(lt, 1.15, 2.05, easeOutExpo); // Pink rings & peony petals  (22.15-23.05)
+    const pPass3 = seg(lt, 2.05, 2.95, easeOutExpo); // Teal rays & skyline        (23.05-23.95)
+    const pPass4 = seg(lt, 2.95, 3.85, easeOutQuint);// Navy key outlines & title  (23.95-24.85)
+
+    const fx = 720, fy = 414; // Hero giant firework center (100% framed cleanly inside border!)
+    const lx = 248, ly = 326; // Left companion firework
+    const rx = 1192, ry = 312; // Right companion firework
+
+    // Fine-art print deckle border & outer press registration frame (clear above bottom HUD)
+    c.save();
+    c.globalAlpha = pBed;
+    c.strokeStyle = C.NAVY;
+    c.lineWidth = 1.6;
+    c.strokeRect(58, 38, VW - 116, VH - 102);
+    // Top pass progress indicators (live printmaker status strip!)
+    const passes = [
+      { label: 'PASS 01 · YELLOW', col: C.YELLOW, p: pPass1, x: 90 },
+      { label: 'PASS 02 · PINK',   col: C.PINK,   p: pPass2, x: 344 },
+      { label: 'PASS 03 · TEAL',   col: C.TEAL,   p: pPass3, x: 598 },
+      { label: 'PASS 04 · NAVY',   col: C.NAVY,   p: pPass4, x: 852 }
+    ];
+    for (const ps of passes) {
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = ps.col;
+      c.globalAlpha = ps.p > 0.02 ? 0.92 : 0.16;
+      c.fillRect(ps.x, 54, 18, 18);
+      c.fillStyle = C.NAVY;
+      c.globalAlpha = ps.p > 0.02 ? 0.92 : 0.35;
+      c.font = `700 12px ${FONT.MONO}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText(ps.label, ps.x + 26, 63);
+      c.restore();
+    }
+    c.fillStyle = C.NAVY;
+    c.font = `700 12px ${FONT.MONO}`;
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    c.fillText('GALLERY PRINT // HANABI 2027', VW - 90, 63);
+    c.restore();
+
+    // === PASS 1: SUNFLOWER YELLOW (#ffd166) — Golden Core Disks & Willow Sunburst ===
+    if (pPass1 > 0.001) {
+      risoPlate(c, -4, -3, C.YELLOW, 0.96, g => {
+        // Hero central golden disk + concentric halftone halo
+        const r1 = 132 * pPass1;
+        g.beginPath();
+        g.arc(fx, fy, r1, 0, Math.PI * 2);
+        g.fill();
+
+        // Outer golden ring of 24 crisp petal ovals
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2;
+          const dist = lerp(80, 228, pPass1);
+          g.save();
+          g.translate(fx + Math.cos(a) * dist, fy + Math.sin(a) * dist);
+          g.rotate(a);
+          g.beginPath();
+          g.ellipse(0, 0, 38 * pPass1, 11 * pPass1, 0, 0, Math.PI * 2);
+          g.fill();
+          g.restore();
+        }
+
+        // Radial Ben-Day yellow firework dust ring
+        if (pPass1 > 0.25) {
+          drawRadialHalftone(g, fx, fy, 148 * pPass1, 294 * pPass1, 5, 30, 7.2 * pPass1, 2.2 * pPass1, C.YELLOW, 0.92, 'source-over');
+        }
+
+        // Companion yellow suns left & right
+        g.beginPath();
+        g.arc(lx, ly, 68 * pPass1, 0, Math.PI * 2);
+        g.fill();
+        g.beginPath();
+        g.arc(rx, ry, 76 * pPass1, 0, Math.PI * 2);
+        g.fill();
+
+        // Golden river reflection band at bottom of print
+        g.fillRect(88, 720, (VW - 176) * pPass1, 32);
+      });
+    }
+
+    // === PASS 2: FLUO PINK (#ff2a6d) — Overprinted Peony Rings & Diamond Spark Petals ===
+    if (pPass2 > 0.001) {
+      risoPlate(c, +4, -3, C.PINK, 0.88, g => {
+        // Bold concentric firework rings (creates flaming vermilion over Yellow!)
+        g.lineWidth = 20 * pPass2;
+        g.beginPath();
+        g.arc(fx, fy, 172 * pPass2, 0, Math.PI * 2);
+        g.stroke();
+
+        g.lineWidth = 9 * pPass2;
+        g.beginPath();
+        g.arc(fx, fy, 84 * pPass2, 0, Math.PI * 2);
+        g.stroke();
+
+        // 16 Large Peony Diamond Petals radiating outward (flaming orange inside Yellow, pure Fluo Pink outside!)
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2 + Math.PI / 16;
+          const rIn = 96 * pPass2;
+          const rMid = 196 * pPass2;
+          const rOut = 278 * pPass2;
+          const spread = 0.095;
+          g.beginPath();
+          g.moveTo(fx + Math.cos(a) * rIn, fy + Math.sin(a) * rIn);
+          g.lineTo(fx + Math.cos(a - spread) * rMid, fy + Math.sin(a - spread) * rMid);
+          g.lineTo(fx + Math.cos(a) * rOut, fy + Math.sin(a) * rOut);
+          g.lineTo(fx + Math.cos(a + spread) * rMid, fy + Math.sin(a + spread) * rMid);
+          g.closePath();
+          g.fill();
+        }
+
+        // Companion Pink peony rings left & right
+        g.lineWidth = 11 * pPass2;
+        g.beginPath();
+        g.arc(lx, ly, 98 * pPass2, 0, Math.PI * 2);
+        g.stroke();
+        traceStarburst(g, lx, ly, 12, 84 * pPass2, 38 * pPass2, 0.2);
+        g.fill();
+
+        g.lineWidth = 12 * pPass2;
+        g.beginPath();
+        g.arc(rx, ry, 108 * pPass2, 0, Math.PI * 2);
+        g.stroke();
+        traceStarburst(g, rx, ry, 10, 88 * pPass2, 42 * pPass2, -0.15);
+        g.fill();
+      });
+    }
+
+    // === PASS 3: PEACOCK TEAL (#00a896) — Radiating Crisp Rays + Geometric Tokyo Skyline ===
+    if (pPass3 > 0.001) {
+      risoPlate(c, -4, +4, C.TEAL, 0.84, g => {
+        // 32 Razor-sharp Teal firework rays (stay 100% cleanly inside top & bottom gallery borders!)
+        for (let i = 0; i < 32; i++) {
+          const a = (i / 32) * Math.PI * 2;
+          const inner = (i % 2 === 0 ? 54 : 122) * pPass3;
+          const outer = (i % 2 === 0 ? 304 : 254) * pPass3;
+          const wAng = i % 2 === 0 ? 0.017 : 0.012;
+          g.beginPath();
+          g.moveTo(fx + Math.cos(a - wAng * 0.4) * inner, fy + Math.sin(a - wAng * 0.4) * inner);
+          g.lineTo(fx + Math.cos(a - wAng) * outer, fy + Math.sin(a - wAng) * outer);
+          g.lineTo(fx + Math.cos(a + wAng) * outer, fy + Math.sin(a + wAng) * outer);
+          g.lineTo(fx + Math.cos(a + wAng * 0.4) * inner, fy + Math.sin(a + wAng * 0.4) * inner);
+          g.closePath();
+          g.fill();
+
+          // Crisp outer dot caps at ray tips
+          if (i % 2 === 0) {
+            g.beginPath();
+            g.arc(fx + Math.cos(a) * (outer + 15 * pPass3), fy + Math.sin(a) * (outer + 15 * pPass3), 6.2 * pPass3, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+
+        // Companion Teal star bursts left & right
+        for (const [cx2, cy2, rr] of [[lx, ly, 134], [rx, ry, 144]]) {
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            g.lineWidth = 3.8;
+            g.beginPath();
+            g.moveTo(cx2 + Math.cos(a) * 32 * pPass3, cy2 + Math.sin(a) * 32 * pPass3);
+            g.lineTo(cx2 + Math.cos(a) * rr * pPass3, cy2 + Math.sin(a) * rr * pPass3);
+            g.stroke();
+          }
+        }
+
+        // Stylized Graphic Woodblock Tokyo Bay Skyline along bottom (creates crisp emerald water line over Yellow!)
+        const skyY = 730;
+        const bldgs = [
+          [88, 66, 74], [164, 52, 108], [224, 86, 54], [318, 44, 124], [372, 92, 60],
+          [476, 60, 82], [548, 38, 102], [860, 44, 90], [916, 76, 58], [1002, 48, 118],
+          [1060, 92, 70], [1162, 54, 134], [1226, 74, 78], [1308, 44, 96]
+        ];
+        for (const [bx, bw, bh] of bldgs) {
+          const h = bh * pPass3;
+          g.fillRect(bx, skyY - h, bw, h);
+        }
+        // Geometric Tokyo Tower silhouette at x=440
+        g.beginPath();
+        g.moveTo(432, skyY);
+        g.lineTo(446, skyY - 186 * pPass3);
+        g.lineTo(460, skyY);
+        g.closePath();
+        g.fill();
+        // Horizontal water reflection lines
+        for (let k = 0; k < 4; k++) {
+          g.fillRect(88, 738 + k * 9, (VW - 176) * pPass3, 3.8);
+        }
+      });
+    }
+
+    // === PASS 4: MIDNIGHT NAVY KEY PLATE (#171c36) — Woodblock Outlines & Print Title ===
+    if (pPass4 > 0.001) {
+      risoPlate(c, 0, 0, C.NAVY, 0.94 * pPass4, g => {
+        // Master crisp compass key-lines & double-ring registration halo around giant firework
+        g.lineWidth = 2.4;
+        g.beginPath();
+        g.arc(fx, fy, 228, 0, Math.PI * 2);
+        g.stroke();
+
+        g.setLineDash([11, 9]);
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(fx, fy, 294, 0, Math.PI * 2);
+        g.stroke();
+        g.setLineDash([]);
+
+        // 8 Razor-sharp primary compass needles locking the center of the firework
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          g.beginPath();
+          g.moveTo(fx + Math.cos(a) * 56, fy + Math.sin(a) * 56);
+          g.lineTo(fx + Math.cos(a - 0.03) * 124, fy + Math.sin(a - 0.03) * 124);
+          g.lineTo(fx + Math.cos(a) * 246, fy + Math.sin(a) * 246);
+          g.lineTo(fx + Math.cos(a + 0.03) * 124, fy + Math.sin(a + 0.03) * 124);
+          g.closePath();
+          g.fill();
+        }
+
+        // Crisp paper-core medallion at center bearing "2027"
+        g.save();
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = C.PAPER;
+        g.beginPath();
+        g.arc(fx, fy, 64, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = C.NAVY;
+        g.lineWidth = 5;
+        g.stroke();
+        g.fillStyle = C.NAVY;
+        g.font = `900 40px ${FONT.DISPLAY}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('2027', fx, fy + 2);
+        g.restore();
+
+        // Companion center circles
+        for (const [cx2, cy2] of [[lx, ly], [rx, ry]]) {
+          g.lineWidth = 2.2;
+          g.beginPath();
+          g.arc(cx2, cy2, 120, 0, Math.PI * 2);
+          g.stroke();
+        }
+
+        // Gallery Print Colophon Line at bottom margin (clean art-exhibition typography)
+        g.font = `900 28px ${FONT.CN_BOLD}`;
+        g.textAlign = 'left';
+        g.textBaseline = 'alphabetic';
+        g.fillText('四色套印 · 二〇二七礼花版画', 90, 814);
+
+        g.font = `700 13px ${FONT.MONO}`;
+        g.textAlign = 'right';
+        g.fillText('PLATE IV // 4-DRUM SILKSCREEN HANABI · Y + P + T + K', VW - 90, 812);
+      });
+    }
+
+    // Registration crosshairs at 4 corners of the gallery print sheet (clear above bottom HUD)
+    drawRegMark(c, 34, 30, 12, C.NAVY, pBed * 0.85);
+    drawRegMark(c, VW - 34, 30, 12, C.NAVY, pBed * 0.85);
+    drawRegMark(c, 34, VH - 52, 12, C.NAVY, pBed * 0.85);
+    drawRegMark(c, VW - 34, VH - 52, 12, C.NAVY, pBed * 0.85);
+
+    // Transition Out (27.35s - 28.0s): Thick Spider-Verse Navy Polygonal Shutter Cut
+    if (t > 27.35) {
+      const tr = seg(t, 27.35, 28.0, easeInOutQuart);
+      c.save();
+      c.fillStyle = C.NAVY;
+      const w = lerp(0, VW * 0.62, tr);
+      const h = lerp(0, VH * 0.62, tr);
+      c.fillRect(0, 0, VW, h);
+      c.fillRect(0, VH - h, VW, h);
+      c.fillRect(0, 0, w, VH);
+      c.fillRect(VW - w, 0, w, VH);
+      c.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT V (28.0s - 35.0s): 《纵横宇宙斜格蒙太奇 · SPIDER-VERSE POLYGONAL MONTAGE》
+  // -------------------------------------------------------------------------
+  function drawAct5(c, t) {
+    const lt = t - 28.0; // 0..7s
+
+    // 4 Staggered Polygonal Panel Unfolds (All 4 fully locked by lt=3.2s -> t=31.2s!)
+    const p1 = seg(lt, 0.10, 1.05, easeOutExpo); // Stars
+    const p2 = seg(lt, 0.80, 1.75, easeOutExpo); // Champagne
+    const p3 = seg(lt, 1.50, 2.45, easeOutExpo); // Midnight Clock
+    const p4 = seg(lt, 2.20, 3.15, easeOutExpo); // First Dawn
+    const pHub = seg(lt, 2.95, 3.65, easeOutBackSubtle); // Center nexus badge
+
+    // Crisp midnight-navy comic page gutter background
+    c.save();
+    c.fillStyle = C.NAVY;
+    c.fillRect(0, 0, VW, VH);
+    c.restore();
+
+    // 4 Dynamic Irregular Spider-Verse Polygons (sweeping asymmetrical nexus at (748, 444))
+    const m = 24;
+    const g = 10; // half gutter width
+    // Top split: x=806, Bottom split: x=626, Left split: y=482, Right split: y=396
+    // Nexus intersection approx (720, 439)
+    const polyTL = [
+      [m, m],
+      [804 - g, m],
+      [718 - g, 434 - g],
+      [m, 488 - g]
+    ];
+    const polyTR = [
+      [804 + g, m],
+      [VW - m, m],
+      [VW - m, 386 - g],
+      [718 + g, 434 - g]
+    ];
+    const polyBL = [
+      [m, 488 + g],
+      [718 - g, 434 + g],
+      [626 - g, VH - m],
+      [m, VH - m]
+    ];
+    const polyBR = [
+      [718 + g, 434 + g],
+      [VW - m, 386 + g],
+      [VW - m, VH - m],
+      [626 + g, VH - m]
+    ];
+
+    // Helper: Animated Polygon Card Fold-Open (crisp geometric hinge scale inside clip)
+    function drawPolyPanel(poly, reveal, bgFill, pivot, drawArt) {
+      if (reveal <= 0.001) return;
+      c.save();
+      c.translate(pivot[0], pivot[1]);
+      const scX = lerp(0.18, 1.0, reveal);
+      const scY = lerp(0.86, 1.0, reveal);
+      c.scale(scX, scY);
+      c.translate(-pivot[0], -pivot[1]);
+
+      tracePoly(c, poly);
+      c.fillStyle = bgFill;
+      c.fill();
+
+      c.save();
+      tracePoly(c, poly);
+      c.clip();
+      drawArt(c, reveal);
+      c.restore();
+
+      // Double-line Spider-Verse comic frame (crisp paper outer highlight + dark navy border)
+      tracePoly(c, poly);
+      c.lineWidth = 4;
+      c.strokeStyle = C.PAPER;
+      c.stroke();
+      c.restore();
+    }
+
+    // === PANEL 1 (UPPER-LEFT): 「星辰 · CONSTELLATION」 — DUOTONE: NAVY + SUNFLOWER YELLOW ===
+    drawPolyPanel(polyTL, p1, C.NAVY, [380, 240], (ctx2, rev) => {
+      // Subtle yellow halftone night-sky gradient
+      drawBenDayGradientField(ctx2, 20, 20, 790, 480, 24, 5.2, 0.8, Math.PI * 0.72, C.YELLOW, 0.28, 'source-over');
+
+      // Large crisp Yellow crescent moon (geometric Boolean circle cut!)
+      ctx2.save();
+      ctx2.fillStyle = C.YELLOW;
+      ctx2.beginPath();
+      ctx2.arc(204, 214, 96, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.fillStyle = C.NAVY;
+      ctx2.beginPath();
+      ctx2.arc(246, 186, 84, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.restore();
+
+      // Constellation star map (strictly geometric 4-point & 8-point stars + crisp vector lines)
+      const stars = [
+        [366, 126, 26], [486, 198, 42], [612, 134, 22],
+        [548, 316, 30], [386, 326, 20], [268, 370, 18]
+      ];
+      ctx2.save();
+      ctx2.strokeStyle = C.YELLOW;
+      ctx2.lineWidth = 2.2;
+      ctx2.setLineDash([6, 6]);
+      ctx2.beginPath();
+      stars.forEach(([sx, sy], idx) => {
+        if (idx === 0) ctx2.moveTo(sx, sy);
+        else ctx2.lineTo(sx, sy);
+      });
+      ctx2.stroke();
+      ctx2.setLineDash([]);
+
+      // Draw crisp geometric stars (smooth subtle pulse on reveal, rock-solid hold!)
+      for (let i = 0; i < stars.length; i++) {
+        const [sx, sy, sr] = stars[i];
+        ctx2.fillStyle = i % 2 === 0 ? C.YELLOW : C.PAPER;
+        traceStarburst(ctx2, sx, sy, 4, sr, sr * 0.24, 0);
+        ctx2.fill();
+        ctx2.strokeStyle = C.YELLOW;
+        ctx2.lineWidth = 1.6;
+        ctx2.beginPath();
+        ctx2.arc(sx, sy, sr * 1.15, 0, Math.PI * 2);
+        ctx2.stroke();
+      }
+      ctx2.restore();
+
+      // Comic Caption Box
+      ctx2.fillStyle = C.YELLOW;
+      ctx2.fillRect(48, 48, 256, 40);
+      ctx2.fillStyle = C.NAVY;
+      ctx2.font = `900 18px ${FONT.MONO}`;
+      ctx2.textAlign = 'left';
+      ctx2.textBaseline = 'middle';
+      ctx2.fillText('01 // STARLIGHT · 星辰', 62, 69);
+    });
+
+    // === PANEL 2 (UPPER-RIGHT): 「酒杯 · TOAST」 — DUOTONE: FLUO PINK + SUNFLOWER YELLOW ===
+    drawPolyPanel(polyTR, p2, PAT.paper || C.PAPER, [1080, 220], (ctx2) => {
+      // Bold Yellow Ben-Day halftone backdrop
+      drawBenDayGradientField(ctx2, 710, 20, 720, 420, 20, 7.2, 1.8, Math.PI * 0.25, C.YELLOW, 0.92);
+
+      // Two Bold Bauhaus / Riso Clinking Champagne Flutes (Pink + Yellow multiply -> juicy orange overlap!)
+      const drawFlute = (g, cx, cy, angle, col) => {
+        risoPlate(g, 0, 0, col, 0.90, k => {
+          k.save();
+          k.translate(cx, cy);
+          k.rotate(angle);
+          // Flute bowl trapezoid
+          k.beginPath();
+          k.moveTo(-42, -138);
+          k.lineTo(42, -138);
+          k.lineTo(24, 10);
+          k.lineTo(-24, 10);
+          k.closePath();
+          k.fill();
+          // Stem & base
+          k.fillRect(-5, 10, 10, 128);
+          k.fillRect(-46, 134, 92, 12);
+          k.restore();
+        });
+      };
+
+      const clinkEase = seg(lt, 1.35, 2.35, easeOutBackSubtle);
+      const tilt = lerp(0.32, 0.19, clinkEase);
+      drawFlute(ctx2, 994, 240, tilt, C.PINK);
+      drawFlute(ctx2, 1140, 236, -tilt, C.YELLOW);
+      // Overprint pink champagne liquid inside right flute (creates fiery vermilion!)
+      risoPlate(ctx2, 0, 0, C.PINK, 0.85, k => {
+        k.save();
+        k.translate(1140, 236);
+        k.rotate(-tilt);
+        k.beginPath();
+        k.moveTo(-34, -96);
+        k.lineTo(34, -96);
+        k.lineTo(22, 6);
+        k.lineTo(-22, 6);
+        k.closePath();
+        k.fill();
+        k.restore();
+      });
+
+      // Crisp starburst "CLINK" impact at meeting rims + deterministic crisp rising bubbles
+      const clx = 1068, cly = 106;
+      risoPlate(ctx2, 0, 0, C.PINK, 0.94, k => {
+        traceStarburst(k, clx, cly, 8, 52 * clinkEase, 16 * clinkEase, 0.25);
+        k.fill();
+      });
+      const bubbles = [
+        [1028, 76, 11], [1106, 66, 9], [1068, 48, 7],
+        [960, 120, 8], [1174, 104, 12], [1226, 152, 7]
+      ];
+      for (const [bx, by, br] of bubbles) {
+        const rise = lerp(18, 0, clinkEase);
+        ctx2.save();
+        ctx2.fillStyle = C.PAPER;
+        ctx2.strokeStyle = C.PINK;
+        ctx2.lineWidth = 3.5;
+        ctx2.beginPath();
+        ctx2.arc(bx, by + rise, br, 0, Math.PI * 2);
+        ctx2.fill();
+        ctx2.stroke();
+        ctx2.restore();
+      }
+
+      // Caption Tag top-right
+      ctx2.fillStyle = C.PINK;
+      ctx2.fillRect(1134, 48, 256, 40);
+      ctx2.fillStyle = C.PAPER;
+      ctx2.font = `900 18px ${FONT.MONO}`;
+      ctx2.textAlign = 'center';
+      ctx2.textBaseline = 'middle';
+      ctx2.fillText('02 // CHEERS · 举杯', 1262, 69);
+    });
+
+    // === PANEL 3 (LOWER-LEFT): 「午夜时钟 · MIDNIGHT」 — DUOTONE: PEACOCK TEAL + NAVY ===
+    drawPolyPanel(polyBL, p3, PAT.paper || C.PAPER, [340, 680], (ctx2) => {
+      const cx = 344, cy = 678, cr = 186;
+      // Teal halftone lower-left sky sweep
+      drawBenDayGradientField(ctx2, 20, 440, 700, 450, 18, 6.2, 1.5, -Math.PI * 0.25, C.TEAL, 0.85);
+
+      // Dramatic oversized mid-century graphic clock dial
+      risoPlate(ctx2, -5, 4, C.TEAL, 0.90, g => {
+        g.beginPath();
+        g.arc(cx, cy, cr, 0, Math.PI * 2);
+        g.fill();
+      });
+      // Clean paper face + heavy Midnight Navy bezel
+      ctx2.fillStyle = C.PAPER;
+      ctx2.beginPath();
+      ctx2.arc(cx, cy, cr - 22, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.strokeStyle = C.NAVY;
+      ctx2.lineWidth = 8;
+      ctx2.stroke();
+
+      // Teal quarter-pie sweep highlighting the final seconds to midnight!
+      risoPlate(ctx2, 0, 0, C.TEAL, 0.52, g => {
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.arc(cx, cy, cr - 26, -Math.PI * 0.72, -Math.PI * 0.5);
+        g.closePath();
+        g.fill();
+      });
+
+      // 12 Crisp architectural hour ticks + clean "XII" positioned cleanly ABOVE minute hand tip!
+      ctx2.save();
+      ctx2.strokeStyle = C.NAVY;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+        const major = i % 3 === 0;
+        ctx2.lineWidth = major ? 7 : 3;
+        const rIn = major ? (i === 0 ? cr - 38 : cr - 54) : cr - 42;
+        ctx2.beginPath();
+        ctx2.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+        ctx2.lineTo(cx + Math.cos(a) * (cr - 26), cy + Math.sin(a) * (cr - 26));
+        ctx2.stroke();
+      }
+      ctx2.fillStyle = C.NAVY;
+      ctx2.font = `900 26px ${FONT.DISPLAY}`;
+      ctx2.textAlign = 'center';
+      ctx2.textBaseline = 'middle';
+      ctx2.fillText('12', cx, cy - 134);
+      ctx2.font = `900 22px ${FONT.DISPLAY}`;
+      ctx2.fillText('03', cx + 112, cy + 1);
+      ctx2.fillText('06', cx, cy + 114);
+      ctx2.fillText('09', cx - 112, cy + 1);
+
+      // Clock hands snapping decisively from 23:58 -> 00:00 (terminating cleanly BELOW "12" — ZERO collision!)
+      const snapMidnight = seg(lt, 3.15, 3.85, easeOutBackSubtle);
+      const minAng = lerp(-Math.PI * 0.58, -Math.PI * 0.5, snapMidnight);
+      const hrAng  = lerp(-Math.PI * 0.515, -Math.PI * 0.5, snapMidnight);
+
+      // Hour hand
+      ctx2.lineWidth = 12;
+      ctx2.lineCap = 'butt';
+      ctx2.beginPath();
+      ctx2.moveTo(cx, cy);
+      ctx2.lineTo(cx + Math.cos(hrAng) * 76, cy + Math.sin(hrAng) * 76);
+      ctx2.stroke();
+
+      // Minute hand in Teal overprint (stops cleanly at radius 108, well below "12" at 134!)
+      ctx2.strokeStyle = C.TEAL;
+      ctx2.lineWidth = 7;
+      ctx2.beginPath();
+      ctx2.moveTo(cx, cy);
+      ctx2.lineTo(cx + Math.cos(minAng) * 108, cy + Math.sin(minAng) * 108);
+      ctx2.stroke();
+
+      // Center pivot pin
+      ctx2.fillStyle = C.NAVY;
+      ctx2.beginPath();
+      ctx2.arc(cx, cy, 14, 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.restore();
+
+      // Caption Tag bottom-left
+      ctx2.fillStyle = C.NAVY;
+      ctx2.fillRect(48, 814, 256, 40);
+      ctx2.fillStyle = C.PAPER;
+      ctx2.font = `900 18px ${FONT.MONO}`;
+      ctx2.textAlign = 'left';
+      ctx2.textBaseline = 'middle';
+      ctx2.fillText('03 // 00:00 · 午夜', 64, 835);
+    });
+
+    // === PANEL 4 (LOWER-RIGHT): 「朝阳 · FIRST DAWN」 — DUOTONE: FLUO PINK + PEACOCK TEAL ===
+    drawPolyPanel(polyBR, p4, PAT.paper || C.PAPER, [1060, 660], (ctx2) => {
+      const sunX = 1074;
+      const sunRise = seg(lt, 2.35, 3.65, easeOutExpo);
+      const sunY = lerp(740, 626, sunRise);
+
+      // Radiating crisp Pink & Teal Ben-Day dawn beams
+      drawRadialHalftone(ctx2, sunX, sunY, 154, 380, 6, 26, 7.0, 1.8, C.PINK, 0.72);
+
+      // Iconic Graphic Rising Sun in Fluo Pink
+      risoPlate(ctx2, -4, -3, C.PINK, 0.94, g => {
+        g.beginPath();
+        g.arc(sunX, sunY, 134, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Crisp horizontal paper slices cutting the lower sun (iconic Japanese print horizon!)
+      ctx2.fillStyle = C.PAPER;
+      for (let i = 0; i < 4; i++) {
+        ctx2.fillRect(sunX - 150, 650 + i * 24, 300, 6 + i * 2);
+      }
+
+      // Layered Angular Mountain Peaks in Peacock Teal (overlaps Pink sun to create sumptuous violet!)
+      risoPlate(ctx2, 0, 0, C.TEAL, 0.88, g => {
+        // Distant Mt. Fuji geometric ridge
+        g.beginPath();
+        g.moveTo(590, VH);
+        g.lineTo(860, 616);
+        g.lineTo(958, 694);
+        g.lineTo(1074, 578);
+        g.lineTo(1238, 706);
+        g.lineTo(1364, 622);
+        g.lineTo(VW, 720);
+        g.lineTo(VW, VH);
+        g.closePath();
+        g.fill();
+      });
+
+      // Foreground Pink overlapping mountain plane (creates deep royal violet ridges!)
+      risoPlate(ctx2, 0, 0, C.PINK, 0.76, g => {
+        g.beginPath();
+        g.moveTo(590, VH);
+        g.lineTo(790, 718);
+        g.lineTo(988, 780);
+        g.lineTo(1188, 712);
+        g.lineTo(VW, 796);
+        g.lineTo(VW, VH);
+        g.closePath();
+        g.fill();
+      });
+
+      // Caption Tag bottom-right
+      ctx2.fillStyle = C.TEAL;
+      ctx2.fillRect(1134, 814, 256, 40);
+      ctx2.fillStyle = C.PAPER;
+      ctx2.font = `900 18px ${FONT.MONO}`;
+      ctx2.textAlign = 'center';
+      ctx2.textBaseline = 'middle';
+      ctx2.fillText('04 // DAWN · 朝阳', 1262, 835);
+    });
+
+    // Center 4-Panel Nexus Diamond Badge linking all 4 Spider-Verse worlds!
+    if (pHub > 0.001) {
+      c.save();
+      c.translate(718, 434);
+      c.scale(pHub, pHub);
+      c.rotate(Math.PI / 4);
+      c.fillStyle = C.YELLOW;
+      c.fillRect(-52, -52, 104, 104);
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 7;
+      c.strokeRect(-52, -52, 104, 104);
+      c.rotate(-Math.PI / 4);
+      c.fillStyle = C.NAVY;
+      c.font = `900 28px ${FONT.DISPLAY}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('2027', 0, -6);
+      c.font = `700 10px ${FONT.MONO}`;
+      c.fillText('4× DUOTONE', 0, 17);
+      c.restore();
+    }
+
+    // Transition Out (34.35s - 35.0s): Heavy 300gsm Art-Book Paper Page Slide
+    if (t > 34.35) {
+      const tr = seg(t, 34.35, 35.0, easeInOutQuart);
+      const xEdge = lerp(VW + 40, 0, tr);
+      c.save();
+      // Crisp hard drop shadow edge of heavy paper stock (solid flat navy strip, zero blur!)
+      c.fillStyle = C.NAVY;
+      c.fillRect(xEdge - 22, 0, 22, VH);
+      c.fillStyle = C.PINK;
+      c.fillRect(xEdge - 8, 0, 8, VH);
+      c.fillStyle = PAT.paper || C.PAPER;
+      c.fillRect(xEdge, 0, VW - xEdge + 40, VH);
+      c.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VI (35.0s - 42.0s): 《丝网印刷宣言 · SILKSCREEN MANIFESTO》
+  // -------------------------------------------------------------------------
+  function drawAct6(c, t) {
+    const lt = t - 35.0; // 0..7s
+    const pBar   = seg(lt, 0.05, 1.15, easeOutExpo);
+    const pBgNum = seg(lt, 0.15, 1.05, easeOutExpo);
+    const pLine1 = seg(lt, 0.40, 1.35, easeOutExpo); // NEW YEAR
+    const pLine2 = seg(lt, 1.00, 1.95, easeOutExpo); // 2027
+    const pLine3 = seg(lt, 1.60, 2.55, easeOutExpo); // 新年快乐
+    const pSide  = seg(lt, 2.15, 3.00, easeOutQuint);
+
+    // Top & Bottom Authentic CMYK / Riso Registration Color Bars (lifted cleanly above bottom HUD!)
+    drawRegistrationColorBar(c, 92, 30, VW - 184, 22, pBar);
+    drawRegistrationColorBar(c, 92, VH - 74, VW - 184, 22, pBar);
+
+    // Corner Print Press Crosshairs & Press Job Metadata
+    drawRegMark(c, 46, 42, 14, C.NAVY, pBar * 0.9);
+    drawRegMark(c, VW - 46, 42, 14, C.NAVY, pBar * 0.9);
+    drawRegMark(c, 46, VH - 62, 14, C.NAVY, pBar * 0.9);
+    drawRegMark(c, VW - 46, VH - 62, 14, C.NAVY, pBar * 0.9);
+
+    c.save();
+    c.globalAlpha = pBar * 0.85;
+    c.fillStyle = C.NAVY;
+    c.font = `700 11px ${FONT.MONO}`;
+    c.textAlign = 'left';
+    c.fillText('COLOR BAR // RISO 4-DRUM STEP WEDGE (100% 78% 55% 32%) + OVERPRINT PROOFS', 92, 68);
+    c.textAlign = 'right';
+    c.fillText('JOB #2027-RISO-07 // SCREEN 85 LPI // SOY-OIL INK', VW - 92, 68);
+    c.restore();
+
+    // Background Full-Bleed Monumental Halftone Graphic Field
+    if (pBgNum > 0.001) {
+      risoPlate(c, 0, 0, PAT.dotsYellowL, 0.72 * pBgNum, g => {
+        g.fillRect(92, 86, VW - 184, VH - 196);
+      });
+      // Two bold structural Teal & Pink graphic accent bars on left/right margins
+      risoPlate(c, 0, 0, C.TEAL, 0.82 * pBgNum, g => {
+        g.fillRect(92, 102, 36, (VH - 228) * pBgNum);
+      });
+      risoPlate(c, 0, 0, C.PINK, 0.82 * pBgNum, g => {
+        g.fillRect(VW - 128, 102 + (VH - 228) * (1 - pBgNum), 36, (VH - 228) * pBgNum);
+      });
+    }
+
+    // === LINE 1: Colossal 「NEW YEAR」 Dual-Plate Multiply Overprint ===
+    if (pLine1 > 0.001) {
+      const y1 = 264;
+      const slideL = lerp(-240, 0, pLine1);
+      const slideR = lerp(240, 0, pLine1);
+      const drawNY = g => {
+        g.font = `900 160px ${FONT.DISPLAY}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'alphabetic';
+        g.fillText('NEW YEAR', VW / 2, y1);
+      };
+      // Teal plate from left + Pink plate from right -> lock at 9px artistic silkscreen offset!
+      risoPlate(c, -9 + slideL, -6, C.TEAL, 0.88 * pLine1, drawNY);
+      risoPlate(c, +9 + slideR, +6, C.PINK, 0.88 * pLine1, drawNY);
+    }
+
+    // === LINE 2: Monumental 「2027」 Tri-Plate Silkscreen Blast ===
+    if (pLine2 > 0.001) {
+      const y2 = 528;
+      const sc = lerp(0.84, 1.0, pLine2);
+      c.save();
+      c.translate(VW / 2, y2 - 110);
+      c.scale(sc, sc);
+      c.translate(-VW / 2, -(y2 - 110));
+
+      const draw2027 = g => {
+        g.font = `900 278px ${FONT.DISPLAY}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'alphabetic';
+        g.fillText('2027', VW / 2, y2);
+      };
+      // Yellow base + Pink offset -> blazing vermilion-orange heart + sunlit yellow rim!
+      risoPlate(c, -10, -8, C.YELLOW, 0.96 * pLine2, draw2027);
+      risoPlate(c, +6, +5, C.PINK, 0.90 * pLine2, draw2027);
+      // Crisp Navy architectural outline key-plate (silkscreen registration line)
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      c.globalAlpha = 0.88 * pLine2;
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 4.5;
+      c.font = `900 278px ${FONT.DISPLAY}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.strokeText('2027', VW / 2 - 2, y2 - 2);
+      c.restore();
+      c.restore();
+    }
+
+    // === LINE 3: Bold Monumental Chinese 「新年快乐」 in Screenprint Band ===
+    if (pLine3 > 0.001) {
+      const bandY = 594, bandH = 146;
+      const bw = (VW - 304) * pLine3;
+      const bx = (VW - bw) / 2;
+
+      // Crisp cream knockout & heavy Navy frame band
+      c.save();
+      c.fillStyle = PAT.paper || C.PAPER;
+      c.fillRect(bx, bandY, bw, bandH);
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 6;
+      c.strokeRect(bx, bandY, bw, bandH);
+
+      // Left & Right decorative Ben-Day squares inside band
+      if (pLine3 > 0.5) {
+        risoPlate(c, 0, 0, PAT.dotsPinkM, 0.9, g => {
+          g.fillRect(bx + 18, bandY + 18, 92, bandH - 36);
+        });
+        risoPlate(c, 0, 0, PAT.dotsTealM, 0.9, g => {
+          g.fillRect(bx + bw - 110, bandY + 18, 92, bandH - 36);
+        });
+      }
+
+      const drawCN = g => {
+        g.font = `900 106px ${FONT.CN_BOLD}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('新 年 快 乐', VW / 2, bandY + bandH / 2 + 4);
+      };
+      risoPlate(c, -7, -4, C.TEAL, 0.86 * pLine3, drawCN);
+      risoPlate(c, +6, +4, C.PINK, 0.86 * pLine3, drawCN);
+      risoPlate(c, 0, 0, C.NAVY, 0.94 * pLine3, drawCN);
+      c.restore();
+    }
+
+    // Flanking Vertical Manifesto Margin Notes (centered cleanly beside NEW YEAR / 2027 — ZERO collision with bottom band!)
+    if (pSide > 0.01) {
+      c.save();
+      c.globalAlpha = pSide;
+      c.fillStyle = C.NAVY;
+      c.font = `700 12px ${FONT.MONO}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+
+      c.save();
+      c.translate(154, 344);
+      c.rotate(-Math.PI / 2);
+      c.fillText('OVERPRINT YOUR YEAR // 叠印新岁 · 错版成诗', 0, 0);
+      c.restore();
+
+      c.save();
+      c.translate(VW - 154, 344);
+      c.rotate(Math.PI / 2);
+      c.fillText('TOKYO ART BOOK EDITION // SILKSCREEN MANIFESTO', 0, 0);
+      c.restore();
+
+      // Bottom proof summary line cleanly above lower color bar
+      c.font = `700 12px ${FONT.MONO}`;
+      c.fillText('INK DENSITY: 100% VERIFIED  ·  MULTIPLY BLEND ACTIVE  ·  ZERO BLUR CRAFT', VW / 2, VH - 92);
+      c.restore();
+    }
+
+    // Transition Out (41.3s - 42.0s): Archival Midnight Navy Gallery Mat Framing Inward
+    if (t > 41.3) {
+      const tr = seg(t, 41.3, 42.0, easeInOutQuart);
+      c.save();
+      c.fillStyle = C.NAVY;
+      const bw = lerp(0, VW * 0.52, tr);
+      const bh = lerp(0, VH * 0.52, tr);
+      c.fillRect(0, 0, VW, bh);
+      c.fillRect(0, VH - bh, VW, bh);
+      c.fillRect(0, 0, bw, VH);
+      c.fillRect(VW - bw, 0, bw, VH);
+      c.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VII (42.0s - 48.0s): 《限量版画终帧 · LIMITED EDITION PRINT FINALE》
+  // -------------------------------------------------------------------------
+  function drawAct7(c, t) {
+    const lt = t - 42.0; // 0..6s
+    const pSheet = seg(lt, 0.00, 0.85, easeOutExpo);
+    const pVenn  = seg(lt, 0.55, 1.55, easeOutExpo);
+    const pType  = seg(lt, 1.25, 2.05, easeOutQuint);
+    const pSeal  = seg(lt, 1.75, 2.35, easeOutBackSubtle);
+
+    // Archival Deep Midnight Navy Gallery Presentation Mat
+    c.save();
+    c.fillStyle = C.NAVY;
+    c.fillRect(0, 0, VW, VH);
+    c.restore();
+
+    // Heavy Collector's Risograph Art Sheet centered cleanly inside gallery mat (symmetric above HUD!)
+    const sx = 96, sy = 34, sw = VW - 192, sh = VH - 94;
+    const sheetSc = lerp(0.94, 1.0, pSheet);
+
+    c.save();
+    c.translate(VW / 2, VH / 2);
+    c.scale(sheetSc, sheetSc);
+    c.translate(-VW / 2, -VH / 2);
+    c.globalAlpha = clamp(pSheet * 1.4);
+
+    // Crisp fine gold-yellow archival inner mat bevel (2px) + cream cotton print stock
+    c.fillStyle = C.YELLOW;
+    c.fillRect(sx - 3, sy - 3, sw + 6, sh + 6);
+    c.fillStyle = PAT.paper || C.PAPER;
+    c.fillRect(sx, sy, sw, sh);
+
+    // Fine debossed inner gallery border line
+    c.strokeStyle = C.NAVY;
+    c.globalAlpha = 0.24;
+    c.lineWidth = 1.2;
+    c.strokeRect(sx + 38, sy + 32, sw - 76, sh - 64);
+    c.globalAlpha = 1;
+
+    // Subtle serene Ben-Day halftone horizontal horizon band across mid-sheet (Ma / 留白 discipline!)
+    if (pVenn > 0.01) {
+      risoPlate(c, 0, 0, PAT.dotsYellowS, 0.55 * pVenn, g => {
+        g.fillRect(sx + 74, 326, sw - 148, 124);
+      });
+    }
+
+    // === HERO COLLECTOR'S EMBLEM: SACRED 3-DRUM SUBTRACTIVE OVERPRINT VENN ===
+    const ecx = VW / 2, ecy = 382;
+    const spread = lerp(110, 56, pVenn);
+    const discR = 134 * lerp(0.72, 1.0, pVenn);
+
+    if (pVenn > 0.001) {
+      // Disc 1: Sunflower Yellow (Top)
+      risoPlate(c, 0, -spread * 0.92, C.YELLOW, 0.94, g => {
+        g.beginPath();
+        g.arc(ecx, ecy, discR, 0, Math.PI * 2);
+        g.fill();
+      });
+      // Disc 2: Fluo Pink (Bottom-Left -> fiery vermilion with Yellow!)
+      risoPlate(c, -spread * 0.95, spread * 0.62, C.PINK, 0.86, g => {
+        g.beginPath();
+        g.arc(ecx, ecy, discR, 0, Math.PI * 2);
+        g.fill();
+      });
+      // Disc 3: Peacock Teal (Bottom-Right -> emerald with Yellow, violet with Pink, deep indigo center!)
+      risoPlate(c, +spread * 0.95, spread * 0.62, C.TEAL, 0.82, g => {
+        g.beginPath();
+        g.arc(ecx, ecy, discR, 0, Math.PI * 2);
+        g.fill();
+      });
+
+      // Fine geometric outer compass ring & 12 minimalist ticks framing the Venn emblem
+      c.save();
+      c.globalCompositeOperation = 'multiply';
+      c.strokeStyle = C.NAVY;
+      c.globalAlpha = 0.78 * pVenn;
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.arc(ecx, ecy + 6, 214, 0, Math.PI * 2);
+      c.stroke();
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        c.beginPath();
+        c.moveTo(ecx + Math.cos(a) * 208, ecy + 6 + Math.sin(a) * 208);
+        c.lineTo(ecx + Math.cos(a) * 224, ecy + 6 + Math.sin(a) * 224);
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    // === MONUMENTAL CENTER MONOGRAM & TITLE ===
+    if (pType > 0.001) {
+      c.save();
+      c.globalAlpha = pType;
+
+      // Top print gallery header line
+      c.fillStyle = C.NAVY;
+      c.font = `700 12px ${FONT.MONO}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillText('TOKYO ART BOOK EDITION · 2027', sx + 74, sy + 58);
+      c.textAlign = 'center';
+      c.fillText('— NO. 07 —', ecx, sy + 58);
+      c.textAlign = 'right';
+      c.fillText('FILM 07 // RISOGRAPH OVERPRINT CRAFT', sx + sw - 74, sy + 58);
+
+      // Center crisp paper-knockout plaque over the subtractive Venn core
+      c.fillStyle = C.PAPER;
+      c.fillRect(ecx - 186, ecy - 54, 372, 118);
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 4;
+      c.strokeRect(ecx - 186, ecy - 54, 372, 118);
+
+      // Overprinted "2027" inside plaque (4px deliberate signature offset)
+      const drawFin27 = g => {
+        g.font = `900 94px ${FONT.DISPLAY}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('2027', ecx, ecy + 6);
+      };
+      risoPlate(c, -4, -3, C.PINK, 0.86, drawFin27);
+      risoPlate(c, +4, +3, C.TEAL, 0.84, drawFin27);
+      risoPlate(c, 0, 0, C.NAVY, 0.94, drawFin27);
+
+      // Refined bilingual collector's title beneath emblem (generous breathing space!)
+      c.fillStyle = C.NAVY;
+      c.font = `900 44px ${FONT.CN_BOLD}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillText('错 版 狂 想  ·  新 年 快 乐', ecx, 676);
+
+      c.font = `700 16px ${FONT.MONO}`;
+      c.fillStyle = C.NAVY;
+      c.fillText('OVERPRINT FEST  //  FOUR-DRUM SOY INK COLLECTOR POSTER', ecx, 710);
+
+      // Crisp hairline dividing colophon footer
+      c.strokeStyle = C.NAVY;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      c.moveTo(sx + 74, 738);
+      c.lineTo(sx + sw - 74, 738);
+      c.stroke();
+
+      // === FINE-ART EDITION COLOPHON (ZERO OVERLAP!) ===
+      c.font = `700 15px ${FONT.MONO}`;
+      c.textAlign = 'left';
+      c.textBaseline = 'middle';
+      c.fillStyle = C.NAVY;
+      c.fillText('EDITION 001 / 2027 · RISOGRAPH PRINT', sx + 74, 770);
+
+      // Four-drum swatch dots positioned cleanly to the LEFT of "4-DRUM ARCHIVAL"
+      const swDots = [C.YELLOW, C.PINK, C.TEAL, C.NAVY];
+      swDots.forEach((col, i) => {
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(sx + sw - 294 + i * 22, 770, 7.5, 0, Math.PI * 2);
+        c.fill();
+      });
+      c.fillStyle = C.NAVY;
+      c.font = `700 12px ${FONT.MONO}`;
+      c.textAlign = 'right';
+      c.fillText('4-DRUM ARCHIVAL', sx + sw - 74, 770);
+      c.restore();
+    }
+
+    // Authentic Fluo-Pink Printmaker's Chop Seal (落款印) beside edition number
+    if (pSeal > 0.001) {
+      c.save();
+      c.translate(sx + 480, 770);
+      c.scale(pSeal, pSeal);
+      risoPlate(c, 0, 0, C.PINK, 0.90, g => {
+        g.strokeStyle = C.PINK;
+        g.lineWidth = 2.4;
+        g.strokeRect(-22, -16, 44, 32);
+        g.font = `900 14px ${FONT.CN_BOLD}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('版印', 0, 1);
+      });
+      c.restore();
+    }
+
+    // Precision corner registration marks inside the framed collector print
+    drawRegMark(c, sx + 56, sy + 48, 11, C.NAVY, 0.72 * pSheet);
+    drawRegMark(c, sx + sw - 56, sy + 48, 11, C.NAVY, 0.72 * pSheet);
+    drawRegMark(c, sx + 56, sy + sh - 48, 11, C.NAVY, 0.72 * pSheet);
+    drawRegMark(c, sx + sw - 56, sy + sh - 48, 11, C.NAVY, 0.72 * pSheet);
+
+    c.restore();
+  }
+
+  // =========================================================================
+  // 6. MASTER DETERMINISTIC RENDERER renderAt(sec)
+  // =========================================================================
+  let viewW = 1440, viewH = 900, dpr = 1;
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    canvas.width = Math.max(1, Math.round(viewW * dpr));
+    canvas.height = Math.max(1, Math.round(viewH * dpr));
+  }
+
+  function renderAt(sec) {
+    const t = clamp(sec, 0, DURATION);
+    const fullW = canvas.width;
+    const fullH = canvas.height;
+
+    // 1. Full-bleed paper / dark mat foundation across entire physical canvas (zero black bars!)
+    if (t >= 42.0) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = C.NAVY;
+      ctx.fillRect(0, 0, fullW, fullH);
+      ctx.restore();
+    } else if ((t >= 7.0 && t < 14.0) || (t >= 28.0 && t < 35.0)) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = C.NAVY;
+      ctx.fillRect(0, 0, fullW, fullH);
+      ctx.restore();
+    } else {
+      fillPaperCanvas(ctx, fullW, fullH);
+    }
+
+    // 2. Centered Aspect-Preserving Virtual 1440x900 Stage (fits cleanly on 1440x900 & 1920x1080!)
+    const scale = Math.min(fullW / VW, fullH / VH);
+    const ox = (fullW - VW * scale) * 0.5;
+    const oy = (fullH - VH * scale) * 0.5;
+
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, ox, oy);
+    // Clip strictly to virtual print sheet so offscreen sliding plates never bleed weirdly on ultrawide
+    ctx.beginPath();
+    ctx.rect(0, 0, VW, VH);
+    ctx.clip();
+
+    // Base paper stock inside virtual 1440x900 stage
+    ctx.fillStyle = PAT.paper || C.PAPER;
+    ctx.fillRect(0, 0, VW, VH);
+
+    // Dispatch exact Act
+    if (t < 7.0) {
+      drawAct1(ctx, t);
+    } else if (t < 14.0) {
+      drawAct2(ctx, t);
+    } else if (t < 21.0) {
+      drawAct3(ctx, t);
+    } else if (t < 28.0) {
+      drawAct4(ctx, t);
+    } else if (t < 35.0) {
+      drawAct5(ctx, t);
+    } else if (t < 42.0) {
+      drawAct6(ctx, t);
+    } else {
+      drawAct7(ctx, t);
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 7. PURE WEB AUDIO SHIBUYA NU-JAZZ / FUNK SCORE ENGINE (120 BPM SYNCED)
+  // =========================================================================
+  class ShibuyaFunkScore {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.noiseBuf = null;
+      this.enabled = false;
+      this.lastStep = -1;
+      // 120 BPM -> 16th note = 0.125s -> 384 steps across 48.0s
+      this.STEP_SEC = 0.125;
+
+      // Shibuya Acid-Jazz / Funk chord progression (MIDI notes: Dm9 -> G13 -> Cmaj9 -> A7#9)
+      this.chords = [
+        [50, 53, 57, 60, 64], // Dm9
+        [55, 59, 62, 65, 69], // G13
+        [48, 52, 55, 59, 62], // Cmaj9
+        [45, 49, 55, 60, 64]  // A7#9
+      ];
+      // Funky bass riff offsets per bar (16 steps, null = rest)
+      this.bassRoots = [38, 43, 36, 33]; // D2, G2, C2, A1
+      this.bassPattern = [
+        0, null, null, 12, null, 10, 0, null,
+        null, 7, 10, null, 12, null, 7, 5
+      ];
+    }
+
+    init() {
+      if (this.ctx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.34;
+      this.master.connect(this.ctx.destination);
+
+      // Deterministic noise buffer for crisp snare & hi-hat
+      const len = Math.floor(this.ctx.sampleRate * 0.4);
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      const rng = mulberry32(202799);
+      for (let i = 0; i < len; i++) data[i] = rng() * 2 - 1;
+    }
+
+    setEnabled(on) {
+      this.enabled = on;
+      if (on) {
+        this.init();
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+      this.lastStep = -1;
+    }
+
+    midiToHz(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
+    }
+
+    playKick(when, gainAmt = 0.85) {
+      const c = this.ctx;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(142, when);
+      osc.frequency.exponentialRampToValueAtTime(44, when + 0.085);
+      g.gain.setValueAtTime(gainAmt, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.22);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(when);
+      osc.stop(when + 0.23);
+    }
+
+    playSnare(when, gainAmt = 0.42, tight = false) {
+      const c = this.ctx;
+      // Filtered crisp snare wires
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = tight ? 2400 : 1850;
+      bp.Q.value = 1.1;
+      const g = c.createGain();
+      g.gain.setValueAtTime(gainAmt, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + (tight ? 0.075 : 0.145));
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      src.start(when);
+      src.stop(when + 0.16);
+
+      // Punchy wooden rim/body
+      const osc = c.createOscillator();
+      const og = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(tight ? 340 : 210, when);
+      osc.frequency.exponentialRampToValueAtTime(110, when + 0.05);
+      og.gain.setValueAtTime(gainAmt * 0.55, when);
+      og.gain.exponentialRampToValueAtTime(0.001, when + 0.06);
+      osc.connect(og);
+      og.connect(this.master);
+      osc.start(when);
+      osc.stop(when + 0.07);
+    }
+
+    playHat(when, open = false, gainAmt = 0.15) {
+      const c = this.ctx;
+      const src = c.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const hp = c.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 7600;
+      const g = c.createGain();
+      g.gain.setValueAtTime(gainAmt, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + (open ? 0.16 : 0.042));
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.master);
+      src.start(when);
+      src.stop(when + (open ? 0.18 : 0.05));
+    }
+
+    playFunkBass(when, midi, dur = 0.18, gainAmt = 0.44) {
+      const c = this.ctx;
+      const osc = c.createOscillator();
+      const sub = c.createOscillator();
+      const flt = c.createBiquadFilter();
+      const g = c.createGain();
+      const hz = this.midiToHz(midi);
+
+      osc.type = 'sawtooth';
+      sub.type = 'triangle';
+      osc.frequency.setValueAtTime(hz, when);
+      sub.frequency.setValueAtTime(hz, when);
+
+      flt.type = 'lowpass';
+      flt.Q.value = 4.2;
+      flt.frequency.setValueAtTime(1150, when);
+      flt.frequency.exponentialRampToValueAtTime(210, when + Math.min(dur, 0.16));
+
+      g.gain.setValueAtTime(0.001, when);
+      g.gain.linearRampToValueAtTime(gainAmt, when + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, when + dur);
+
+      osc.connect(flt);
+      sub.connect(flt);
+      flt.connect(g);
+      g.connect(this.master);
+      osc.start(when);
+      sub.start(when);
+      osc.stop(when + dur + 0.02);
+      sub.stop(when + dur + 0.02);
+    }
+
+    playRhodesChord(when, notes, dur = 0.45, gainAmt = 0.16) {
+      const c = this.ctx;
+      const perNote = gainAmt / Math.sqrt(notes.length);
+      for (const m of notes) {
+        const hz = this.midiToHz(m);
+        const osc = c.createOscillator();
+        const tine = c.createOscillator();
+        const g = c.createGain();
+        const tg = c.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(hz, when);
+        tine.type = 'triangle';
+        tine.frequency.setValueAtTime(hz * 3.0, when);
+
+        g.gain.setValueAtTime(0.001, when);
+        g.gain.linearRampToValueAtTime(perNote, when + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, when + dur);
+
+        tg.gain.setValueAtTime(perNote * 0.28, when);
+        tg.gain.exponentialRampToValueAtTime(0.001, when + 0.09);
+
+        osc.connect(g);
+        tine.connect(tg);
+        tg.connect(g);
+        g.connect(this.master);
+        osc.start(when);
+        tine.start(when);
+        osc.stop(when + dur + 0.03);
+        tine.stop(when + 0.11);
+      }
+    }
+
+    // Crisp tactile Risograph press-cut accent on act boundaries & plate pulls
+    playPressStamp(when, pitch = 680) {
+      const c = this.ctx;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(pitch, when);
+      osc.frequency.exponentialRampToValueAtTime(pitch * 0.42, when + 0.075);
+      g.gain.setValueAtTime(0.24, when);
+      g.gain.exponentialRampToValueAtTime(0.001, when + 0.085);
+      osc.connect(g);
+      g.connect(this.master);
+      osc.start(when);
+      osc.stop(when + 0.09);
+    }
+
+    // Trigger exact 16th-note groove events synced to timeline sec
+    update(sec, isPlaying) {
+      if (!this.enabled || !isPlaying || !this.ctx || this.ctx.state !== 'running') return;
+      const step = Math.floor(sec / this.STEP_SEC);
+      if (step < 0 || step >= 384 || step === this.lastStep) return;
+
+      // Prevent burst after seeking
+      if (this.lastStep !== -1 && Math.abs(step - this.lastStep) > 4) {
+        this.lastStep = step - 1;
+      }
+
+      const now = this.ctx.currentTime + 0.012;
+      const sInBar = step % 16;
+      const bar = Math.floor(step / 16);
+      const chordIdx = bar % 4;
+      const chord = this.chords[chordIdx];
+      const root = this.bassRoots[chordIdx];
+      const actSec = step * this.STEP_SEC;
+      // Subtle Shibuya swing on off-16ths
+      const swing = (step % 2 === 1) ? 0.012 : 0;
+      const tHit = now + swing;
+
+      // Exact Act-cut punctuation stamps (7s, 14s, 21s, 28s, 35s, 42s -> steps 56, 112, 168, 224, 280, 336)
+      if (step > 0 && step % 56 === 0) {
+        this.playPressStamp(now, 880);
+        this.playKick(now, 0.95);
+        this.playRhodesChord(now, chord, 0.72, 0.24);
+      }
+
+      // Act VII (42s - 48s): Serene gallery resolution — lush warm Major 9th Rhodes chords, drums rest cleanly!
+      if (actSec >= 42.0) {
+        if (step === 336) {
+          this.playRhodesChord(now, [53, 57, 60, 64, 67], 2.8, 0.26); // Fmaj9 warm resolution
+          this.playFunkBass(now, 41, 1.8, 0.34);
+        } else if (step === 352) {
+          this.playRhodesChord(now, [50, 57, 62, 64, 69], 2.6, 0.22); // Dsus9 airy shimmer
+        } else if (step === 364) {
+          this.playRhodesChord(now, [48, 55, 59, 62, 67], 3.2, 0.24); // Cmaj9 collector finale hold
+          this.playFunkBass(now, 36, 2.2, 0.32);
+        }
+        this.lastStep = step;
+        return;
+      }
+
+      // Act IV (21s - 28s): 4-Pass Firework Plate-Pull Percussive Stamps at 21.25, 22.125, 23.0, 24.0s
+      if (step === 170 || step === 177 || step === 184 || step === 192) {
+        const pitches = { 170: 520, 177: 640, 184: 780, 192: 980 };
+        this.playPressStamp(now, pitches[step]);
+      }
+
+      // Act I opening buildup (0-2.5s): rimshot + rhodes stabs before full funk drop at 2.5s
+      const fullGroove = actSec >= 2.5;
+
+      // Drums
+      if (fullGroove) {
+        if (sInBar === 0 || sInBar === 6 || sInBar === 10) {
+          this.playKick(tHit, sInBar === 0 ? 0.85 : 0.65);
+        }
+        if (sInBar === 4 || sInBar === 12) {
+          this.playSnare(tHit, 0.42, false);
+        } else if (sInBar === 15 && bar % 2 === 1) {
+          this.playSnare(tHit, 0.25, true); // ghost funk pickup
+        }
+        if (step % 2 === 0) {
+          this.playHat(tHit, sInBar === 14, sInBar % 4 === 0 ? 0.16 : 0.10);
+        }
+      } else {
+        // Crisp print-press registration clicks during Act I plate convergence
+        if (sInBar % 4 === 0) this.playHat(tHit, false, 0.14);
+        if (sInBar === 4 || sInBar === 12) this.playSnare(tHit, 0.22, true);
+      }
+
+      // Syncopated Funk Bassline
+      const bOff = this.bassPattern[sInBar];
+      if (bOff !== null && (fullGroove || sInBar === 0)) {
+        const dur = (sInBar === 0 || sInBar === 6) ? 0.24 : 0.14;
+        this.playFunkBass(tHit, root + bOff, dur, fullGroove ? 0.42 : 0.26);
+      }
+
+      // Syncopated Electric Piano Nu-Jazz Comping
+      if (sInBar === 0 || sInBar === 6 || sInBar === 11) {
+        const dur = sInBar === 0 ? 0.52 : (sInBar === 6 ? 0.34 : 0.28);
+        const octShift = (actSec >= 35.0) ? 12 : 0; // brighter euphoric register in Act VI manifesto!
+        const voiced = octShift ? chord.map(n => n + octShift) : chord;
+        this.playRhodesChord(tHit, voiced, dur, actSec >= 14.0 && actSec < 21.0 ? 0.22 : 0.17);
+      }
+
+      this.lastStep = step;
+    }
+  }
+
+  const score = new ShibuyaFunkScore();
+
+  // =========================================================================
+  // 8. PLAYBACK CONTROLLER, URL PARAMS & MINIMAL HUD
+  // =========================================================================
+  const hudEl = document.getElementById('hud');
+  const trackEl = document.getElementById('timeline-track');
+  const hitEl = document.getElementById('timeline-hit');
+  const fillEl = document.getElementById('timeline-fill');
+  const actLabelEl = document.getElementById('act-label');
+  const timecodeEl = document.getElementById('timecode');
+  const btnPlay = document.getElementById('btn-play');
+  const btnReplay = document.getElementById('btn-replay');
+  const btnSound = document.getElementById('btn-sound');
+  const audioPrompt = document.getElementById('audio-prompt');
+
+  // Inject 7-Act tick marks on the 3px timeline
+  ACTS.forEach((a, idx) => {
+    if (idx === 0) return;
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = `${(a.t / DURATION) * 100}%`;
+    trackEl.appendChild(tick);
+  });
+
+  let currentTime = 0.0;
+  let playing = true;
+  let lastRafTs = null;
+
+  function fmtTime(sec) {
+    const s = Math.floor(clamp(sec, 0, DURATION));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function currentActFor(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return ACTS[i];
+    }
+    return ACTS[0];
+  }
+
+  function updateHUD() {
+    fillEl.style.width = `${(clamp(currentTime, 0, DURATION) / DURATION) * 100}%`;
+    timecodeEl.textContent = `${fmtTime(currentTime)} / 00:48`;
+    actLabelEl.textContent = currentActFor(currentTime).name;
+    btnPlay.textContent = playing ? 'PAUSE' : 'PLAY';
+    btnSound.textContent = score.enabled ? 'SOUND: ON' : 'SOUND: OFF';
+    btnSound.classList.toggle('active', score.enabled);
+    hudEl.classList.toggle('paused', !playing);
+    hudEl.classList.toggle('dimmed', playing);
+    if (score.enabled) audioPrompt.classList.add('hidden');
+  }
+
+  function seekTo(sec, pauseAfter = true) {
+    currentTime = clamp(Number(sec) || 0, 0, DURATION);
+    if (pauseAfter) playing = false;
+    score.lastStep = -1;
+    lastRafTs = null;
+    renderAt(currentTime);
+    updateHUD();
+  }
+
+  function playFilm() {
+    if (currentTime >= DURATION - 0.02) currentTime = 0;
+    playing = true;
+    lastRafTs = null;
+    updateHUD();
+  }
+
+  function pauseFilm() {
+    playing = false;
+    lastRafTs = null;
+    updateHUD();
+  }
+
+  function toggleSound(forceState) {
+    const next = typeof forceState === 'boolean' ? forceState : !score.enabled;
+    score.setEnabled(next);
+    if (next) audioPrompt.classList.add('hidden');
+    updateHUD();
+  }
+
+  // Expose Required Global Technical Contract
+  window.__seek = sec => seekTo(sec, true);
+  window.__play = () => playFilm();
+  window.__pause = () => pauseFilm();
+
+  // Interactive Controls
+  btnPlay.addEventListener('click', e => {
+    e.stopPropagation();
+    playing ? pauseFilm() : playFilm();
+  });
+
+  btnReplay.addEventListener('click', e => {
+    e.stopPropagation();
+    currentTime = 0;
+    score.lastStep = -1;
+    playFilm();
+    renderAt(0);
+  });
+
+  btnSound.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleSound();
+  });
+
+  audioPrompt.addEventListener('click', e => {
+    e.stopPropagation();
+    toggleSound(true);
+  });
+
+  document.getElementById('stage-wrap').addEventListener('click', () => {
+    if (!score.enabled) {
+      toggleSound(true);
+    } else {
+      playing ? pauseFilm() : playFilm();
+    }
+  });
+
+  // Timeline click + drag scrubbing
+  let scrubbing = false;
+  function scrubFromEvent(e) {
+    const rect = hitEl.getBoundingClientRect();
+    const u = clamp((e.clientX - rect.left) / Math.max(1, rect.width));
+    seekTo(u * DURATION, false);
+  }
+  hitEl.addEventListener('mousedown', e => {
+    e.stopPropagation();
+    scrubbing = true;
+    scrubFromEvent(e);
+  });
+  window.addEventListener('mousemove', e => {
+    if (scrubbing) scrubFromEvent(e);
+  });
+  window.addEventListener('mouseup', () => {
+    scrubbing = false;
+  });
+
+  // Keyboard shortcuts: Space (play/pause), M (sound), R (replay), ArrowLeft/Right (±1s)
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      playing ? pauseFilm() : playFilm();
+    } else if (e.key === 'm' || e.key === 'M') {
+      toggleSound();
+    } else if (e.key === 'r' || e.key === 'R') {
+      currentTime = 0;
+      score.lastStep = -1;
+      playFilm();
+    } else if (e.code === 'ArrowRight') {
+      seekTo(currentTime + 1.0, false);
+    } else if (e.code === 'ArrowLeft') {
+      seekTo(currentTime - 1.0, false);
+    }
+  });
+
+  // URL Parameter Handling (?t=, ?clean=1, ?autoplay=1)
+  const params = new URLSearchParams(window.location.search);
+  const cleanMode = params.get('clean') === '1';
+  if (cleanMode) {
+    document.body.classList.add('clean-mode');
+  }
+
+  resizeCanvas();
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderAt(currentTime);
+  });
+
+  if (params.has('t')) {
+    const tVal = parseFloat(params.get('t'));
+    audioPrompt.classList.add('hidden'); // Clean framing during deterministic timestamp inspection
+    seekTo(isNaN(tVal) ? 0 : tVal, true);
+  } else {
+    currentTime = 0;
+    playing = true;
+    renderAt(0);
+    updateHUD();
+  }
+
+  // Main deterministic animation loop
+  function tick(ts) {
+    if (playing) {
+      if (lastRafTs === null) lastRafTs = ts;
+      const dt = Math.min(0.1, (ts - lastRafTs) / 1000);
+      lastRafTs = ts;
+      currentTime += dt;
+      if (currentTime >= DURATION) {
+        currentTime = DURATION;
+        playing = false;
+      }
+      renderAt(currentTime);
+      score.update(currentTime, playing);
+      updateHUD();
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

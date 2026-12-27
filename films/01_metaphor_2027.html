@@ -1,0 +1,3771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旅人之历 · 2027 启程诗 — CHRONICLE OF THE NEW YEAR</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #131110;
+    color: #f4ecdc;
+    font-family: "Noto Serif SC", "STSong", "Palatino Linotype", Georgia, serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    cursor: pointer;
+  }
+
+  /* Minimal top-right sound badge (never obstructs composition; hidden in ?clean=1) */
+  #score-hint {
+    position: fixed;
+    top: 6px;
+    right: 18px;
+    z-index: 20;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #f4ecdc;
+    background: rgba(19, 17, 16, 0.78);
+    border: 1px solid rgba(212, 162, 56, 0.62);
+    padding: 3px 9px;
+    cursor: pointer;
+    transition: opacity 0.35s ease, border-color 0.25s ease, color 0.25s ease;
+  }
+  #score-hint:hover {
+    border-color: #d4a238;
+    color: #ecc868;
+  }
+  #score-hint.active {
+    border-color: rgba(212, 162, 56, 0.38);
+    color: rgba(244, 236, 220, 0.72);
+  }
+
+  /* Ultra-minimal cinema transport bar at very bottom edge */
+  #hud {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(to top, rgba(19, 17, 16, 0.92), rgba(19, 17, 16, 0.72) 70%, rgba(19, 17, 16, 0));
+    padding-top: 10px;
+    transition: opacity 0.35s ease;
+  }
+  #hud.dimmed {
+    opacity: 0.42;
+  }
+  #hud:hover {
+    opacity: 1 !important;
+  }
+  #timeline-wrap {
+    position: relative;
+    width: 100%;
+    height: 11px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    padding: 0 20px;
+  }
+  #timeline-track {
+    position: relative;
+    width: 100%;
+    height: 3px;
+    background: rgba(244, 236, 220, 0.22);
+  }
+  #timeline-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: #d4a238;
+  }
+  #timeline-head {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 7px;
+    height: 7px;
+    background: #c42828;
+    border: 1px solid #f4ecdc;
+    transform: translate(-50%, -50%) rotate(45deg);
+    pointer-events: none;
+  }
+  .act-tick {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 9px;
+    background: rgba(244, 236, 220, 0.55);
+    pointer-events: none;
+  }
+  #controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 20px 7px;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    color: rgba(244, 236, 220, 0.88);
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .ctrl-btn {
+    background: none;
+    border: none;
+    color: #f4ecdc;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    padding: 2px 4px;
+    text-transform: uppercase;
+  }
+  .ctrl-btn:hover { color: #d4a238; }
+  #act-label {
+    font-family: "Noto Serif SC", "STSong", serif;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    color: #d4a238;
+  }
+  #timecode {
+    color: rgba(244, 236, 220, 0.82);
+    font-variant-numeric: tabular-nums;
+  }
+
+  body.clean-mode #hud,
+  body.clean-mode #score-hint,
+  body.hide-hint #score-hint {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<button id="score-hint" type="button" title="Toggle Web Audio Harpsichord &amp; Orchestral Score (M)">CLICK / [M] ENABLE SCORE</button>
+
+<div id="hud">
+  <div id="timeline-wrap" title="Seek timeline">
+    <div id="timeline-track">
+      <div id="timeline-fill"></div>
+      <div id="timeline-head"></div>
+      <div class="act-tick" style="left:16.6667%"></div>
+      <div class="act-tick" style="left:33.3333%"></div>
+      <div class="act-tick" style="left:50%"></div>
+      <div class="act-tick" style="left:66.6667%"></div>
+      <div class="act-tick" style="left:83.3333%"></div>
+    </div>
+  </div>
+  <div id="controls-row">
+    <div class="ctrl-group">
+      <button id="btn-play" class="ctrl-btn" type="button">PAUSE</button>
+      <button id="btn-replay" class="ctrl-btn" type="button">REPLAY</button>
+      <span id="act-label">I · 冬夜启卷</span>
+    </div>
+    <div class="ctrl-group">
+      <span id="timecode">00:00 / 00:48</span>
+      <button id="btn-sound" class="ctrl-btn" type="button">SCORE: OFF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. GLOBAL CONTRACT & METADATA
+  // =========================================================================
+  const FILM_DURATION = 48.0;
+  window.FILM_DURATION = FILM_DURATION;
+
+  const ACTS = [
+    { t: 0,  end: 8,  roman: 'I',   name: 'I · 冬夜启卷',         en: 'PROLOGUE · OPENING THE FOLIO' },
+    { t: 8,  end: 16, roman: 'II',  name: 'II · 焦虑之迷宫',      en: 'THE LABYRINTH OF HASTE' },
+    { t: 16, end: 24, roman: 'III', name: 'III · 彩绘玻璃觉醒',   en: 'VITRAIL · THE ROSE AWAKENS' },
+    { t: 24, end: 32, roman: 'IV',  name: 'IV · 翻页 · 跨过子夜', en: 'TURNING THE FOLIO · PAST MIDNIGHT' },
+    { t: 32, end: 40, roman: 'V',   name: 'V · 旅人启程',         en: 'CARTA NAUTICA · THE VOYAGER' },
+    { t: 40, end: 48, roman: 'VI',  name: 'VI · 岁首敕令 · 终帧', en: 'CHRONICLE OF 2027 · FINALE' }
+  ];
+
+  window.__meta = {
+    id: '01_metaphor_2027',
+    title: '旅人之历 · 2027 启程诗',
+    subtitle: 'CHRONICLE OF THE NEW YEAR',
+    style: 'Atlus《暗喻幻想》× 博斯中世纪木刻版画 × 哥特镶铅彩绘玻璃 × 现代博物馆海报排版',
+    duration: FILM_DURATION,
+    acts: ACTS.map(a => ({ t: a.t, name: a.name }))
+  };
+
+  // =========================================================================
+  // 2. PALETTE & TYPOGRAPHY CONSTANTS (STRICT CHARTER COMPLIANCE)
+  // =========================================================================
+  const PAL = {
+    parchment:      '#f4ecdc',
+    parchmentLight: '#faf5ea',
+    parchmentAged:  '#e8dcc4',
+    parchmentDeep:  '#d9c8a6',
+    cobalt:         '#163a70',
+    cobaltDeep:     '#0c2142',
+    cobaltBright:   '#24569e',
+    cobaltSlate:    '#14263f',
+    gold:           '#d4a238',
+    goldBright:     '#edc868',
+    goldDeep:       '#9e731c',
+    goldPale:       '#e3cfa0',
+    vermilion:      '#c42828',
+    vermilionDeep:  '#8b1717',
+    vermilionBright:'#df3e34',
+    ink:            '#131110',
+    inkSoft:        '#2b2623',
+    inkMuted:       '#564d44',
+    leadDark:       '#0e1015',
+    unlitGlass:     '#172030'
+  };
+
+  const F_CN_BLK  = '"Noto Serif SC Black", "Noto Serif SC", "STZhongsong", "STSong", "SimSun", serif';
+  const F_CN_SER  = '"Noto Serif SC SemiBold", "Noto Serif SC", "STSong", "SimSun", serif';
+  const F_CN_LGT  = '"Noto Serif SC", "STFangsong", "STSong", "SimSun", serif';
+  const F_EN_DISP = '"Palatino Linotype", "Book Antiqua", "Garamond", Georgia, serif';
+  const F_MONO    = '"Cascadia Mono", "Consolas", monospace';
+
+  // =========================================================================
+  // 3. DETERMINISTIC EASING & MATH UTILITIES (ZERO RANDOMNESS)
+  // =========================================================================
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp  = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+
+  const easeOutExpo    = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
+  const easeInExpo     = t => (t <= 0 ? 0 : t >= 1 ? 1 : Math.pow(2, 10 * (t - 1)));
+  const easeOutQuart   = t => 1 - Math.pow(1 - clamp(t, 0, 1), 4);
+  const easeOutQuint   = t => 1 - Math.pow(1 - clamp(t, 0, 1), 5);
+  const easeInOutQuart = t => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  };
+  const easeInOutCubic = t => {
+    const x = clamp(t, 0, 1);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const easeOutBack = t => {
+    const x = clamp(t, 0, 1);
+    const c1 = 1.35, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  };
+  const seg = (t, t0, t1, easeFn = easeOutExpo) => easeFn(invLerp(t0, t1, t));
+
+  // Crisp stepped escapement motion for mechanical clock/ruler detents (non-sinusoidal!)
+  function steppedBeat(sec, period, sharp = 0.22) {
+    const idx = Math.floor(sec / period);
+    const frac = (sec / period) - idx;
+    return idx + easeOutQuart(clamp(frac / sharp, 0, 1));
+  }
+
+  // =========================================================================
+  // 4. CANVAS SETUP & STATIC LAID-PAPER PATTERN
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  let viewW = 1440;
+  let viewH = 900;
+  let dpr = 1;
+
+  // Static offscreen laid-paper rag pattern (100% deterministic, zero jitter)
+  const paperTile = document.createElement('canvas');
+  paperTile.width = 160;
+  paperTile.height = 160;
+  (function buildLaidPaper() {
+    const p = paperTile.getContext('2d');
+    p.clearRect(0, 0, 160, 160);
+    // Horizontal fine wire lines (authentic 15th-c laid manuscript paper)
+    p.strokeStyle = 'rgba(19, 17, 16, 0.032)';
+    p.lineWidth = 1;
+    for (let y = 0; y < 160; y += 5) {
+      p.beginPath();
+      p.moveTo(0, y + 0.5);
+      p.lineTo(160, y + 0.5);
+      p.stroke();
+    }
+    // Vertical chain lines
+    p.strokeStyle = 'rgba(19, 17, 16, 0.045)';
+    for (let x = 20; x < 160; x += 40) {
+      p.beginPath();
+      p.moveTo(x + 0.5, 0);
+      p.lineTo(x + 0.5, 160);
+      p.stroke();
+    }
+  })();
+
+  let paperPattern = null;
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = Math.max(320, window.innerWidth);
+    viewH = Math.max(240, window.innerHeight);
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    canvas.style.width = viewW + 'px';
+    canvas.style.height = viewH + 'px';
+    paperPattern = ctx.createPattern(paperTile, 'repeat');
+  }
+
+  // Logical coordinate system: 1440 x 900 centered safe theatre + full-bleed edge coverage
+  function getStageTransform() {
+    const U = Math.min(viewW / 1440, viewH / 900);
+    const ox = (viewW - 1440 * U) * 0.5;
+    const oy = (viewH - 900 * U) * 0.5;
+    // Full bleed bounds in logical 1440x900 coordinates
+    const left   = -ox / U;
+    const top    = -oy / U;
+    const right  = 1440 + ox / U;
+    const bottom = 900 + oy / U;
+    return { U, ox, oy, left, top, right, bottom, fullW: right - left, fullH: bottom - top };
+  }
+
+  // =========================================================================
+  // 5. MUSEUM-GRADE VECTOR, WOODCUT, HERALDIC & TYPOGRAPHY PRIMITIVES
+  // =========================================================================
+
+  function fillPaper(tr, baseColor = PAL.parchment) {
+    ctx.fillStyle = baseColor;
+    ctx.fillRect(tr.left - 2, tr.top - 2, tr.fullW + 4, tr.fullH + 4);
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(tr.left - 2, tr.top - 2, tr.fullW + 4, tr.fullH + 4);
+    }
+  }
+
+  function drawTrackedText(text, x, y, tracking = 0, align = 'center') {
+    const chars = Array.from(text);
+    if (chars.length === 0) return;
+    if (tracking === 0) {
+      ctx.textAlign = align;
+      ctx.fillText(text, x, y);
+      return;
+    }
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
+    let curX = x;
+    if (align === 'center') curX = x - totalW * 0.5;
+    else if (align === 'right') curX = x - totalW;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], curX, y);
+      curX += widths[i] + tracking;
+    }
+  }
+
+  function strokeTrackedText(text, x, y, tracking = 0, align = 'center') {
+    const chars = Array.from(text);
+    if (chars.length === 0) return;
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const totalW = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
+    let curX = x;
+    if (align === 'center') curX = x - totalW * 0.5;
+    else if (align === 'right') curX = x - totalW;
+    ctx.textAlign = 'left';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.strokeText(chars[i], curX, y);
+      curX += widths[i] + tracking;
+    }
+  }
+
+  function drawVerticalText(text, x, startY, stepY) {
+    const chars = Array.from(text);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], x, startY + i * stepY);
+    }
+  }
+
+  // Deterministic Woodcut Hatching inside a clip region
+  function drawHatchRect(x, y, w, h, angleDeg, spacing, color, lineWidth = 1) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    const diag = Math.hypot(w, h);
+    const cx = x + w * 0.5;
+    const cy = y + h * 0.5;
+    ctx.translate(cx, cy);
+    ctx.rotate(angleDeg * Math.PI / 180);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    for (let lx = -diag; lx <= diag; lx += spacing) {
+      ctx.moveTo(lx, -diag);
+      ctx.lineTo(lx, diag);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Crisp 8-point or 16-point Heraldic Star
+  function drawHeraldicStar(cx, cy, outerR, innerR, points, rot, fill, stroke = null, lineW = 1.5) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+    ctx.beginPath();
+    const total = points * 2;
+    for (let i = 0; i < total; i++) {
+      const a = (i * Math.PI) / points - Math.PI * 0.5;
+      const r = (i % 2 === 0) ? outerR : innerR;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineW; ctx.stroke(); }
+    ctx.restore();
+  }
+
+  // Authentic Renaissance Sol Invictus Sunburst (alternating straight & wavy gold rays)
+  function drawSolInvictus(cx, cy, coreR, outerR, rayPairs, rot) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+
+    // Secondary wavy flame rays (behind)
+    for (let i = 0; i < rayPairs; i++) {
+      const a = ((i + 0.5) / rayPairs) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(coreR * 0.85, -8);
+      ctx.bezierCurveTo(coreR + (outerR - coreR) * 0.35, -18, coreR + (outerR - coreR) * 0.65, 14, outerR * 0.88, 0);
+      ctx.bezierCurveTo(coreR + (outerR - coreR) * 0.65, 22, coreR + (outerR - coreR) * 0.35, -4, coreR * 0.85, 8);
+      ctx.closePath();
+      ctx.fillStyle = PAL.gold;
+      ctx.fill();
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Primary faceted straight sword-rays (in front)
+    for (let i = 0; i < rayPairs; i++) {
+      const a = (i / rayPairs) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      // Upper bright bevel
+      ctx.beginPath();
+      ctx.moveTo(coreR * 0.82, 0);
+      ctx.lineTo(coreR * 1.15, -11);
+      ctx.lineTo(outerR, 0);
+      ctx.closePath();
+      ctx.fillStyle = PAL.goldBright;
+      ctx.fill();
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // Lower deep-gold bevel
+      ctx.beginPath();
+      ctx.moveTo(coreR * 0.82, 0);
+      ctx.lineTo(outerR, 0);
+      ctx.lineTo(coreR * 1.15, 11);
+      ctx.closePath();
+      ctx.fillStyle = PAL.goldDeep;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Core solar disc
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = PAL.ink;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR * 0.78, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.gold;
+    ctx.fill();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = PAL.ink;
+    ctx.stroke();
+
+    // Inner engraved geometric rosette
+    drawHeraldicStar(0, 0, coreR * 0.62, coreR * 0.25, 8, 0, PAL.parchmentLight, PAL.ink, 1.3);
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR * 0.16, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // Scalloped Vermilion Wax Seal Stamp (Zero blur, razor-crisp engraving)
+  function drawWaxSeal(cx, cy, R, topText, centerText, subText, scale = 1, alpha = 1) {
+    if (alpha <= 0.001 || scale <= 0.001) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    const lobes = 22;
+    function traceScallop(rad, offset = 0) {
+      ctx.beginPath();
+      for (let i = 0; i <= 180; i++) {
+        const a = (i / 180) * Math.PI * 2;
+        // Deterministic organic wax rim using harmonic cosines (no Math.random!)
+        const wobble = 1 + 0.045 * Math.cos(lobes * a) + 0.025 * Math.sin(3 * a + 0.7) + 0.018 * Math.cos(5 * a - 1.1);
+        const r = rad * wobble;
+        const px = Math.cos(a) * r + offset;
+        const py = Math.sin(a) * r + offset;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    // Crisp hard-edged cast shadow (printmaker style, zero blur)
+    traceScallop(R, 4);
+    ctx.fillStyle = 'rgba(19, 17, 16, 0.34)';
+    ctx.fill();
+
+    // Outer deep wax rim
+    traceScallop(R, 0);
+    ctx.fillStyle = PAL.vermilionDeep;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Raised wax lip
+    traceScallop(R * 0.90, -0.8);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+
+    // Specular rim arc (hard-edged vector highlight)
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.80, -Math.PI * 0.85, -Math.PI * 0.15);
+    ctx.strokeStyle = PAL.vermilionBright;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Inner impressed ring
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.74, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.vermilionDeep;
+    ctx.fill();
+    ctx.strokeStyle = PAL.goldBright;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.65, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(244, 236, 220, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Engraved seal legend
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.textBaseline = 'middle';
+    if (topText) {
+      ctx.font = `700 ${Math.max(8, Math.round(R * 0.19))}px ${F_MONO}`;
+      drawTrackedText(topText, 0, -R * 0.39, 1.2, 'center');
+    }
+    if (centerText) {
+      ctx.font = `900 ${Math.round(R * 0.36)}px ${F_CN_BLK}`;
+      drawTrackedText(centerText, 0, 1, 2, 'center');
+    }
+    if (subText) {
+      ctx.font = `700 ${Math.max(7.5, Math.round(R * 0.16))}px ${F_EN_DISP}`;
+      drawTrackedText(subText, 0, R * 0.40, 1.2, 'center');
+    }
+
+    ctx.restore();
+  }
+
+  // Traditional Carved Square Cinnabar Chop Seal (朱红方印)
+  function drawSquareChopSeal(cx, cy, size, chars4, scale = 1, alpha = 1) {
+    if (alpha <= 0.001 || scale <= 0.001) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    const half = size * 0.5;
+
+    // Hard print shadow
+    ctx.fillStyle = 'rgba(19, 17, 16, 0.22)';
+    ctx.fillRect(-half + 3, -half + 3, size, size);
+
+    // Vermilion seal body
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fillRect(-half, -half, size, size);
+
+    // Crisp outer ink rim & inner carved frame
+    ctx.strokeStyle = PAL.vermilionDeep;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-half, -half, size, size);
+
+    ctx.strokeStyle = PAL.parchmentLight;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-half + 5, -half + 5, size - 10, size - 10);
+
+    // Hairline quadrant cross
+    ctx.strokeStyle = 'rgba(244, 236, 220, 0.4)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -half + 6); ctx.lineTo(0, half - 6);
+    ctx.moveTo(-half + 6, 0); ctx.lineTo(half - 6, 0);
+    ctx.stroke();
+
+    // 4 carved seal characters (traditional right-to-left top-to-bottom: [0] top-right, [1] bot-right, [2] top-left, [3] bot-left)
+    const glyphs = Array.from(chars4);
+    const off = size * 0.205;
+    const pos = [
+      [ off, -off],
+      [ off,  off],
+      [-off, -off],
+      [-off,  off]
+    ];
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.font = `900 ${Math.round(size * 0.31)}px ${F_CN_BLK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < Math.min(4, glyphs.length); i++) {
+      ctx.fillText(glyphs[i], pos[i][0], pos[i][1] + 1);
+    }
+
+    ctx.restore();
+  }
+
+  // Medieval Woodcut Astronomical Astrolabe (木刻浑天星盘)
+  function drawAstrolabe(cx, cy, R, reteRot, ruleRot, reveal = 1) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Top suspension throne & ring (Mater)
+    const throneH = R * 0.22;
+    ctx.save();
+    ctx.globalAlpha = clamp(reveal * 1.4, 0, 1);
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.16, -R);
+    ctx.lineTo(-R * 0.08, -R - throneH * 0.72);
+    ctx.lineTo(0, -R - throneH);
+    ctx.lineTo(R * 0.08, -R - throneH * 0.72);
+    ctx.lineTo(R * 0.16, -R);
+    ctx.closePath();
+    ctx.fillStyle = PAL.gold;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, -R - throneH - R * 0.08, R * 0.09, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = PAL.ink;
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = PAL.gold;
+    ctx.stroke();
+    ctx.restore();
+
+    // Outer Mater limb (Royal Cobalt band + Gold inner rim + Ink degrees)
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = PAL.ink;
+    ctx.stroke();
+
+    // Engraved parchment degree collar
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.89, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = PAL.ink;
+    ctx.stroke();
+
+    // 72 degree ticks + 12 Roman numerals around the outer cobalt ring
+    const romans = ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * Math.PI * 2 - Math.PI * 0.5;
+      const major = (i % 6 === 0);
+      const r0 = major ? R * 0.82 : R * 0.855;
+      const r1 = R * 0.89;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      ctx.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = major ? 1.8 : 0.9;
+      ctx.stroke();
+
+      if (major) {
+        const idx = i / 6;
+        ctx.save();
+        ctx.rotate(a + Math.PI * 0.5);
+        ctx.fillStyle = PAL.goldBright;
+        ctx.font = `700 ${Math.round(R * 0.056)}px ${F_EN_DISP}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(romans[idx], 0, -R * 0.945);
+        ctx.restore();
+      }
+    }
+
+    // Inner engraved tympan plate (climate stereographic projection arcs!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.81, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.fillStyle = PAL.parchment;
+    ctx.fillRect(-R, -R, R * 2, R * 2);
+
+    // Subtle deterministic woodcut shading in lower hemisphere (winter night)
+    drawHatchRect(-R, R * 0.14, R * 2, R, -38, 6.5, 'rgba(22, 58, 112, 0.16)', 1);
+    drawHatchRect(-R, R * 0.38, R * 2, R,  38, 8.5, 'rgba(19, 17, 16, 0.12)', 0.9);
+
+    // Stereographic Tropic of Cancer, Equator, Capricorn circles
+    const circles = [0.76, 0.56, 0.34];
+    circles.forEach((f, idx) => {
+      ctx.beginPath();
+      ctx.arc(0, 0, R * f, 0, Math.PI * 2);
+      ctx.strokeStyle = idx === 1 ? PAL.goldDeep : 'rgba(19, 17, 16, 0.45)';
+      ctx.lineWidth = idx === 1 ? 1.8 : 1;
+      ctx.stroke();
+    });
+
+    // Almucantar altitude arcs (offset centers up the meridian)
+    ctx.strokeStyle = 'rgba(22, 58, 112, 0.35)';
+    ctx.lineWidth = 1;
+    for (let k = 1; k <= 6; k++) {
+      const cyOff = -R * (0.14 + k * 0.085);
+      const rad   = R * (0.88 - k * 0.105);
+      ctx.beginPath();
+      ctx.arc(0, cyOff, Math.max(12, rad), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Meridian & East-West horizon crosshairs
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.82, 0); ctx.lineTo(R * 0.82, 0);
+    ctx.moveTo(0, -R * 0.82); ctx.lineTo(0, R * 0.82);
+    ctx.stroke();
+
+    // Rotating Rete (Eccentric Ecliptic Ring in Gold Leaf + Star Pointers)
+    ctx.save();
+    ctx.rotate(reteRot);
+    const ecY = -R * 0.16;
+    const ecR = R * 0.54;
+    // Ecliptic thick band
+    ctx.beginPath();
+    ctx.arc(0, ecY, ecR, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = R * 0.075 + 3;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, ecY, ecR, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = R * 0.075;
+    ctx.stroke();
+
+    // 12 zodiac divisions on ecliptic ring
+    for (let z = 0; z < 12; z++) {
+      const za = (z / 12) * Math.PI * 2;
+      const x0 = Math.cos(za) * (ecR - R * 0.038);
+      const y0 = ecY + Math.sin(za) * (ecR - R * 0.038);
+      const x1 = Math.cos(za) * (ecR + R * 0.038);
+      const y1 = ecY + Math.sin(za) * (ecR + R * 0.038);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+
+    // 6 gothic flame star pointers jutting from ecliptic
+    for (let s = 0; s < 6; s++) {
+      const sa = (s / 6) * Math.PI * 2 + 0.35;
+      const sx = Math.cos(sa) * ecR;
+      const sy = ecY + Math.sin(sa) * ecR;
+      const tx = Math.cos(sa) * (ecR * 0.55);
+      const ty = ecY + Math.sin(sa) * (ecR * 0.55);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(tx, ty);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      drawHeraldicStar(tx, ty, R * 0.042, R * 0.016, 4, sa, PAL.vermilion, PAL.ink, 1);
+    }
+    ctx.restore();
+
+    ctx.restore(); // end tympan clip
+
+    // Inner ring frame stroke
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.81, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Alidade sight-rule bar (pivoting across center)
+    ctx.save();
+    ctx.rotate(ruleRot);
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.88, 0);
+    ctx.lineTo(-R * 0.72, -R * 0.035);
+    ctx.lineTo(R * 0.72, -R * 0.035);
+    ctx.lineTo(R * 0.88, 0);
+    ctx.lineTo(R * 0.72, R * 0.035);
+    ctx.lineTo(-R * 0.72, R * 0.035);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cobaltDeep;
+    ctx.fill();
+    ctx.strokeStyle = PAL.goldBright;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Hairline gold meridian along alidade
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.85, 0);
+    ctx.lineTo(R * 0.85, 0);
+    ctx.strokeStyle = PAL.goldBright;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // Center axle pin (Horse & Pin)
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.075, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.gold;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.03, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  // Ornate Manuscript Border Frame with Gothic Corner Clasps
+  function drawManuscriptFrame(x, y, w, h, outerCol, innerCol, cornerStyle = 'diamond') {
+    ctx.save();
+    ctx.strokeStyle = outerCol;
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x, y, w, h);
+
+    ctx.strokeStyle = innerCol;
+    ctx.lineWidth = 1.1;
+    ctx.strokeRect(x + 8, y + 8, w - 16, h - 16);
+
+    // Corner Gothic clasps
+    const corners = [
+      [x, y, 1, 1],
+      [x + w, y, -1, 1],
+      [x, y + h, 1, -1],
+      [x + w, y + h, -1, -1]
+    ];
+    corners.forEach(([cx, cy, sx, sy]) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(sx, sy);
+      if (cornerStyle === 'diamond') {
+        ctx.fillStyle = PAL.gold;
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(22, 0);
+        ctx.lineTo(22, 8);
+        ctx.lineTo(8, 8);
+        ctx.lineTo(8, 22);
+        ctx.lineTo(0, 22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        drawHeraldicStar(14, 14, 7, 3, 4, 0, PAL.vermilion, PAL.ink, 1);
+      } else {
+        // Exhibition double medallion corner
+        ctx.fillStyle = PAL.cobalt;
+        ctx.strokeStyle = PAL.gold;
+        ctx.lineWidth = 2;
+        ctx.fillRect(-4, -4, 30, 30);
+        ctx.strokeRect(-4, -4, 30, 30);
+        drawHeraldicStar(11, 11, 9, 4, 4, Math.PI / 4, PAL.goldBright, PAL.ink, 1);
+      }
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  // Pointed Gothic Lancet Arch Path
+  function traceGothicArch(cx, bottomY, halfW, totalH, apexH) {
+    const springY = bottomY - (totalH - apexH);
+    const leftX = cx - halfW;
+    const rightX = cx + halfW;
+    const topY = bottomY - totalH;
+    ctx.beginPath();
+    ctx.moveTo(leftX, bottomY);
+    ctx.lineTo(leftX, springY);
+    ctx.quadraticCurveTo(leftX, topY + apexH * 0.25, cx, topY);
+    ctx.quadraticCurveTo(rightX, topY + apexH * 0.25, rightX, springY);
+    ctx.lineTo(rightX, bottomY);
+    ctx.closePath();
+  }
+
+  // Authentic 16-Point Nautical Wind Rose (Portolan Chiaroscuro)
+  function drawCompassRose(cx, cy, R, rot = 0, reveal = 1) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rot);
+
+    // Outer calibrated rings
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.91, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.85, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(22, 58, 112, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 64 degree ticks
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      const len = (i % 4 === 0) ? R * 0.08 : R * 0.04;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * (R * 0.91 - len), Math.sin(a) * (R * 0.91 - len));
+      ctx.lineTo(Math.cos(a) * R * 0.91, Math.sin(a) * R * 0.91);
+      ctx.strokeStyle = (i % 8 === 0) ? PAL.ink : 'rgba(19, 17, 16, 0.45)';
+      ctx.lineWidth = (i % 8 === 0) ? 1.6 : 0.8;
+      ctx.stroke();
+    }
+
+    function drawSplitPoints(count, rOut, rMid, angleOff, colLight, colDark) {
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + angleOff;
+        const aL = a - Math.PI / count;
+        const aR = a + Math.PI / count;
+        const tipX = Math.cos(a) * rOut;
+        const tipY = Math.sin(a) * rOut;
+        const midLX = Math.cos(aL) * rMid;
+        const midLY = Math.sin(aL) * rMid;
+        const midRX = Math.cos(aR) * rMid;
+        const midRY = Math.sin(aR) * rMid;
+
+        // Left bevel
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(midLX, midLY);
+        ctx.lineTo(tipX, tipY);
+        ctx.closePath();
+        ctx.fillStyle = colLight;
+        ctx.fill();
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        // Right bevel
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(tipX, tipY);
+        ctx.lineTo(midRX, midRY);
+        ctx.closePath();
+        ctx.fillStyle = colDark;
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    const rScale = lerp(0.25, 1, reveal);
+    ctx.save();
+    ctx.scale(rScale, rScale);
+
+    // Tertiary 8 points
+    drawSplitPoints(8, R * 0.60, R * 0.18, Math.PI / 8, PAL.parchmentLight, PAL.inkSoft);
+    // Secondary intercardinal 4 points (NE, SE, SW, NW)
+    drawSplitPoints(4, R * 0.76, R * 0.20, Math.PI / 4, PAL.goldBright, PAL.goldDeep);
+    // Primary cardinal 4 points (N, E, S, W)
+    drawSplitPoints(4, R * 0.94, R * 0.22, -Math.PI * 0.5, PAL.parchmentLight, PAL.cobalt);
+
+    // Vermilion North Fleur-de-lis spearhead tip
+    ctx.beginPath();
+    ctx.moveTo(0, -R * 1.13);
+    ctx.lineTo(-R * 0.085, -R * 0.90);
+    ctx.lineTo(0, -R * 0.96);
+    ctx.lineTo(R * 0.085, -R * 0.90);
+    ctx.closePath();
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Central brass rosette pin
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.13, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.gold;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.055, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+    ctx.restore();
+
+    // Cardinal letters outside ring
+    const dirs = [
+      { l: 'N', x: 0, y: -R * 1.24, col: PAL.vermilion },
+      { l: 'E', x: R * 1.13, y: 0, col: PAL.cobalt },
+      { l: 'S', x: 0, y: R * 1.14, col: PAL.cobalt },
+      { l: 'W', x: -R * 1.14, y: 0, col: PAL.cobalt }
+    ];
+    ctx.font = `700 ${Math.round(R * 0.125)}px ${F_EN_DISP}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    dirs.forEach(d => {
+      ctx.fillStyle = d.col;
+      ctx.fillText(d.l, d.x, d.y);
+    });
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 6. ACT RENDERERS (6 COMPLETELY DISTINCT ACTS, ZERO REPETITION)
+  // =========================================================================
+
+  // -------------------------------------------------------------------------
+  // ACT I (0.0s – 8.0s): 《冬夜启卷》 PROLOGUE · OPENING THE FOLIO
+  // -------------------------------------------------------------------------
+  function renderAct1(t, tr) {
+    // 1. Background Layer: Illuminated Parchment Folio + Ruled Manuscript Frame
+    fillPaper(tr, PAL.parchment);
+
+    // Subtle royal cobalt marginalia side panels beyond safe box (for 16:9 widescreen elegance)
+    if (tr.left < -1) {
+      ctx.fillStyle = PAL.cobaltDeep;
+      ctx.fillRect(tr.left - 2, tr.top - 2, -tr.left + 4, tr.fullH + 4);
+      ctx.fillRect(1440 - 2, tr.top - 2, tr.right - 1440 + 4, tr.fullH + 4);
+    }
+
+    // Outer gilt illuminated border (y=40 leaves crisp header room above for top-right badge)
+    const borderIn = seg(t, 0.25, 1.4, easeOutQuart);
+    ctx.save();
+    ctx.globalAlpha = borderIn;
+    drawManuscriptFrame(44, 40, 1352, 786, PAL.ink, PAL.gold, 'diamond');
+
+    // Architectural dividing rule separating engraving plate (left) and editorial masthead (right)
+    ctx.strokeStyle = 'rgba(22, 58, 112, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(694, 78);
+    ctx.lineTo(694, 792);
+    ctx.stroke();
+
+    // Fine top running folio header
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `600 11px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('CODEX MMXXVI—MMXXVII   ·   LIBER PRIMUS', 370, 70, 2.2, 'center');
+    drawTrackedText('PROLOGUE  //  WINTER SOLSTICE', 1030, 70, 2.2, 'center');
+    ctx.restore();
+
+    // 2. Left Half: Monumental Medieval Woodcut Armillary Astrolabe
+    const astroReveal = seg(t, 0.45, 2.1, easeOutExpo);
+    const reteRot = lerp(-1.15, 0.18, seg(t, 0.4, 3.2, easeOutQuint));
+    const ruleRot = lerp(-1.35, -0.42, seg(t, 0.6, 5.2, easeOutExpo));
+
+    ctx.save();
+    // Engraving plate inset frame
+    const plateX = 96, plateY = 108, plateW = 556, plateH = 652;
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.fillRect(plateX, plateY, plateW, plateH);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(plateX, plateY, plateW, plateH);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(plateX + 6, plateY + 6, plateW - 12, plateH - 12);
+
+    // Woodcut architectural corner hatching & celestial spandrel stars inside plate
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plateX + 7, plateY + 7, plateW - 14, plateH - 14);
+    ctx.clip();
+    drawHatchRect(plateX, plateY, plateW, 74, -45, 7, 'rgba(22, 58, 112, 0.12)', 1);
+    drawHatchRect(plateX, plateY + plateH - 74, plateW, 74, 45, 7, 'rgba(22, 58, 112, 0.12)', 1);
+    // Engraved Dürer-style celestial corner rosettes
+    const cornerStars = [
+      [plateX + 42, plateY + 42],
+      [plateX + plateW - 42, plateY + 42],
+      [plateX + 42, plateY + plateH - 42],
+      [plateX + plateW - 42, plateY + plateH - 42]
+    ];
+    cornerStars.forEach(([sx, sy]) => {
+      drawHeraldicStar(sx, sy, 14, 5, 8, 0, PAL.gold, PAL.ink, 1);
+      ctx.beginPath();
+      ctx.arc(sx, sy, 20, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(22, 58, 112, 0.32)';
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // Astrolabe centerpiece inside left plate
+    const astroCx = plateX + plateW * 0.5;
+    const astroCy = plateY + plateH * 0.5 + 16;
+    ctx.save();
+    ctx.translate(astroCx, astroCy);
+    const sc = lerp(0.84, 1.0, astroReveal);
+    ctx.scale(sc, sc);
+    ctx.globalAlpha = clamp(astroReveal * 1.3, 0, 1);
+    drawAstrolabe(0, 0, 214, reteRot, ruleRot, astroReveal);
+    ctx.restore();
+
+    // Plate caption below astrolabe
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `600 11px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('FIG. I  —  ASTROLABIUM HIEMALE  ·  23°26\'N', astroCx, plateY + plateH - 28, 2, 'center');
+    ctx.restore();
+
+    // 3. Right Half: Museum Poster Monumental Typography & Wax Seal
+    const titleX = 748;
+    const titleRight = 1344;
+    const titleW = titleRight - titleX;
+
+    // Eyebrow index & crisp gold rule
+    const pEyebrow = seg(t, 0.85, 1.75, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pEyebrow;
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `700 13px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('ACT I  ·  THE CHRONICLE OPENS', titleX, 166, 4.5, 'left');
+
+    const ruleW = titleW * seg(t, 0.9, 1.9, easeOutExpo);
+    ctx.fillStyle = PAL.gold;
+    ctx.fillRect(titleX, 188, ruleW, 2.5);
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(titleX, 194, ruleW * 0.62, 1);
+    ctx.restore();
+
+    // Monumental Display Line 1: "二零二六" (masked blind reveal, ZERO wobble)
+    const pLine1 = seg(t, 1.05, 2.05, easeOutExpo);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(titleX - 10, 212, titleW + 20, 152);
+    ctx.clip();
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `900 116px ${F_CN_BLK}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('二零二六', titleX, lerp(395, 294, pLine1), 16, 'left');
+    ctx.restore();
+
+    // Ornamental divider line with centered gold 8-point star
+    const pDiv = seg(t, 1.45, 2.35, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pDiv;
+    const divY = 392;
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(titleX, divY);
+    ctx.lineTo(titleX + 180 * pDiv, divY);
+    ctx.moveTo(titleX + 230, divY);
+    ctx.lineTo(titleX + 230 + (titleW - 230) * pDiv, divY);
+    ctx.stroke();
+    drawHeraldicStar(titleX + 205, divY, 13, 5, 8, lerp(-0.5, 0, pDiv), PAL.gold, PAL.ink, 1.2);
+
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `600 12px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('FINIS ANNI VETERIS', titleRight, divY - 16, 3.5, 'right');
+    ctx.restore();
+
+    // Monumental Display Line 2: "终 章" (Cobalt architectural contrast)
+    const pLine2 = seg(t, 1.35, 2.3, easeOutExpo);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(titleX - 10, 418, 400, 148);
+    ctx.clip();
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `900 114px ${F_CN_BLK}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('终章', titleX, lerp(590, 496, pLine2), 26, 'left');
+    ctx.restore();
+
+    // Vermilion Wax Seal drops cleanly at t=2.05s..2.50s beside "终章"
+    const pSeal = seg(t, 2.0, 2.48, easeOutQuart);
+    if (pSeal > 0) {
+      const sealScale = lerp(1.52, 1.0, pSeal);
+      const sealAlpha = clamp(pSeal * 1.8, 0, 1);
+      // Stamp impact hairline ring (crisp, non-blurry, vanishes quickly)
+      const pRing = seg(t, 2.35, 2.95, easeOutExpo);
+      if (pRing > 0 && pRing < 1) {
+        ctx.save();
+        ctx.globalAlpha = (1 - pRing) * 0.65;
+        ctx.beginPath();
+        ctx.arc(1214, 496, lerp(68, 108, pRing), 0, Math.PI * 2);
+        ctx.strokeStyle = PAL.vermilion;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawWaxSeal(1214, 496, 68, 'MMXXVI', '终章', 'SOLSTICE', sealScale, sealAlpha);
+    }
+
+    // Poetic Epigraph & Editorial Colophon below
+    const pPoem = seg(t, 2.35, 3.25, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pPoem;
+    // Crisp vertical crimson accent rule
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fillRect(titleX, 608, 4, 72 * pPoem);
+
+    ctx.fillStyle = PAL.inkSoft;
+    ctx.font = `600 22px ${F_CN_SER}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('岁寒夜长，旧历将合。', titleX + 24, 626, 5, 'left');
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `400 19px ${F_CN_LGT}`;
+    drawTrackedText('于群星静止之刻，启此旅人之卷。', titleX + 24, 664, 4, 'left');
+
+    // Bottom museum colophon rule & coordinates
+    ctx.strokeStyle = 'rgba(19, 17, 16, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(titleX, 726);
+    ctx.lineTo(titleRight, 726);
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `500 11px ${F_MONO}`;
+    drawTrackedText('EDITION I  ·  WOODCUT & FOLIO', titleX, 748, 2, 'left');
+    drawTrackedText('PLATE 01 / 06', titleRight, 748, 2, 'right');
+    ctx.restore();
+
+    // 4. Foreground Layer: Twin Royal Cobalt Velvet Curtains Parting (0.0s – 1.75s)
+    const curtainOpen = seg(t, 0.08, 1.72, easeInOutQuart);
+    const halfSpan = tr.fullW * 0.5 + 10;
+    const drawEdge = lerp(0, halfSpan - 24, curtainOpen); // leaves regal subtle cobalt edge trim
+
+    function drawCurtainHalf(side) {
+      // side = -1 left, +1 right
+      const edgeX = (side === -1) ? (720 - drawEdge) : (720 + drawEdge);
+      const outerX = (side === -1) ? tr.left - 10 : tr.right + 10;
+      const cw = Math.abs(edgeX - outerX);
+      if (cw <= 2) return;
+      const x0 = Math.min(edgeX, outerX);
+
+      ctx.save();
+      ctx.fillStyle = PAL.cobalt;
+      ctx.fillRect(x0, tr.top - 4, cw, tr.fullH + 8);
+
+      // Hard-edged architectural pleated folds (NO soft gradients!)
+      const foldCount = 7;
+      const foldW = Math.max(26, cw / foldCount);
+      for (let i = 0; i < foldCount; i++) {
+        const fx = (side === -1) ? (edgeX - (i + 1) * foldW) : (edgeX + i * foldW);
+        ctx.fillStyle = (i % 2 === 0) ? PAL.cobaltDeep : PAL.cobaltBright;
+        ctx.fillRect(fx, tr.top - 4, foldW * 0.42, tr.fullH + 8);
+        // Crisp woodcut vertical shadow rule
+        ctx.fillStyle = PAL.ink;
+        ctx.fillRect(fx, tr.top - 4, 2, tr.fullH + 8);
+      }
+
+      // Gilded embroidered inner hem along parting edge
+      const hemX = (side === -1) ? (edgeX - 18) : edgeX;
+      ctx.fillStyle = PAL.gold;
+      ctx.fillRect(hemX, tr.top - 4, 18, tr.fullH + 8);
+      ctx.fillStyle = PAL.cobaltDeep;
+      ctx.fillRect(hemX + 4, tr.top - 4, 10, tr.fullH + 8);
+
+      // Gold geometric diamonds embroidered down the hem
+      for (let dy = 36; dy < 880; dy += 44) {
+        drawHeraldicStar(hemX + 9, dy, 6, 2.5, 4, 0, PAL.goldBright, null);
+      }
+
+      // Crisp inner drop shadow onto parchment
+      ctx.fillStyle = 'rgba(19, 17, 16, 0.28)';
+      ctx.fillRect(side === -1 ? edgeX : edgeX - 10, tr.top - 4, 10, tr.fullH + 8);
+      ctx.restore();
+    }
+    drawCurtainHalf(-1);
+    drawCurtainHalf(1);
+
+    // Subtle heraldic medallion locked on curtain seam at t=0 before parting
+    if (curtainOpen < 0.25) {
+      const medAlpha = 1 - curtainOpen / 0.25;
+      ctx.save();
+      ctx.globalAlpha = medAlpha;
+      drawWaxSeal(720, 450, 74, 'ANNO', '启卷', '2026', 1, medAlpha);
+      ctx.restore();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT II (8.0s – 16.0s): 《焦虑之迷宫》 THE LABYRINTH OF HASTE
+  // -------------------------------------------------------------------------
+  function renderAct2(t, tr) {
+    const lt = t - 8.0; // 0..8s
+
+    // 1. Background: Deep Ink Nocturnal Masonry + Receding Gothic Arches (5 depth planes)
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(tr.left - 2, tr.top - 2, tr.fullW + 4, tr.fullH + 4);
+
+    // Architectural rhythmic camera push-in (3 crisp deliberate beats, NOT linear sine wobble!)
+    const depthPush = seg(lt, 0.0, 1.3, easeOutQuint) * 0.65
+                    + seg(lt, 2.8, 3.6, easeOutQuart) * 0.20
+                    + seg(lt, 5.2, 6.2, easeOutQuart) * 0.15;
+
+    // 5 nested Gothic cathedral arches creating profound Boschian perspective tunnel
+    const archPlanes = [
+      { hw: 680, h: 860, apex: 260, fill: PAL.cobaltDeep, stroke: PAL.goldDeep, hatch: false },
+      { hw: 550, h: 760, apex: 220, fill: PAL.inkSoft,    stroke: PAL.gold,     hatch: true  },
+      { hw: 430, h: 660, apex: 190, fill: PAL.cobalt,     stroke: PAL.parchmentAged, hatch: false },
+      { hw: 326, h: 565, apex: 162, fill: PAL.parchmentAged, stroke: PAL.ink,   hatch: true  },
+      { hw: 242, h: 480, apex: 138, fill: PAL.parchmentLight, stroke: PAL.ink,  hatch: false }
+    ];
+
+    archPlanes.forEach((ap, idx) => {
+      const pIn = seg(lt, idx * 0.14, 0.75 + idx * 0.14, easeOutQuint);
+      const scale = lerp(0.86, 1.0, pIn) * (1 + depthPush * 0.045 * (idx + 1) * 0.35);
+      const hw = ap.hw * scale;
+      const hh = ap.h * scale;
+      const apex = ap.apex * scale;
+      const botY = 850;
+
+      ctx.save();
+      traceGothicArch(720, botY, hw, hh, apex);
+      ctx.fillStyle = ap.fill;
+      ctx.fill();
+
+      // Woodcut cross-hatching inside spandrel arches
+      if (ap.hatch) {
+        ctx.save();
+        ctx.clip();
+        drawHatchRect(720 - hw, botY - hh, hw * 2, hh, idx % 2 === 0 ? 45 : -45, 7, 'rgba(19, 17, 16, 0.18)', 1.1);
+        drawHatchRect(720 - hw, botY - hh, hw * 2, hh, idx % 2 === 0 ? -45 : 45, 14, 'rgba(19, 17, 16, 0.10)', 0.8);
+        ctx.restore();
+      }
+
+      traceGothicArch(720, botY, hw, hh, apex);
+      ctx.strokeStyle = ap.stroke;
+      ctx.lineWidth = idx === 4 ? 3 : 2;
+      ctx.stroke();
+
+      // Double Gothic inner molding line
+      traceGothicArch(720, botY, hw - 9, hh - 10, apex - 6);
+      ctx.strokeStyle = idx >= 3 ? PAL.goldDeep : 'rgba(212, 162, 56, 0.42)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 2. Flanking Boschian Woodcut Labyrinth Towers & Stepping Escapement Wheels
+    // Mechanical escapement ticks in crisp beats every 0.5s (aligned to harpsichord pulse)
+    const tickStep = steppedBeat(lt, 0.5, 0.24);
+    const wheelRot = tickStep * (Math.PI / 12);
+
+    function drawLabyrinthFlank(side) {
+      const fx = (side === -1) ? 168 : 1272;
+      const pFlank = seg(lt, 0.25, 1.35, easeOutExpo);
+      const slideX = lerp(side * 120, 0, pFlank);
+
+      ctx.save();
+      ctx.translate(fx + slideX, 450);
+
+      // Vertical engraved architectural pilaster with stacked Boschian labyrinth cells
+      ctx.fillStyle = PAL.parchment;
+      ctx.fillRect(-98, -320, 196, 640);
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(-98, -320, 196, 640);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-90, -312, 180, 624);
+
+      // Upper & Lower stacked pointed niches with Escher stair zig-zags
+      [-196, 196].forEach((ny, nIdx) => {
+        ctx.save();
+        ctx.translate(0, ny);
+        traceGothicArch(0, 90, 66, 176, 56);
+        ctx.fillStyle = nIdx === 0 ? PAL.cobaltDeep : PAL.ink;
+        ctx.fill();
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Clip inside niche and draw Boschian nested pointed vaults + Escher stepped staircases
+        ctx.save();
+        ctx.clip();
+        // Receding inner lancet arch ribs
+        for (let a = 1; a <= 3; a++) {
+          traceGothicArch(0, 90, 66 - a * 13, 176 - a * 20, 56 - a * 8);
+          ctx.strokeStyle = 'rgba(212, 162, 56, 0.42)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        }
+        // Diagonal Escher stone labyrinth flights
+        for (let s = 0; s < 6; s++) {
+          const sy = -42 + s * 22;
+          const sx = (s % 2 === 0 ? -50 + s * 5 : 4 - s * 4);
+          ctx.fillStyle = (s % 2 === 0) ? PAL.parchmentAged : PAL.gold;
+          ctx.fillRect(sx, sy, 52, 8);
+          ctx.strokeStyle = PAL.ink;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx, sy, 52, 8);
+          // Stepped support pillar
+          ctx.fillStyle = PAL.inkSoft;
+          ctx.fillRect(sx + (s % 2 === 0 ? 44 : 0), sy + 8, 8, 14);
+        }
+        // Crisp woodcut diagonal shading
+        drawHatchRect(-70, -90, 140, 180, side * 38, 7, 'rgba(19, 17, 16, 0.28)', 0.9);
+        ctx.restore();
+
+        // Vermilion pendulum plumb-line inside niche
+        ctx.strokeStyle = PAL.vermilion;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -84);
+        ctx.lineTo(0, 68);
+        ctx.stroke();
+        drawHeraldicStar(0, 48, 9, 4, 4, 0, PAL.goldBright, PAL.ink, 1);
+        ctx.restore();
+      });
+
+      // Center stepping clock escapement wheel (no smooth sin wobble, sharp clock detents!)
+      ctx.save();
+      ctx.rotate(side * wheelRot);
+      const wr = 72;
+      ctx.beginPath();
+      ctx.arc(0, 0, wr, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.parchmentLight;
+      ctx.fill();
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // 16 ratchet teeth
+      for (let g = 0; g < 16; g++) {
+        const ga = (g / 16) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ga) * (wr - 14), Math.sin(ga) * (wr - 14));
+        ctx.lineTo(Math.cos(ga) * (wr + 9), Math.sin(ga) * (wr + 9));
+        ctx.strokeStyle = (g % 4 === 0) ? PAL.vermilion : PAL.ink;
+        ctx.lineWidth = (g % 4 === 0) ? 2.6 : 1.6;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, wr * 0.68, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.cobalt;
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      // 4 architectural spokes
+      for (let sp = 0; sp < 4; sp++) {
+        const sa = sp * Math.PI * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(sa) * -wr * 0.68, Math.sin(sa) * -wr * 0.68);
+        ctx.lineTo(Math.cos(sa) * wr * 0.68, Math.sin(sa) * wr * 0.68);
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.gold;
+      ctx.fill();
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore();
+    }
+    drawLabyrinthFlank(-1);
+    drawLabyrinthFlank(1);
+
+    // 3. Precision Mechanical Vernier Calibration Rulers (Top & Bottom Horizontal Rails)
+    const pRuler = seg(lt, 0.35, 1.25, easeOutExpo);
+    const vernierOffset = tickStep * 36;
+
+    function drawVernierRail(y, dir, labelLeft, labelRight) {
+      ctx.save();
+      ctx.globalAlpha = pRuler;
+      const railH = 58;
+      const headH = 18;
+      const rx = 286, rw = 868;
+      const topY = y - railH * 0.5;
+
+      // Solid deep-ink precision brass caliper housing (guarantees 100% label contrast!)
+      ctx.fillStyle = PAL.ink;
+      ctx.fillRect(rx, topY, rw, railH);
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(rx, topY, rw, railH);
+
+      // Engraved header bezel strip inside top of caliper
+      ctx.fillStyle = PAL.cobaltDeep;
+      ctx.fillRect(rx + 1, topY + 1, rw - 2, headH);
+      ctx.strokeStyle = 'rgba(212, 162, 56, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(rx + 1, topY + headH);
+      ctx.lineTo(rx + rw - 1, topY + headH);
+      ctx.stroke();
+
+      // Razor-crisp brass-gold labels seated inside the dark cobalt bezel (ZERO contrast collisions!)
+      ctx.fillStyle = PAL.goldBright;
+      ctx.font = `600 9.5px ${F_MONO}`;
+      ctx.textBaseline = 'middle';
+      drawTrackedText(labelLeft, rx + 12, topY + headH * 0.5 + 0.5, 2, 'left');
+      drawTrackedText(labelRight, rx + rw - 12, topY + headH * 0.5 + 0.5, 2, 'right');
+
+      // Clipped moving precision degree scale ticks in lower chamber
+      const scaleTop = topY + headH;
+      const scaleH = railH - headH;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(rx + 2, scaleTop + 1, rw - 4, scaleH - 2);
+      ctx.clip();
+
+      const spacing = 18;
+      const shift = ((vernierOffset * dir) % (spacing * 5) + spacing * 5) % (spacing * 5);
+      for (let i = -5; i < rw / spacing + 6; i++) {
+        const tx = rx + i * spacing + shift;
+        const isMajor = (((i % 5) + 5) % 5) === 0;
+        ctx.beginPath();
+        ctx.moveTo(tx, scaleTop + 1);
+        ctx.lineTo(tx, scaleTop + (isMajor ? 18 : 10));
+        ctx.strokeStyle = isMajor ? PAL.goldBright : 'rgba(244, 236, 220, 0.45)';
+        ctx.lineWidth = isMajor ? 1.6 : 0.9;
+        ctx.stroke();
+
+        if (isMajor) {
+          const val = Math.abs(Math.round(120 + i * 3 + Math.floor(vernierOffset / 18) * dir)) % 365;
+          ctx.fillStyle = PAL.parchmentAged;
+          ctx.font = `500 9px ${F_MONO}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(val).padStart(3, '0'), tx, scaleTop + 28);
+        }
+      }
+      ctx.restore();
+
+      // Vermilion center registration needle
+      ctx.fillStyle = PAL.vermilion;
+      ctx.beginPath();
+      ctx.moveTo(720, scaleTop - 2);
+      ctx.lineTo(713, scaleTop + 9);
+      ctx.lineTo(727, scaleTop + 9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(719, scaleTop, 2, scaleH);
+
+      ctx.restore();
+    }
+
+    drawVernierRail(150, -1, 'ACT II // LABYRINTH OF NOISE', 'SCALE: 365 DAYS / CYCLE');
+    drawVernierRail(742,  1, 'CADENCE: 120 BPM ESCAPEMENT', 'STATUS: ACCELERATION');
+
+    // 4. Center Nave Hero Monumental Typography: "世界奔跑"
+    // Two razor-sharp heavy letterpress heraldic plates sliding cleanly from left & right
+    const pTopBlock = seg(lt, 0.85, 1.95, easeOutExpo);
+    const pBotBlock = seg(lt, 1.15, 2.25, easeOutExpo);
+
+    // Top Monumental Plate: "世 界" (Ivory on Deep Ink with Gold Fillet)
+    ctx.save();
+    const topSlide = lerp(-240, 0, pTopBlock);
+    ctx.globalAlpha = clamp(pTopBlock * 1.4, 0, 1);
+    ctx.translate(720 + topSlide, 344);
+
+    // Hard offset shadow (printmaker registration)
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fillRect(-258 + 8, -74 + 8, 516, 148);
+    // Chamfered ink plaque
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(-258, -74, 516, 148);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(-250, -66, 500, 132);
+
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.font = `900 112px ${F_CN_BLK}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('世界', 0, 4, 48, 'center');
+
+    // Flanking heraldic diamonds
+    drawHeraldicStar(-210, 0, 12, 5, 4, 0, PAL.gold, PAL.ink, 1);
+    drawHeraldicStar( 210, 0, 12, 5, 4, 0, PAL.gold, PAL.ink, 1);
+    ctx.restore();
+
+    // Bottom Monumental Plate: "奔 跑" (Deep Ink on Bright Parchment with Cobalt Shadow)
+    ctx.save();
+    const botSlide = lerp(240, 0, pBotBlock);
+    ctx.globalAlpha = clamp(pBotBlock * 1.4, 0, 1);
+    ctx.translate(720 + botSlide, 514);
+
+    // Hard offset shadow in Royal Cobalt
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fillRect(-258 - 8, -74 + 8, 516, 148);
+    // Crisp Parchment plate
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.fillRect(-258, -74, 516, 148);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(-258, -74, 516, 148);
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-248, -64, 496, 128);
+
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `900 112px ${F_CN_BLK}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('奔跑', 0, 4, 48, 'center');
+
+    // Crimson corner accents
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fillRect(-248, -64, 18, 18);
+    ctx.fillRect(230, 46, 18, 18);
+    ctx.restore();
+
+    // Crisp Poetic Sub-Banner beneath plates (y = 636, generous clearance above y=742 vernier rail!)
+    const pSub = seg(lt, 1.85, 2.75, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pSub;
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(466, 614, 508, 44);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(466, 614, 508, 44);
+
+    ctx.fillStyle = PAL.parchment;
+    ctx.font = `600 18px ${F_CN_SER}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('钟摆催促，万巷回环，唯心未曾停步', 720, 637, 4, 'center');
+    ctx.restore();
+
+    // Top archival title above upper arch
+    ctx.save();
+    ctx.globalAlpha = seg(lt, 0.5, 1.2, easeOutExpo);
+    ctx.fillStyle = PAL.parchment;
+    ctx.font = `700 13px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('THE WORLD RUNS  ·  LABYRINTHUS MMXXVI', 720, 62, 5.5, 'center');
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT III (16.0s – 24.0s): 《彩绘玻璃觉醒》 STAINED GLASS AWAKENING
+  // -------------------------------------------------------------------------
+  // Hard-edged leaded stained glass pane helper (ZERO blurry glows!)
+  function fillStainedShard(tracePathFn, litColor, facetColor, igniteProgress, darkBase = PAL.unlitGlass) {
+    // 1. Base unlit glass pane
+    ctx.save();
+    tracePathFn();
+    ctx.fillStyle = darkBase;
+    ctx.fill();
+
+    // 2. Hard-edged geometric awakening fill (strict polygonal illumination + cathedral glass inner bevel)
+    if (igniteProgress > 0.001) {
+      ctx.save();
+      ctx.clip();
+      ctx.globalAlpha = clamp(igniteProgress * 1.15, 0, 1);
+      ctx.fillStyle = litColor;
+      ctx.fill();
+
+      // Authentic hard-edged cathedral stained glass inner jewel bevel border (zero blurry glow!)
+      ctx.globalAlpha = clamp(igniteProgress, 0, 1);
+      tracePathFn();
+      ctx.strokeStyle = facetColor;
+      ctx.lineWidth = 11;
+      ctx.stroke();
+
+      // Delicate inner silver-stain grisaille trim stroke
+      tracePathFn();
+      ctx.strokeStyle = 'rgba(250, 245, 234, 0.24)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Heavy Gothic Iron-Lead Came Outline (#131110)
+    tracePathFn();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 3.6;
+    ctx.lineJoin = 'miter';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function renderAct3(t, tr) {
+    const lt = t - 16.0; // 0..8s
+    const cx = 720, cy = 445;
+
+    // 1. Full-Bleed Gothic Stained-Glass Cathedral Wall Background (Lead Quarry Mosaics)
+    ctx.fillStyle = PAL.leadDark;
+    ctx.fillRect(tr.left - 2, tr.top - 2, tr.fullW + 4, tr.fullH + 4);
+
+    // Outer Stained Glass Diamond Quarries (Spandrel background spanning full viewport!)
+    const spandrelIgnite = seg(lt, 2.2, 3.8, easeOutExpo);
+    const tileW = 72, tileH = 104;
+    const cols = Math.ceil((tr.fullW + 160) / tileW);
+    const rows = Math.ceil((tr.fullH + 160) / tileH);
+    const startX = Math.floor(tr.left / tileW) * tileW - tileW;
+    const startY = Math.floor(tr.top / tileH) * tileH - tileH;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const qx = startX + c * tileW + (r % 2 === 0 ? 0 : tileW * 0.5);
+        const qy = startY + r * tileH;
+        const dist = Math.hypot(qx - cx, qy - cy);
+        if (dist < 305) continue; // covered by grand rose
+
+        // Deterministic stained-glass jewel color pattern
+        const idx = Math.abs(c * 3 + r * 5) % 6;
+        let litCol = PAL.cobaltDeep;
+        let facCol = 'rgba(36, 86, 158, 0.35)';
+        if (idx === 1) { litCol = PAL.cobalt; facCol = 'rgba(212, 162, 56, 0.16)'; }
+        else if (idx === 3) { litCol = PAL.vermilionDeep; facCol = 'rgba(223, 62, 52, 0.28)'; }
+        else if (idx === 5) { litCol = PAL.goldDeep; facCol = 'rgba(237, 200, 104, 0.25)'; }
+
+        // Radial wave ignition time per quarry
+        const qDelay = 2.0 + clamp((dist - 320) / 720, 0, 1) * 1.4;
+        const qLit = seg(lt, qDelay, qDelay + 0.75, easeOutExpo);
+
+        ctx.beginPath();
+        ctx.moveTo(qx, qy - tileH * 0.5);
+        ctx.lineTo(qx + tileW * 0.5, qy);
+        ctx.lineTo(qx, qy + tileH * 0.5);
+        ctx.lineTo(qx - tileW * 0.5, qy);
+        ctx.closePath();
+
+        ctx.fillStyle = qLit > 0.05 ? litCol : PAL.unlitGlass;
+        ctx.globalAlpha = qLit > 0.05 ? lerp(0.35, 1.0, qLit) : 1.0;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Crisp inner bevel on lit diamond
+        if (qLit > 0.4) {
+          ctx.beginPath();
+          ctx.moveTo(qx, qy - tileH * 0.46);
+          ctx.lineTo(qx + tileW * 0.46, qy);
+          ctx.lineTo(qx, qy);
+          ctx.closePath();
+          ctx.fillStyle = facCol;
+          ctx.fill();
+        }
+
+        // Thick iron lead cames
+        ctx.beginPath();
+        ctx.moveTo(qx, qy - tileH * 0.5);
+        ctx.lineTo(qx + tileW * 0.5, qy);
+        ctx.lineTo(qx, qy + tileH * 0.5);
+        ctx.lineTo(qx - tileW * 0.5, qy);
+        ctx.closePath();
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+      }
+    }
+
+    // 2. GRAND 12-FOLD GOTHIC ROSE WINDOW (cx=720, cy=445, R=356)
+    const roseR = 356;
+
+    // Outer heavy stone-ink frame ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, roseR + 18, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.ink;
+    ctx.fill();
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // 24 gold cathedral rivets around outer stone ring
+    for (let rv = 0; rv < 24; rv++) {
+      const ra = (rv / 24) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ra) * (roseR + 9), cy + Math.sin(ra) * (roseR + 9), 2.8, 0, Math.PI * 2);
+      ctx.fillStyle = PAL.goldBright;
+      ctx.fill();
+    }
+
+    // Ring 3 (Outer 24 Crown Polygons, R = 278..352)
+    for (let i = 0; i < 24; i++) {
+      const a0 = (i / 24) * Math.PI * 2 - Math.PI * 0.5;
+      const a1 = ((i + 1) / 24) * Math.PI * 2 - Math.PI * 0.5;
+      const am = (a0 + a1) * 0.5;
+      // Clockwise + symmetric wave ignition (1.65s .. 3.2s)
+      const waveIdx = Math.min(i, 24 - i);
+      const tStart = 1.75 + waveIdx * 0.085;
+      const pLit = seg(lt, tStart, tStart + 0.55, easeOutExpo);
+
+      const paletteCycle = [
+        [PAL.cobaltBright, 'rgba(244, 236, 220, 0.20)'],
+        [PAL.gold,         'rgba(250, 245, 234, 0.30)'],
+        [PAL.vermilion,    'rgba(237, 200, 104, 0.22)'],
+        [PAL.parchment,    'rgba(212, 162, 56, 0.25)']
+      ];
+      const [col, fac] = paletteCycle[i % 4];
+
+      fillStainedShard(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * 276, cy + Math.sin(a0) * 276);
+        ctx.lineTo(cx + Math.cos(a0) * 336, cy + Math.sin(a0) * 336);
+        ctx.lineTo(cx + Math.cos(am) * 352, cy + Math.sin(am) * 352);
+        ctx.lineTo(cx + Math.cos(a1) * 336, cy + Math.sin(a1) * 336);
+        ctx.lineTo(cx + Math.cos(a1) * 276, cy + Math.sin(a1) * 276);
+        ctx.closePath();
+      }, col, fac, pLit);
+
+      // Inner jewel rosette pip inside every even crown shard
+      if (i % 2 === 0 && pLit > 0.25) {
+        ctx.save();
+        ctx.globalAlpha = pLit;
+        ctx.beginPath();
+        ctx.arc(cx + Math.cos(am) * 314, cy + Math.sin(am) * 314, 11, 0, Math.PI * 2);
+        ctx.fillStyle = (i % 4 === 0) ? PAL.goldBright : PAL.parchmentLight;
+        ctx.fill();
+        ctx.strokeStyle = PAL.ink;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Ring 2 (12 Monumental Faceted Kite Petals, R = 186..276)
+    for (let i = 0; i < 12; i++) {
+      const a0 = (i / 12) * Math.PI * 2 - Math.PI * 0.5;
+      const a1 = ((i + 1) / 12) * Math.PI * 2 - Math.PI * 0.5;
+      const am = (a0 + a1) * 0.5;
+
+      const tStart = 1.05 + (i % 6) * 0.12 + (i >= 6 ? 0.18 : 0);
+      const pLit = seg(lt, tStart, tStart + 0.55, easeOutExpo);
+
+      const isGold   = (i % 3 === 0);
+      const isVerm   = (i % 3 === 1);
+      const colMain  = isGold ? PAL.gold : (isVerm ? PAL.vermilion : PAL.cobaltBright);
+      const colSide  = isGold ? PAL.parchment : (isVerm ? PAL.cobalt : PAL.goldBright);
+
+      // Left gusset triangle
+      fillStainedShard(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * 186, cy + Math.sin(a0) * 186);
+        ctx.lineTo(cx + Math.cos(a0) * 276, cy + Math.sin(a0) * 276);
+        ctx.lineTo(cx + Math.cos(am) * 276, cy + Math.sin(am) * 276);
+        ctx.closePath();
+      }, colSide, 'rgba(255,255,255,0.16)', pLit);
+
+      // Right gusset triangle
+      fillStainedShard(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a1) * 186, cy + Math.sin(a1) * 186);
+        ctx.lineTo(cx + Math.cos(am) * 276, cy + Math.sin(am) * 276);
+        ctx.lineTo(cx + Math.cos(a1) * 276, cy + Math.sin(a1) * 276);
+        ctx.closePath();
+      }, colSide, 'rgba(19,17,16,0.14)', pLit);
+
+      // Central pointed Gothic petal
+      fillStainedShard(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * 186, cy + Math.sin(a0) * 186);
+        ctx.lineTo(cx + Math.cos(am) * 276, cy + Math.sin(am) * 276);
+        ctx.lineTo(cx + Math.cos(a1) * 186, cy + Math.sin(a1) * 186);
+        ctx.lineTo(cx + Math.cos(am) * 204, cy + Math.sin(am) * 204);
+        ctx.closePath();
+      }, colMain, 'rgba(250, 245, 234, 0.22)', pLit);
+
+      // Painted stained-glass fleur accent inside petal
+      if (pLit > 0.35) {
+        ctx.save();
+        ctx.globalAlpha = pLit;
+        drawHeraldicStar(cx + Math.cos(am) * 238, cy + Math.sin(am) * 238, 12, 4.5, 4, am, PAL.parchmentLight, PAL.ink, 1.4);
+        ctx.restore();
+      }
+    }
+
+    // Ring 1 (Inner 12 Lancet Rays, R = 104..186)
+    for (let i = 0; i < 12; i++) {
+      const a0 = (i / 12) * Math.PI * 2 - Math.PI * 0.5;
+      const a1 = ((i + 1) / 12) * Math.PI * 2 - Math.PI * 0.5;
+      const am = (a0 + a1) * 0.5;
+
+      const tStart = 0.45 + (i % 4) * 0.11;
+      const pLit = seg(lt, tStart, tStart + 0.50, easeOutExpo);
+      const col = (i % 2 === 0) ? PAL.cobalt : PAL.vermilion;
+      const fac = (i % 2 === 0) ? 'rgba(237, 200, 104, 0.20)' : 'rgba(250, 245, 234, 0.22)';
+
+      fillStainedShard(() => {
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * 104, cy + Math.sin(a0) * 104);
+        ctx.lineTo(cx + Math.cos(a0) * 168, cy + Math.sin(a0) * 168);
+        ctx.lineTo(cx + Math.cos(am) * 188, cy + Math.sin(am) * 188);
+        ctx.lineTo(cx + Math.cos(a1) * 168, cy + Math.sin(a1) * 168);
+        ctx.lineTo(cx + Math.cos(a1) * 104, cy + Math.sin(a1) * 104);
+        ctx.closePath();
+      }, col, fac, pLit);
+
+      // Gold dividing mullion rib
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a0) * 104, cy + Math.sin(a0) * 104);
+      ctx.lineTo(cx + Math.cos(a0) * 354, cy + Math.sin(a0) * 354);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+    }
+
+    // Concentric heavy lead rings locking the Rose together
+    [104, 186, 276, 354].forEach((r, idx) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = idx === 3 ? 6 : 4.5;
+      ctx.stroke();
+      ctx.strokeStyle = idx === 0 ? PAL.goldBright : 'rgba(212, 162, 56, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    });
+
+    // Ring 0 (Core Heraldic Octagonal Medallion — ignites first at 0.15s!)
+    const pCore = seg(lt, 0.10, 0.95, easeOutExpo);
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Outer 8-pointed gold star framing core
+    drawHeraldicStar(0, 0, 114, 88, 8, Math.PI / 8, pCore > 0.1 ? PAL.gold : PAL.unlitGlass, PAL.ink, 3.6);
+    // Crisp illuminated parchment medallion heart
+    ctx.beginPath();
+    ctx.arc(0, 0, 84, 0, Math.PI * 2);
+    ctx.fillStyle = pCore > 0.1 ? PAL.parchmentLight : PAL.unlitGlass;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Monumental Center Calligraphy Glyph: "醒" (Awaken)
+    const pGlyph = seg(lt, 0.55, 1.45, easeOutExpo);
+    ctx.globalAlpha = pGlyph;
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `900 94px ${F_CN_BLK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('醒', 0, 4);
+    ctx.restore();
+
+    // 3. Flanking Left & Right Gothic Heraldic Vertical Banners (ZERO overlap with Rose!)
+    // Rose occupies x = 346..1094. Left banner sits x = 86..234, Right banner sits x = 1206..1354!
+    const pBanners = seg(lt, 2.35, 3.45, easeOutExpo);
+
+    function drawGothicBanner(bx, textChars, subEn, accentCol, side) {
+      const slideY = lerp(side * 90, 0, pBanners);
+      ctx.save();
+      ctx.globalAlpha = clamp(pBanners * 1.35, 0, 1);
+      ctx.translate(bx, 445 + slideY);
+
+      const bw = 136, bh = 540;
+      // Pointed gothic heraldic pennant silhouette
+      ctx.beginPath();
+      ctx.moveTo(0, -bh * 0.5 - 38);
+      ctx.lineTo(bw * 0.5, -bh * 0.5 + 14);
+      ctx.lineTo(bw * 0.5, bh * 0.5 - 14);
+      ctx.lineTo(0, bh * 0.5 + 38);
+      ctx.lineTo(-bw * 0.5, bh * 0.5 - 14);
+      ctx.lineTo(-bw * 0.5, -bh * 0.5 + 14);
+      ctx.closePath();
+
+      ctx.fillStyle = PAL.ink;
+      ctx.fill();
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Inner gilded frame
+      ctx.beginPath();
+      ctx.moveTo(0, -bh * 0.5 - 22);
+      ctx.lineTo(bw * 0.5 - 10, -bh * 0.5 + 20);
+      ctx.lineTo(bw * 0.5 - 10, bh * 0.5 - 20);
+      ctx.lineTo(0, bh * 0.5 + 22);
+      ctx.lineTo(-bw * 0.5 + 10, bh * 0.5 - 20);
+      ctx.lineTo(-bw * 0.5 + 10, -bh * 0.5 + 20);
+      ctx.closePath();
+      ctx.strokeStyle = accentCol;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Top & bottom heraldic 4-point stars
+      drawHeraldicStar(0, -bh * 0.5 + 22, 11, 4.5, 4, 0, PAL.goldBright, PAL.ink, 1);
+      drawHeraldicStar(0,  bh * 0.5 - 22, 11, 4.5, 4, 0, PAL.goldBright, PAL.ink, 1);
+
+      // Vertical monumental Chinese characters
+      ctx.fillStyle = PAL.parchmentLight;
+      ctx.font = `900 58px ${F_CN_BLK}`;
+      drawVerticalText(textChars, 0, -144, 96);
+
+      // Tiny crisp English inscription at bottom finial
+      ctx.fillStyle = PAL.goldBright;
+      ctx.font = `600 10px ${F_MONO}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      drawTrackedText(subEn, 0, bh * 0.5 - 52, 2, 'center');
+
+      ctx.restore();
+    }
+
+    drawGothicBanner(160,  '彩绘觉醒', 'VITRAIL',   PAL.vermilion, -1);
+    drawGothicBanner(1280, '意志破晓', 'AWAKENING', PAL.cobaltBright, 1);
+
+    // Crisp museum top header & bottom legend bar (well clear of the Rose!)
+    ctx.save();
+    ctx.globalAlpha = seg(lt, 1.5, 2.4, easeOutExpo);
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(460, 22, 520, 34);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(460, 22, 520, 34);
+    ctx.fillStyle = PAL.goldBright;
+    ctx.font = `700 12px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('ACT III  ·  ROSE OF AWAKENING  ·  LUX IN TENEBRIS', 720, 40, 3, 'center');
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT IV (24.0s – 32.0s): 《翻页 · 跨过子夜》 TURNING THE FOLIO · PAST MIDNIGHT
+  // -------------------------------------------------------------------------
+  // Draw content of the retreating 2026 woodcut page (scaled inside a rect)
+  function drawPage2026Woodcut(x, y, w, h, muted = false) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    ctx.fillStyle = muted ? PAL.parchmentAged : PAL.parchment;
+    ctx.fillRect(x, y, w, h);
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    // Ornate woodcut double border
+    ctx.strokeStyle = muted ? PAL.inkMuted : PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 28, y + 28, w - 56, h - 56);
+    ctx.strokeStyle = PAL.goldDeep;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 36, y + 36, w - 72, h - 72);
+
+    // Subtle medieval woodcut sky cross-hatching at top half
+    drawHatchRect(x + 42, y + 42, w - 84, h * 0.34, -32, 8, 'rgba(22, 58, 112, 0.14)', 1);
+
+    const cx = x + w * 0.5;
+
+    // Archival top header
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `600 11px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('FOLIO MMXXVI  ·  ARCHIVE OF WINTER', cx, y + 72, 2.5, 'center');
+
+    // Engraved waning crescent moon & winter star medallion
+    ctx.save();
+    ctx.translate(cx, y + 210);
+    ctx.beginPath();
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.cobaltDeep;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Crisp woodcut crescent moon
+    ctx.beginPath();
+    ctx.arc(-8, 0, 42, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.parchmentAged;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(12, -6, 36, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.cobaltDeep;
+    ctx.fill();
+
+    drawHeraldicStar(24, -18, 13, 5, 4, 0, PAL.gold, PAL.ink, 1);
+    ctx.restore();
+
+    // Retreating 2026 Monumental Roman Serif Numerals
+    ctx.fillStyle = muted ? PAL.inkSoft : PAL.ink;
+    ctx.font = `700 118px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('2026', cx, y + 412, 8, 'center');
+
+    // Crisp horizontal strikethrough / archive divider
+    ctx.strokeStyle = PAL.vermilionDeep;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 110, y + 482);
+    ctx.lineTo(x + w - 110, y + 482);
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `600 22px ${F_CN_SER}`;
+    drawTrackedText('旧岁已成诗行', cx, y + 536, 8, 'center');
+
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `500 12px ${F_MONO}`;
+    drawTrackedText('DECEMBER XXXI · 23:59:59', cx, y + 586, 2.5, 'center');
+
+    // Fine woodcut botanical geometric border ornament at bottom
+    ctx.strokeStyle = 'rgba(19, 17, 16, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(x + 90, y + h - 94);
+    ctx.lineTo(x + w - 90, y + h - 94);
+    ctx.stroke();
+    drawHeraldicStar(cx, y + h - 94, 11, 4, 8, 0, PAL.parchmentAged, PAL.ink, 1.2);
+
+    ctx.restore();
+  }
+
+  // Draw content of the newly revealed 2027 Gothic-Pop Page
+  function drawPage2027Triumph(x, y, w, h, burstP, settleP) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    // Bright illuminated parchment base
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.fillRect(x, y, w, h);
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    // Atlus Metaphor-inspired bold diagonal Royal Cobalt heraldic sash across right folio
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.56);
+    ctx.lineTo(x + w, y + h * 0.20);
+    ctx.lineTo(x + w, y + h * 0.44);
+    ctx.lineTo(x, y + h * 0.80);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fill();
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Thin crimson accent diagonal stripe
+    ctx.beginPath();
+    ctx.moveTo(x, y + h * 0.80 + 10);
+    ctx.lineTo(x + w, y + h * 0.44 + 10);
+    ctx.lineTo(x + w, y + h * 0.44 + 22);
+    ctx.lineTo(x, y + h * 0.80 + 22);
+    ctx.closePath();
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+    ctx.restore();
+
+    // Gold-leaf illuminated folio frame
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 24, y + 24, w - 48, h - 48);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(x + 32, y + 32, w - 64, h - 64);
+
+    const cx = x + w * 0.5;
+
+    // Top archival masthead
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `700 12px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('FOLIO MMXXVII  //  00:00:01  NEW ERA', cx, y + 66, 2.8, 'center');
+
+    // Blazing Gold-Leaf Sunburst Star Crest (Sol Invictus) rising behind 2027
+    const sunScale = lerp(0.45, 1.0, burstP);
+    const sunRot = lerp(-0.45, 0.08, settleP);
+    ctx.save();
+    ctx.translate(cx, y + 258);
+    ctx.scale(sunScale, sunScale);
+    drawSolInvictus(0, 0, 56, 152, 12, sunRot);
+    ctx.restore();
+
+    // Bottom poetic caption inside right folio
+    ctx.save();
+    ctx.globalAlpha = seg(burstP, 0.2, 1.0, easeOutExpo);
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `700 13px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('A NEW CHRONICLE BREAKS THE DAWN', cx, y + h - 76, 3.6, 'center');
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // Illuminated Royal Cobalt & Gold Endpaper (shown on left folio before the 2026 page lands!)
+  function drawPageEndpaper(x, y, w, h) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fillRect(x, y, w, h);
+
+    // Engraved dark-cobalt diagonal heraldic lattice
+    ctx.strokeStyle = PAL.cobaltDeep;
+    ctx.lineWidth = 1.6;
+    for (let i = -h; i < w + h; i += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x + i, y);
+      ctx.lineTo(x + i + h, y + h);
+      ctx.moveTo(x + i, y);
+      ctx.lineTo(x + i - h, y + h);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 2.6;
+    ctx.strokeRect(x + 28, y + 28, w - 56, h - 56);
+    ctx.strokeStyle = PAL.goldBright;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 38, y + 38, w - 76, h - 76);
+
+    const cx = x + w * 0.5, cy = y + h * 0.5;
+    drawHeraldicStar(cx, cy - 36, 56, 22, 8, 0, PAL.gold, PAL.ink, 1.8);
+    ctx.fillStyle = PAL.goldBright;
+    ctx.font = `700 13px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('EX LIBRIS  ·  CHRONICA MMXXVI', cx, cy + 56, 3.6, 'center');
+    ctx.restore();
+  }
+
+  function renderAct4(t, tr) {
+    const lt = t - 24.0; // 0..8s
+
+    // 1. Background Desk: Deep Royal Cobalt Leather & Engraved Gold Binding Table
+    ctx.fillStyle = PAL.cobaltDeep;
+    ctx.fillRect(tr.left - 2, tr.top - 2, tr.fullW + 4, tr.fullH + 4);
+    // Subtle engraved geometric border on desk
+    drawHatchRect(tr.left, tr.top, tr.fullW, tr.fullH, 45, 22, 'rgba(212, 162, 56, 0.06)', 1);
+
+    // Book Spread Geometry (Centered Monumental Royal Codex)
+    const spineX = 720;
+    const bookTop = 64;
+    const bookH = 744;
+    const pageW = 602;
+    const leftX = spineX - pageW; // 118
+    const rightX = spineX;        // 720
+
+    // Hard-edged leather codex cover sticking out cleanly around the paper block
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(leftX - 24, bookTop - 16, pageW * 2 + 48, bookH + 32);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 2.6;
+    ctx.strokeRect(leftX - 20, bookTop - 12, pageW * 2 + 40, bookH + 24);
+
+    // Layered deckled gold-gilt page edges (left & right stacks)
+    for (let s = 3; s >= 1; s--) {
+      ctx.fillStyle = s % 2 === 0 ? PAL.parchmentDeep : PAL.gold;
+      ctx.fillRect(leftX - s * 4, bookTop + s * 2, pageW * 2 + s * 8, bookH - s * 4);
+    }
+
+    // Page Turn Progress:
+    // 0.0s – 1.15s: Setup showing open 2026 codex
+    // 1.15s – 3.25s: Heavy cardboard folio page turns RIGHT → LEFT (foldP: 0 -> 1)
+    // 3.15s – 4.35s: 2027 Gothic-Pop monumental burst breaks out across the right page & spine!
+    const foldP   = seg(lt, 1.15, 3.25, easeInOutQuart);
+    const burstP  = seg(lt, 3.05, 4.15, easeOutExpo);
+    const settleP = seg(lt, 2.8,  7.5,  easeOutQuint);
+
+    // 2. STATIC UNDERLYING LEFT PAGE:
+    // Before the turning folio lands on the left (foldP < 0.999), underneath is the Royal Cobalt heraldic endpaper;
+    // once folded flat (foldP >= 0.999), the landed verso displays the quiet archived 2026 woodcut plate!
+    if (foldP < 0.999) {
+      drawPageEndpaper(leftX, bookTop, pageW, bookH);
+    } else {
+      drawPage2026Woodcut(leftX, bookTop, pageW, bookH, true);
+    }
+
+    // 3. STATIC UNDERLYING RIGHT PAGE (Revealed as the turning leaf sweeps left!):
+    drawPage2027Triumph(rightX, bookTop, pageW, bookH, Math.max(0.22, burstP), settleP);
+
+    // 4. THEATRICAL 3D HARD-BOARD TURNING PAGE (foldP in (0, 1))
+    if (foldP < 0.999) {
+      const cosA = Math.cos(foldP * Math.PI); // +1 (right) -> 0 (upright) -> -1 (left)
+      const sinA = Math.sin(foldP * Math.PI); // 0 -> +1 (peak lift) -> 0
+      const curW = Math.abs(cosA) * pageW;
+      const liftY = sinA * 22; // crisp perspective flare staying safely below top archival header!
+
+      // Crisp hard-edged cast shadow onto underlying right or left page (stepped shadow, zero blur!)
+      ctx.save();
+      const shadowW = sinA * 96;
+      ctx.fillStyle = 'rgba(19, 17, 16, 0.34)';
+      if (cosA >= 0) {
+        ctx.fillRect(spineX, bookTop, Math.min(pageW, curW + shadowW), bookH);
+      } else {
+        ctx.fillRect(Math.max(leftX, spineX - curW - shadowW), bookTop, Math.min(pageW, curW + shadowW), bookH);
+      }
+      ctx.restore();
+
+      // Draw the turning hard folio with crisp perspective foreshortening (UN-MIRRORED on both faces!)
+      if (curW > 2) {
+        ctx.save();
+        ctx.beginPath();
+        if (cosA >= 0) {
+          // Turning front face (2026 woodcut lifting up from right)
+          ctx.moveTo(spineX, bookTop);
+          ctx.lineTo(spineX + curW, bookTop - liftY);
+          ctx.lineTo(spineX + curW, bookTop + bookH + liftY);
+          ctx.lineTo(spineX, bookTop + bookH);
+        } else {
+          // Turning verso face (landing flat onto left as right-side-up 2026 archive!)
+          ctx.moveTo(spineX, bookTop);
+          ctx.lineTo(spineX - curW, bookTop - liftY);
+          ctx.lineTo(spineX - curW, bookTop + bookH + liftY);
+          ctx.lineTo(spineX, bookTop + bookH);
+        }
+        ctx.closePath();
+        ctx.clip();
+
+        ctx.save();
+        if (cosA >= 0) {
+          ctx.translate(spineX, bookTop);
+          ctx.scale(curW / pageW, 1);
+          drawPage2026Woodcut(0, 0, pageW, bookH, false);
+        } else {
+          // Positive X-scale anchored at spineX - curW so verso typography reads left-to-right naturally!
+          ctx.translate(spineX - curW, bookTop);
+          ctx.scale(curW / pageW, 1);
+          drawPage2026Woodcut(0, 0, pageW, bookH, true);
+        }
+
+        // Hard-edged directional lighting tint as page tilts toward light
+        ctx.fillStyle = cosA >= 0
+          ? `rgba(19, 17, 16, ${(1 - cosA) * 0.24})`
+          : `rgba(212, 162, 56, ${(1 + cosA) * 0.14})`;
+        ctx.fillRect(0, 0, pageW, bookH);
+        ctx.restore();
+
+        // Crisp gilded heavy board edge on outer turning margin
+        ctx.strokeStyle = PAL.gold;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        if (cosA >= 0) {
+          ctx.moveTo(spineX + curW, bookTop - liftY);
+          ctx.lineTo(spineX + curW, bookTop + bookH + liftY);
+        } else {
+          ctx.moveTo(spineX - curW, bookTop - liftY);
+          ctx.lineTo(spineX - curW, bookTop + bookH + liftY);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 5. Center Stitched Leather Spine Gutter & Vermilion-Gold Bookmark Ribbon
+    ctx.save();
+    ctx.fillStyle = 'rgba(19, 17, 16, 0.24)';
+    ctx.fillRect(spineX - 10, bookTop, 10, bookH);
+    ctx.fillStyle = 'rgba(19, 17, 16, 0.14)';
+    ctx.fillRect(spineX, bookTop, 8, bookH);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(spineX, bookTop);
+    ctx.lineTo(spineX, bookTop + bookH);
+    ctx.stroke();
+
+    // Hanging crimson silk bookmark ribbon with gold trim & swallowtail notch
+    ctx.fillStyle = PAL.vermilion;
+    ctx.beginPath();
+    ctx.moveTo(spineX - 7, bookTop - 16);
+    ctx.lineTo(spineX + 7, bookTop - 16);
+    ctx.lineTo(spineX + 7, bookTop + bookH + 34);
+    ctx.lineTo(spineX, bookTop + bookH + 20);
+    ctx.lineTo(spineX - 7, bookTop + bookH + 34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 6. MONUMENTAL GOTHIC-POP "2027" BREAKING OUT OF THE RIGHT PAGE! (burstP > 0)
+    // Positioned cleanly on the right folio (cx=1021, y=506) slightly overlapping the gold frame border for true Atlus Metaphor 3D pop!
+    if (burstP > 0.01) {
+      const popScale = lerp(0.76, 1.0, easeOutBack(burstP));
+      const popY = lerp(558, 502, burstP);
+      const popCx = 1028;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(burstP * 1.4, 0, 1);
+      ctx.translate(popCx, popY);
+      ctx.scale(popScale, popScale);
+
+      // Bold Atlus Gothic-Pop angled heraldic backing ribbon (ink + gold trim, clean clearance from crimson bookmark!)
+      ctx.beginPath();
+      ctx.moveTo(-278, -86);
+      ctx.lineTo(280, -104);
+      ctx.lineTo(292, 72);
+      ctx.lineTo(-266, 90);
+      ctx.closePath();
+      ctx.fillStyle = PAL.ink;
+      ctx.fill();
+      ctx.strokeStyle = PAL.goldBright;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // Secondary vermilion corner wedge
+      ctx.beginPath();
+      ctx.moveTo(-278, -86);
+      ctx.lineTo(-210, -88);
+      ctx.lineTo(-266, -22);
+      ctx.closePath();
+      ctx.fillStyle = PAL.vermilion;
+      ctx.fill();
+
+      // Sculpted Gothic-Pop "2027"巨字 (layered gold extrusion shadow + ivory face + dark ink outline)
+      ctx.font = `900 184px ${F_EN_DISP}`;
+      ctx.textBaseline = 'middle';
+
+      // Hard architectural extrusion in gold leaf
+      ctx.fillStyle = PAL.gold;
+      drawTrackedText('2027', 7, 12, 8, 'center');
+
+      // Radiant ivory parchment letterforms
+      ctx.fillStyle = PAL.parchmentLight;
+      drawTrackedText('2027', 0, 4, 8, 'center');
+
+      // Razor crisp dark ink stroke for pop-poster graphic bite
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 2.6;
+      strokeTrackedText('2027', 0, 4, 8, 'center');
+      ctx.restore();
+
+      // Crisp Crimson-Gold Title Banner below 2027: "翻页 · 跨过子夜"
+      const pTag = seg(lt, 3.45, 4.35, easeOutExpo);
+      ctx.save();
+      ctx.globalAlpha = pTag;
+      const tagX = 1020, tagY = 648;
+      ctx.fillStyle = PAL.vermilion;
+      ctx.fillRect(tagX - 208, tagY - 24, 416, 48);
+      ctx.strokeStyle = PAL.ink;
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(tagX - 208, tagY - 24, 416, 48);
+      ctx.strokeStyle = PAL.goldBright;
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(tagX - 202, tagY - 18, 404, 36);
+
+      ctx.fillStyle = PAL.parchmentLight;
+      ctx.font = `900 24px ${F_CN_BLK}`;
+      ctx.textBaseline = 'middle';
+      drawTrackedText('跨 过 子 夜  ·  新 历 破 页', tagX, tagY + 1, 4, 'center');
+      ctx.restore();
+    }
+
+    // Archival top bar above open codex
+    ctx.fillStyle = PAL.goldBright;
+    ctx.font = `600 11px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('ACT IV  ·  TURNING THE PAGE PAST MIDNIGHT  ·  MMXXVI → MMXXVII', 720, 26, 3, 'center');
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT V (32.0s – 40.0s): 《旅人启程》 THE VOYAGER SETS SAIL (GOLDEN RATIO MA)
+  // -------------------------------------------------------------------------
+  function renderAct5(t, tr) {
+    const lt = t - 32.0; // 0..8s
+
+    // 1. Vast Luminous Ivory Parchment Sea Chart (70%+ serene negative space / Ma!)
+    fillPaper(tr, PAL.parchment);
+
+    // Subtle crisp museum double-hairline chart margin
+    const pFrame = seg(lt, 0.1, 1.0, easeOutQuart);
+    ctx.save();
+    ctx.globalAlpha = pFrame;
+    ctx.strokeStyle = PAL.cobalt;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(46, 36, 1348, 790);
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(54, 44, 1332, 774);
+
+    // Latitude / Longitude degree tick border along chart edges
+    for (let x = 96; x < 1360; x += 64) {
+      ctx.fillStyle = ((x / 64) % 2 === 0) ? PAL.cobalt : PAL.parchment;
+      ctx.fillRect(x, 36, 32, 8);
+      ctx.fillRect(x, 818, 32, 8);
+    }
+    ctx.restore();
+
+    // Golden-Ratio Focal Anchor (raised slightly so Wind Rose & Caravel Sails breathe independently)
+    const roseCx = 948, roseCy = 374;
+
+    // 2. Background Layer: Medieval Portolan Rhumb Lines & Astrolabe Latitude Arcs
+    const pRhumb = seg(lt, 0.2, 1.5, easeOutExpo);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(55, 45, 1330, 772);
+    ctx.clip();
+
+    // 16 fine Portolan bearing lines radiating from the Wind Rose
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const len = 1280 * pRhumb;
+      ctx.beginPath();
+      ctx.moveTo(roseCx, roseCy);
+      ctx.lineTo(roseCx + Math.cos(a) * len, roseCy + Math.sin(a) * len);
+      ctx.strokeStyle = (i % 4 === 0)
+        ? 'rgba(22, 58, 112, 0.24)'
+        : (i % 2 === 0 ? 'rgba(212, 162, 56, 0.28)' : 'rgba(19, 17, 16, 0.10)');
+      ctx.lineWidth = (i % 4 === 0) ? 1.2 : 0.8;
+      ctx.stroke();
+    }
+
+    // Golden-ratio concentric celestial latitude arcs
+    [255, 390, 540].forEach((rad, idx) => {
+      ctx.beginPath();
+      ctx.arc(roseCx, roseCy, rad, -Math.PI * 0.9, Math.PI * 0.65);
+      ctx.strokeStyle = idx === 1 ? 'rgba(212, 162, 56, 0.45)' : 'rgba(22, 58, 112, 0.16)';
+      ctx.lineWidth = idx === 1 ? 1.4 : 0.9;
+      if (idx === 2) ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+
+    // Vermilion dotted voyage course line curving gently NE from sail toward rising star
+    const pCourse = seg(lt, 1.2, 3.0, easeOutExpo);
+    ctx.save();
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 7]);
+    ctx.beginPath();
+    ctx.moveTo(645, 650);
+    ctx.quadraticCurveTo(860, 520, lerp(645, 1280, pCourse), lerp(650, 175, pCourse));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (pCourse > 0.85) {
+      drawHeraldicStar(1280, 175, 14, 5, 8, 0, PAL.gold, PAL.vermilion, 1.3);
+    }
+    ctx.restore();
+
+    // 3. Midground Layer: Grand 16-Point Nautical Wind Rose (风向玫瑰)
+    const pRose = seg(lt, 0.4, 1.85, easeOutExpo);
+    const roseRot = lerp(-0.32, 0.0, seg(lt, 0.4, 3.6, easeOutQuint));
+    drawCompassRose(roseCx, roseCy, 182, roseRot, pRose);
+
+    // 4. Stylized Medieval Woodcut Sea Waves & Geometric Caravel Sails (几何帆影)
+    const sailGlide = seg(lt, 0.65, 5.2, easeOutQuart);
+    const shipX = lerp(740, 882, sailGlide);
+    const shipY = 668;
+    const waveDrift = lt * 14; // calm dignified horizon drift
+
+    // Back wave ridge (gold-ink engraved crest)
+    function drawWoodcutWaves(baseY, amp, period, phase, fillCol, strokeCol) {
+      ctx.beginPath();
+      ctx.moveTo(54, 820);
+      ctx.lineTo(54, baseY);
+      for (let wx = 54; wx <= 1388; wx += 4) {
+        const theta = ((wx + phase) / period) * Math.PI * 2;
+        // Sharp medieval woodcut cusped wave profile (pointed crests, smooth troughs)
+        const cusp = 1 - Math.abs(Math.sin(theta * 0.5));
+        const wy = baseY - cusp * amp;
+        ctx.lineTo(wx, wy);
+      }
+      ctx.lineTo(1388, 820);
+      ctx.closePath();
+      ctx.fillStyle = fillCol;
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // Subtle distant horizon band
+    drawWoodcutWaves(678, 14, 78, -waveDrift * 0.6, PAL.parchmentAged, 'rgba(22, 58, 112, 0.45)');
+
+    // Monumental Geometric Caravel Sail Silhouettes (Royal Cobalt + Illuminated Ivory + Gold Star)
+    ctx.save();
+    ctx.translate(shipX, shipY);
+    const pSail = seg(lt, 0.75, 2.0, easeOutExpo);
+    ctx.globalAlpha = clamp(pSail * 1.4, 0, 1);
+
+    // Main mast & rigging (crisp architectural drafting lines)
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -14); ctx.lineTo(0, -258);
+    ctx.moveTo(86, -10); ctx.lineTo(86, -184);
+    ctx.stroke();
+
+    // Crisp geometric rigging stays
+    ctx.strokeStyle = 'rgba(19, 17, 16, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -252); ctx.lineTo(-148, -16);
+    ctx.moveTo(0, -252); ctx.lineTo(174, -22);
+    ctx.moveTo(86, -178); ctx.lineTo(174, -22);
+    ctx.stroke();
+
+    // Aft triangular lateen sail (Deep Ink / Woodcut hatched accent)
+    ctx.beginPath();
+    ctx.moveTo(-12, -214);
+    ctx.lineTo(-124, -42);
+    ctx.lineTo(-12, -42);
+    ctx.closePath();
+    ctx.fillStyle = PAL.parchmentLight;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Vermilion chevron stripe on aft sail
+    ctx.beginPath();
+    ctx.moveTo(-58, -142);
+    ctx.lineTo(-12, -142);
+    ctx.lineTo(-12, -118);
+    ctx.lineTo(-74, -118);
+    ctx.closePath();
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+
+    // Grand Main Billowing Geometric Sail (Royal Cobalt #163a70 + Gold Star Emblem)
+    ctx.beginPath();
+    ctx.moveTo(4, -242);
+    ctx.quadraticCurveTo(116, -216, 134, -138);
+    ctx.quadraticCurveTo(118, -72, 74, -40);
+    ctx.lineTo(4, -44);
+    ctx.quadraticCurveTo(32, -138, 4, -242);
+    ctx.closePath();
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Crisp gold-leaf 8-point navigator star emblazoned on main sail
+    drawHeraldicStar(66, -138, 36, 13, 8, 0, PAL.gold, PAL.ink, 1.4);
+    ctx.beginPath();
+    ctx.arc(66, -138, 7, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+
+    // Forward Jib Sail (Burnished Gold-Leaf geometric polygon)
+    ctx.beginPath();
+    ctx.moveTo(92, -176);
+    ctx.quadraticCurveTo(164, -124, 168, -42);
+    ctx.lineTo(92, -46);
+    ctx.quadraticCurveTo(114, -108, 92, -176);
+    ctx.closePath();
+    ctx.fillStyle = PAL.gold;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Vermilion masthead pennant streaming right
+    ctx.beginPath();
+    ctx.moveTo(0, -258);
+    ctx.lineTo(68, -248);
+    ctx.lineTo(52, -240);
+    ctx.lineTo(68, -232);
+    ctx.lineTo(0, -238);
+    ctx.closePath();
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Architectural Dark-Ink Caravel Hull Silhouette
+    ctx.beginPath();
+    ctx.moveTo(-142, -32);
+    ctx.lineTo(-104, -20);
+    ctx.lineTo(148, -24);
+    ctx.lineTo(182, -36);
+    ctx.lineTo(138, 18);
+    ctx.lineTo(-112, 18);
+    ctx.closePath();
+    ctx.fillStyle = PAL.ink;
+    ctx.fill();
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    // Gold waterline stripe on hull
+    ctx.beginPath();
+    ctx.moveTo(-118, -4);
+    ctx.lineTo(154, -4);
+    ctx.strokeStyle = PAL.goldBright;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Foreground Stylized Royal Cobalt Woodcut Waves masking waterline
+    drawWoodcutWaves(702, 22, 92, -waveDrift, PAL.cobalt, PAL.ink);
+    drawWoodcutWaves(742, 18, 66, -waveDrift * 1.45 + 24, PAL.cobaltDeep, PAL.gold);
+
+    // Wave-crest engraved highlight strokes inside cobalt sea
+    ctx.strokeStyle = 'rgba(244, 236, 220, 0.26)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 16; i++) {
+      const sx = 86 + i * 84 - (waveDrift * 0.8 % 84);
+      ctx.beginPath();
+      ctx.moveTo(sx, 722);
+      ctx.lineTo(sx + 34, 722);
+      ctx.stroke();
+    }
+
+    ctx.restore(); // end chart inner clip
+
+    // 5. Left Golden-Ratio Third: Classical Vertical Calligraphy & Generous Negative Space (Ma)
+    // Positioned cleanly at x=170..430, y=120..650 — 100% clear of the sea waves & wind rose!
+    const pTitle = seg(lt, 0.55, 1.85, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pTitle;
+
+    // Archival top-left cartographic header
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `700 12px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('ACT V  //  CARTA NAUTICA MMXXVII', 112, 94, 2.8, 'left');
+    ctx.fillStyle = PAL.gold;
+    ctx.fillRect(112, 112, 290 * pTitle, 2);
+
+    // Monumental Vertical Title: "旅 人 启 程"
+    const titleChars = ['旅', '人', '启', '程'];
+    ctx.font = `900 84px ${F_CN_BLK}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    titleChars.forEach((ch, idx) => {
+      const pc = seg(lt, 0.65 + idx * 0.16, 1.45 + idx * 0.16, easeOutExpo);
+      ctx.save();
+      ctx.globalAlpha = pc;
+      ctx.fillStyle = (idx === 2) ? PAL.cobalt : PAL.ink;
+      ctx.fillText(ch, 196, lerp(195 + idx * 102 + 26, 195 + idx * 102, pc));
+      ctx.restore();
+    });
+
+    // Slender Vermilion vertical editorial rule separating title & classical poem
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fillRect(268, 158, 2.5, 412 * seg(lt, 0.9, 2.1, easeOutExpo));
+
+    // Classical Vertical Poetic Couplet (2 columns with authentic Ming/Song crimson 句读 punctuation dots!)
+    const pPoem = seg(lt, 1.45, 2.65, easeOutExpo);
+    ctx.globalAlpha = pPoem;
+    ctx.fillStyle = PAL.inkSoft;
+    ctx.font = `600 25px ${F_CN_SER}`;
+    drawVerticalText('星盘既定风自东方来', 324, 192, 42);
+    // Authentic crimson 句读 pause dots (lower-right of 定 and 来)
+    ctx.fillStyle = PAL.vermilion;
+    ctx.beginPath();
+    ctx.arc(324 + 17, 192 + 3 * 42 + 12, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(324 + 17, 192 + 8 * 42 + 12, 3.8, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.cobalt;
+    drawVerticalText('不问前路远长帆破晓开', 382, 192, 42);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.beginPath();
+    ctx.arc(382 + 17, 192 + 4 * 42 + 12, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(382 + 17, 192 + 9 * 42 + 12, 3.8, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Small square carved cinnabar chop seal beneath vertical title
+    const pChop = seg(lt, 2.1, 2.6, easeOutQuart);
+    drawSquareChopSeal(196, 608, 44, '启程大吉', lerp(1.35, 1.0, pChop), pChop);
+
+    // Bottom nautical coordinates on deep cobalt sea strip (crisp gold-on-cobalt)
+    ctx.fillStyle = PAL.goldBright;
+    ctx.font = `600 11px ${F_MONO}`;
+    drawTrackedText('BEARING 045° NE  ·  GOLDEN RATIO COMPASS PLATE', 112, 782, 2.4, 'left');
+    drawTrackedText('BON VOYAGE · MMXXVII', 1328, 782, 2.4, 'right');
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT VI (40.0s – 48.0s): 《岁首敕令 · 终帧》 MUSEUM EXHIBITION FINALE
+  // -------------------------------------------------------------------------
+  function renderAct6(t, tr) {
+    const lt = t - 40.0; // 0..8s
+
+    // 1. Background Layer: Ceremonial Royal Cobalt Exhibition Passe-Partout Mat
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fillRect(tr.left - 2, tr.top - 2, tr.fullW + 4, tr.fullH + 4);
+
+    // Subtle dark-cobalt heraldic diamond lattice on outer mat (crisp vector pattern)
+    ctx.save();
+    ctx.strokeStyle = PAL.cobaltDeep;
+    ctx.lineWidth = 1.4;
+    const step = 48;
+    for (let x = tr.left - step; x < tr.right + step; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, tr.top);
+      ctx.lineTo(x + tr.fullH, tr.bottom);
+      ctx.moveTo(x, tr.top);
+      ctx.lineTo(x - tr.fullH, tr.bottom);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Inner Exhibition Parchment Decree Plate (x=104..1336, y=58..804)
+    const pPlate = seg(lt, 0.0, 1.15, easeOutExpo);
+    const px = 104, py = 58, pw = 1232, ph = 746;
+
+    ctx.save();
+    // Hard architectural mat bevel shadow
+    ctx.fillStyle = PAL.cobaltDeep;
+    ctx.fillRect(px + 10, py + 10, pw, ph);
+
+    // Warm Luminous Parchment Decree Surface
+    ctx.fillStyle = PAL.parchment;
+    ctx.fillRect(px, py, pw, ph);
+    if (paperPattern) {
+      ctx.fillStyle = paperPattern;
+      ctx.fillRect(px, py, pw, ph);
+    }
+
+    // Subtle fine-line celestial watermark behind decree (crisp pale-gold lines, zero blur!)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px + 20, py + 20, pw - 40, ph - 40);
+    ctx.clip();
+    ctx.translate(720, 424);
+    ctx.strokeStyle = 'rgba(212, 162, 56, 0.24)';
+    ctx.lineWidth = 1.2;
+    [195, 275, 345].forEach(r => {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    for (let a = 0; a < 24; a++) {
+      const ang = (a / 24) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * 195, Math.sin(ang) * 195);
+      ctx.lineTo(Math.cos(ang) * 345, Math.sin(ang) * 345);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Ceremonial Multi-Tier Gold-Leaf Exhibition Frame
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(px, py, pw, ph);
+
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(px + 12, py + 12, pw - 24, ph - 24);
+
+    ctx.strokeStyle = PAL.goldDeep;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(px + 20, py + 20, pw - 40, ph - 40);
+
+    // Ornate Cobalt & Gold Gothic Corner Medallions
+    drawManuscriptFrame(px + 12, py + 12, pw - 24, ph - 24, PAL.ink, PAL.gold, 'medallion');
+
+    // Single Ceremonial Gold-Leaf Specular Glint travelling once cleanly across top/bottom gold borders (2.4s–5.2s)
+    const pGlint = seg(lt, 2.4, 5.2, easeInOutQuart);
+    if (pGlint > 0.01 && pGlint < 0.99) {
+      const gx = lerp(px + 30, px + pw - 130, pGlint);
+      ctx.fillStyle = PAL.goldBright;
+      ctx.fillRect(gx, py - 3, 100, 6);
+      ctx.fillRect(px + pw - (gx - px) - 100, py + ph - 3, 100, 6);
+    }
+
+    // 2. Top Imperial Heraldic Crest (y = 140)
+    const pCrest = seg(lt, 0.35, 1.3, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pCrest;
+    drawHeraldicStar(720, 128, 26, 10, 12, 0, PAL.gold, PAL.ink, 1.4);
+    ctx.beginPath();
+    ctx.arc(720, 128, 6, 0, Math.PI * 2);
+    ctx.fillStyle = PAL.vermilion;
+    ctx.fill();
+
+    // Flanking architectural gold rules
+    const wingW = 310 * pCrest;
+    ctx.strokeStyle = PAL.goldDeep;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(720 - 44, 128); ctx.lineTo(720 - 44 - wingW, 128);
+    ctx.moveTo(720 + 44, 128); ctx.lineTo(720 + 44 + wingW, 128);
+    ctx.stroke();
+
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `700 12px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('IMPERIAL NEW YEAR DECREE  ·  FOLIO FINALE', 720, 174, 4.2, 'center');
+    ctx.restore();
+
+    // 3. MONUMENTAL PRIMARY HEADLINE: "岁首大吉 · 二零二七"
+    const pMain = seg(lt, 0.65, 1.75, easeOutExpo);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(px + 40, 200, pw - 80, 172);
+    ctx.clip();
+    ctx.fillStyle = PAL.ink;
+    ctx.font = `900 132px ${F_CN_BLK}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('岁首大吉', 720, lerp(392, 286, pMain), 34, 'center');
+    ctx.restore();
+
+    // Royal Cobalt & Gold Tier 2: "· 二 零 二 七 ·"
+    const pYear = seg(lt, 1.0, 1.95, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pYear;
+    const yYear = 398;
+    // Flanking double hairline dividers
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(228, yYear); ctx.lineTo(492, yYear);
+    ctx.moveTo(948, yYear); ctx.lineTo(1212, yYear);
+    ctx.stroke();
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(268, yYear + 6); ctx.lineTo(492, yYear + 6);
+    ctx.moveTo(948, yYear + 6); ctx.lineTo(1172, yYear + 6);
+    ctx.stroke();
+
+    // Crimson diamond stops
+    drawHeraldicStar(508, yYear, 7, 3, 4, 0, PAL.vermilion, PAL.ink, 1);
+    drawHeraldicStar(932, yYear, 7, 3, 4, 0, PAL.vermilion, PAL.ink, 1);
+
+    ctx.fillStyle = PAL.cobalt;
+    ctx.font = `900 50px ${F_CN_BLK}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('二零二七', 720, yYear + 2, 28, 'center');
+    ctx.restore();
+
+    // English Exhibition Title: "CHRONICLE OF 2027"
+    const pEn = seg(lt, 1.35, 2.25, easeOutExpo);
+    ctx.save();
+    ctx.globalAlpha = pEn;
+    ctx.fillStyle = PAL.vermilion;
+    ctx.font = `700 30px ${F_EN_DISP}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('CHRONICLE OF 2027', 720, 476, 12, 'center');
+
+    // Poetic Blessing Line
+    ctx.fillStyle = PAL.inkSoft;
+    ctx.font = `600 22px ${F_CN_SER}`;
+    drawTrackedText('愿此一岁，心有星盘，长帆破晓，步履生光', 720, 546, 6, 'center');
+    ctx.restore();
+
+    // 4. TWIN VERMILION SEALS (朱红双印: Carved Cinnabar Chop + Scalloped Wax Seal)
+    // Stamp 1 presses cleanly at 1.75s..2.15s; Stamp 2 presses at 2.10s..2.50s
+    const pSeal1 = seg(lt, 1.72, 2.15, easeOutQuart);
+    const pSeal2 = seg(lt, 2.08, 2.52, easeOutQuart);
+
+    // Center fine vertical divider between twin seals
+    ctx.save();
+    ctx.globalAlpha = pEn;
+    ctx.strokeStyle = PAL.goldDeep;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(720, 608);
+    ctx.lineTo(720, 704);
+    ctx.stroke();
+    drawHeraldicStar(720, 656, 8, 3.5, 4, 0, PAL.gold, PAL.ink, 1);
+    ctx.restore();
+
+    drawSquareChopSeal(630, 656, 68, '岁首大吉', lerp(1.42, 1.0, pSeal1), clamp(pSeal1 * 1.6, 0, 1));
+    drawWaxSeal(812, 656, 46, '2027', '启程', 'NEW YEAR', lerp(1.42, 1.0, pSeal2), clamp(pSeal2 * 1.6, 0, 1));
+
+    // Bottom museum edition stamp
+    ctx.save();
+    ctx.globalAlpha = seg(lt, 2.2, 3.0, easeOutExpo);
+    ctx.fillStyle = PAL.inkMuted;
+    ctx.font = `600 11px ${F_MONO}`;
+    ctx.textBaseline = 'middle';
+    drawTrackedText('FILM 01  ·  旅人之历  ·  CHRONICLE OF THE NEW YEAR  ·  I · I · MMXXVII', 720, 756, 2.6, 'center');
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 7. SIGNATURE THEATRICAL TRANSITIONS (BETWEEN ACTS)
+  // =========================================================================
+
+  // Transition I -> II (7.15s – 8.15s): Diagonal Royal-Cobalt & Gold Guillotine Cut
+  function renderTransition1to2(t, tr) {
+    const p = invLerp(7.15, 8.15, t);
+    if (p <= 0 || p >= 1) return false;
+    const easeP = easeInOutQuart(p);
+
+    // Render Act I underneath
+    renderAct1(t, tr);
+
+    // Clip diagonal sweeping plane from upper-right to lower-left for Act II
+    ctx.save();
+    const cutX = lerp(tr.right + 520, tr.left - 520, easeP);
+    ctx.beginPath();
+    ctx.moveTo(cutX + 340, tr.top - 10);
+    ctx.lineTo(tr.right + 600, tr.top - 10);
+    ctx.lineTo(tr.right + 600, tr.bottom + 10);
+    ctx.lineTo(cutX - 340, tr.bottom + 10);
+    ctx.closePath();
+    ctx.clip();
+    renderAct2(Math.max(8.0, t), tr);
+    ctx.restore();
+
+    // Crisp hard-edged Gold & Vermilion guillotine blade along diagonal cut
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cutX + 340, tr.top - 10);
+    ctx.lineTo(cutX - 340, tr.bottom + 10);
+    ctx.strokeStyle = PAL.ink;
+    ctx.lineWidth = 22;
+    ctx.stroke();
+    ctx.strokeStyle = PAL.gold;
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = PAL.vermilion;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+    return true;
+  }
+
+  // Transition II -> III (15.15s – 16.15s): Cathedral Lead-Came Iris Closure & Rose Assembly
+  function renderTransition2to3(t, tr) {
+    const p = invLerp(15.15, 16.15, t);
+    if (p <= 0 || p >= 1) return false;
+    const cx = 720, cy = 445;
+
+    if (p < 0.52) {
+      // Phase A: 12 dark iron-lead Gothic lancet blades sweep inward closing over Act II
+      const cp = easeInExpo(p / 0.52);
+      renderAct2(t, tr);
+      ctx.save();
+      ctx.fillStyle = PAL.leadDark;
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 12; i++) {
+        const a0 = (i / 12) * Math.PI * 2;
+        const a1 = ((i + 1) / 12) * Math.PI * 2;
+        const innerR = lerp(980, 0, cp);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * 1100, cy + Math.sin(a0) * 1100);
+        ctx.lineTo(cx + Math.cos(a1) * 1100, cy + Math.sin(a1) * 1100);
+        ctx.lineTo(cx + Math.cos(a1) * innerR, cy + Math.sin(a1) * innerR);
+        ctx.lineTo(cx + Math.cos(a0) * innerR, cy + Math.sin(a0) * innerR);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      // Phase B: Blades snap back revealing the full leaded Rose Window starting to ignite
+      const op = easeOutExpo((p - 0.52) / 0.48);
+      renderAct3(Math.max(16.0, t), tr);
+      ctx.save();
+      const maskR = lerp(0, 1060, op);
+      ctx.beginPath();
+      ctx.rect(tr.left - 10, tr.top - 10, tr.fullW + 20, tr.fullH + 20);
+      ctx.arc(cx, cy, maskR, 0, Math.PI * 2, true);
+      ctx.fillStyle = PAL.leadDark;
+      ctx.fill('evenodd');
+      ctx.beginPath();
+      ctx.arc(cx, cy, maskR, 0, Math.PI * 2);
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.restore();
+    }
+    return true;
+  }
+
+  // Transition III -> IV (23.15s – 24.15s): Heavy Leather Codex Cover Sweeps Right-to-Left
+  function renderTransition3to4(t, tr) {
+    const p = invLerp(23.15, 24.15, t);
+    if (p <= 0 || p >= 1) return false;
+    const ep = easeInOutQuart(p);
+
+    renderAct3(t, tr);
+    const sweepX = lerp(tr.right + 40, tr.left - 40, ep);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sweepX, tr.top - 10, tr.right - sweepX + 60, tr.fullH + 20);
+    ctx.clip();
+    renderAct4(Math.max(24.0, t), tr);
+    ctx.restore();
+
+    // Heavy gilded codex spine edge dividing the wipe
+    ctx.fillStyle = PAL.ink;
+    ctx.fillRect(sweepX - 10, tr.top - 10, 20, tr.fullH + 20);
+    ctx.fillStyle = PAL.gold;
+    ctx.fillRect(sweepX - 4, tr.top - 10, 8, tr.fullH + 20);
+    return true;
+  }
+
+  // Transition IV -> V (31.2s – 32.15s): Horizon Meridian Split Unfurling the Nautical Chart
+  function renderTransition4to5(t, tr) {
+    const p = invLerp(31.2, 32.15, t);
+    if (p <= 0 || p >= 1) return false;
+    const ep = easeInOutQuart(p);
+
+    renderAct4(t, tr);
+    const openH = lerp(0, tr.fullH * 0.52 + 20, ep);
+    const midY = 450;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(tr.left - 10, midY - openH, tr.fullW + 20, openH * 2);
+    ctx.clip();
+    renderAct5(Math.max(32.0, t), tr);
+    ctx.restore();
+
+    // Twin gilded horizon meridian rules sweeping apart
+    ctx.fillStyle = PAL.cobalt;
+    ctx.fillRect(tr.left - 10, midY - openH - 6, tr.fullW + 20, 6);
+    ctx.fillRect(tr.left - 10, midY + openH, tr.fullW + 20, 6);
+    ctx.fillStyle = PAL.gold;
+    ctx.fillRect(tr.left - 10, midY - openH - 2, tr.fullW + 20, 3);
+    ctx.fillRect(tr.left - 10, midY + openH, tr.fullW + 20, 3);
+    return true;
+  }
+
+  // Transition V -> VI (39.15s – 40.15s): Royal Cobalt Exhibition Frame Closing In
+  function renderTransition5to6(t, tr) {
+    const p = invLerp(39.15, 40.15, t);
+    if (p <= 0 || p >= 1) return false;
+    const ep = easeInOutQuart(p);
+
+    if (ep < 0.5) {
+      renderAct5(t, tr);
+      const cp = ep / 0.5;
+      const bw = lerp(0, tr.fullW * 0.52, cp);
+      ctx.fillStyle = PAL.cobalt;
+      ctx.fillRect(tr.left - 10, tr.top - 10, bw + 10, tr.fullH + 20);
+      ctx.fillRect(tr.right - bw, tr.top - 10, bw + 10, tr.fullH + 20);
+      ctx.fillStyle = PAL.gold;
+      ctx.fillRect(tr.left + bw - 4, tr.top - 10, 4, tr.fullH + 20);
+      ctx.fillRect(tr.right - bw, tr.top - 10, 4, tr.fullH + 20);
+    } else {
+      const op = (ep - 0.5) / 0.5;
+      renderAct6(Math.max(40.0, t), tr);
+      const bw = lerp(tr.fullW * 0.52, 0, op);
+      ctx.fillStyle = PAL.cobalt;
+      ctx.fillRect(tr.left - 10, tr.top - 10, bw + 10, tr.fullH + 20);
+      ctx.fillRect(tr.right - bw, tr.top - 10, bw + 10, tr.fullH + 20);
+      if (bw > 2) {
+        ctx.fillStyle = PAL.gold;
+        ctx.fillRect(tr.left + bw - 4, tr.top - 10, 4, tr.fullH + 20);
+        ctx.fillRect(tr.right - bw, tr.top - 10, 4, tr.fullH + 20);
+      }
+    }
+    return true;
+  }
+
+  // =========================================================================
+  // 8. MASTER DETERMINISTIC RENDER FUNCTION: renderAt(sec)
+  // =========================================================================
+  function renderAt(sec) {
+    const t = clamp(Number(sec) || 0, 0, FILM_DURATION);
+    const tr = getStageTransform();
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.translate(tr.ox, tr.oy);
+    ctx.scale(tr.U, tr.U);
+
+    // Check active inter-act transitions first (100% pure function of t)
+    let handled = false;
+    if (t >= 7.15 && t < 8.15)       handled = renderTransition1to2(t, tr);
+    else if (t >= 15.15 && t < 16.15) handled = renderTransition2to3(t, tr);
+    else if (t >= 23.15 && t < 24.15) handled = renderTransition3to4(t, tr);
+    else if (t >= 31.20 && t < 32.15) handled = renderTransition4to5(t, tr);
+    else if (t >= 39.15 && t < 40.15) handled = renderTransition5to6(t, tr);
+
+    if (!handled) {
+      if (t < 8.0)       renderAct1(t, tr);
+      else if (t < 16.0) renderAct2(t, tr);
+      else if (t < 24.0) renderAct3(t, tr);
+      else if (t < 32.0) renderAct4(t, tr);
+      else if (t < 40.0) renderAct5(t, tr);
+      else               renderAct6(t, tr);
+    }
+
+    ctx.restore();
+    updateHUD(t);
+  }
+
+  // Expose deterministic renderer
+  window.renderAt = renderAt;
+
+  // =========================================================================
+  // 9. WEB AUDIO API BAROQUE ORCHESTRAL SCORE (HARPSICHORD + TIMPANI + BRASS)
+  // =========================================================================
+  const midiToHz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  // Build deterministic 48-second score synced to 0/8/16/24/32/40s cues
+  const SCORE_EVENTS = [];
+  function addNote(t, type, midi, dur, vel = 0.6) {
+    if (t >= 0 && t <= FILM_DURATION) {
+      SCORE_EVENTS.push({ t, type, midi, dur, vel });
+    }
+  }
+
+  (function composeScore() {
+    // --- ACT I (0–8s): Solemn D-minor Harpsichord Prologue & Wax Seal Timpani ---
+    addNote(0.02, 'timpani', 38, 1.8, 0.92); // D2 curtain opening boom
+    addNote(2.05, 'timpani', 45, 1.1, 0.78); // A2 wax seal stamp impact
+    addNote(4.00, 'timpani', 38, 1.2, 0.55);
+    const act1Chords = [
+      { t: 0.25, notes: [50, 57, 62, 65, 69] }, // Dm
+      { t: 2.00, notes: [46, 53, 58, 62, 65] }, // Bb
+      { t: 4.00, notes: [43, 50, 55, 58, 62] }, // Gm
+      { t: 6.00, notes: [45, 52, 57, 61, 64] }  // A7
+    ];
+    act1Chords.forEach(ch => {
+      ch.notes.forEach((m, i) => addNote(ch.t + i * 0.22, 'harpsichord', m, 1.2, 0.52));
+    });
+    addNote(7.50, 'timpani', 45, 0.5, 0.65);
+    addNote(7.75, 'timpani', 45, 0.5, 0.78);
+
+    // --- ACT II (8–16s): Urgent Baroque Harpsichord Toccata (Labyrinth) ---
+    addNote(8.00, 'timpani', 38, 1.4, 0.95);
+    addNote(10.0, 'timpani', 41, 0.9, 0.65);
+    addNote(12.0, 'timpani', 46, 0.9, 0.72);
+    addNote(14.0, 'timpani', 45, 0.9, 0.80);
+    // Ascending timpani roll into Act III
+    for (let k = 0; k < 6; k++) {
+      addNote(15.0 + k * 0.16, 'timpani', 45, 0.35, 0.45 + k * 0.08);
+    }
+    const act2Bars = [
+      [62, 65, 69, 65, 74, 69, 65, 69], // Dm
+      [60, 64, 67, 64, 72, 67, 64, 67], // C
+      [58, 62, 65, 62, 70, 65, 62, 65], // Bb
+      [57, 61, 64, 61, 69, 64, 61, 64]  // A
+    ];
+    for (let bar = 0; bar < 4; bar++) {
+      const baseT = 8.0 + bar * 2.0;
+      const seq = act2Bars[bar];
+      for (let i = 0; i < 8; i++) {
+        addNote(baseT + i * 0.25, 'harpsichord', seq[i], 0.42, i % 4 === 0 ? 0.62 : 0.42);
+      }
+      addNote(baseT, 'harpsichord', seq[0] - 12, 0.9, 0.55);
+      addNote(baseT + 1.0, 'harpsichord', seq[0] - 12, 0.8, 0.48);
+    }
+
+    // --- ACT III (16–24s): Cathedral Rose Window Awakening (F Maj -> Bb -> C -> Dm) ---
+    addNote(16.00, 'timpani', 41, 1.8, 0.95); // F2
+    addNote(16.05, 'brass', 53, 3.8, 0.45);
+    addNote(16.05, 'brass', 60, 3.8, 0.40);
+    addNote(16.05, 'brass', 65, 3.8, 0.38);
+    addNote(16.05, 'brass', 69, 3.8, 0.35);
+
+    addNote(20.00, 'timpani', 46, 1.6, 0.82); // Bb2
+    addNote(20.05, 'brass', 58, 3.7, 0.48);
+    addNote(20.05, 'brass', 62, 3.7, 0.42);
+    addNote(20.05, 'brass', 65, 3.7, 0.40);
+    addNote(20.05, 'brass', 72, 3.7, 0.36);
+
+    const glassArp1 = [53, 57, 60, 65, 69, 72, 77, 81];
+    const glassArp2 = [58, 62, 65, 70, 74, 77, 81, 86];
+    glassArp1.forEach((m, i) => addNote(16.15 + i * 0.42, 'harpsichord', m, 1.4, 0.56));
+    glassArp2.forEach((m, i) => addNote(20.15 + i * 0.42, 'harpsichord', m, 1.4, 0.58));
+
+    // --- ACT IV (24–32s): Midnight Page Turn -> 2027 D-Major Triumph! ---
+    addNote(24.00, 'timpani', 45, 1.5, 0.85); // Dominant A2 suspense
+    addNote(24.20, 'harpsichord', 57, 1.2, 0.5);
+    addNote(24.70, 'harpsichord', 61, 1.2, 0.52);
+    addNote(25.20, 'harpsichord', 64, 1.2, 0.55);
+    addNote(25.60, 'page_turn', 0, 1.5, 0.65); // Crisp folio parchment sweep!
+    addNote(26.50, 'timpani', 45, 0.6, 0.72);
+    addNote(26.90, 'timpani', 45, 0.5, 0.84);
+
+    // 27.15s: PAGE SLAM + 2027 TRIUMPHANT D-MAJOR FANFARE!
+    addNote(27.15, 'timpani', 38, 2.2, 1.0); // Heroic D2 boom!
+    [50, 57, 62, 66, 69, 74].forEach(m => addNote(27.18, 'brass', m, 4.4, 0.52));
+    [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => addNote(27.25 + i * 0.14, 'harpsichord', m, 1.5, 0.64));
+    addNote(29.50, 'timpani', 45, 1.2, 0.68);
+    addNote(30.50, 'harpsichord', 74, 1.4, 0.52);
+    addNote(31.00, 'harpsichord', 76, 1.2, 0.54);
+
+    // --- ACT V (32–40s): Noble Voyager Ballad (G Major -> A -> D) ---
+    addNote(32.00, 'timpani', 43, 1.8, 0.82); // G2
+    addNote(36.00, 'timpani', 45, 1.8, 0.78); // A2
+    const voyageMelody = [
+      { t: 32.10, m: 55 }, { t: 32.60, m: 62 }, { t: 33.10, m: 67 }, { t: 33.60, m: 71 },
+      { t: 34.25, m: 74 }, { t: 35.00, m: 71 }, { t: 35.50, m: 69 },
+      { t: 36.10, m: 57 }, { t: 36.60, m: 64 }, { t: 37.10, m: 69 }, { t: 37.60, m: 73 },
+      { t: 38.25, m: 76 }, { t: 39.00, m: 74 }, { t: 39.50, m: 73 }
+    ];
+    voyageMelody.forEach(n => addNote(n.t, 'harpsichord', n.m, 1.4, 0.54));
+    // Warm restrained brass fifth drone
+    addNote(32.10, 'brass', 55, 3.8, 0.30);
+    addNote(32.10, 'brass', 62, 3.8, 0.26);
+    addNote(36.10, 'brass', 57, 3.8, 0.32);
+    addNote(36.10, 'brass', 64, 3.8, 0.28);
+
+    // --- ACT VI (40–48s): Imperial Decree Finale — Glorious D-Major Brass Chorale ---
+    addNote(40.00, 'timpani', 38, 2.5, 1.0); // Grand finale D2 strike
+    addNote(41.75, 'timpani', 45, 0.9, 0.72); // Twin Seal 1 stamp
+    addNote(42.10, 'timpani', 38, 1.6, 0.86); // Twin Seal 2 stamp
+
+    // Soaring Brass Chorale (Gmaj7 -> A/D -> Radiant D Major Finale)
+    [55, 62, 66, 71].forEach(m => addNote(40.05, 'brass', m, 2.1, 0.44));
+    [57, 64, 69, 73].forEach(m => addNote(42.10, 'brass', m, 2.0, 0.46));
+    [50, 57, 62, 66, 69, 74].forEach(m => addNote(43.80, 'brass', m, 4.1, 0.50));
+
+    // Final crystalline harpsichord arpeggio crown
+    [62, 66, 69, 74, 78, 81, 86].forEach((m, i) => addNote(44.0 + i * 0.22, 'harpsichord', m, 2.6, 0.56));
+  })();
+
+  SCORE_EVENTS.sort((a, b) => a.t - b.t);
+
+  let audioCtx = null;
+  let masterGain = null;
+  let soundEnabled = false;
+  let lastAudioSec = -0.01;
+
+  function ensureAudioContext() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.55;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return true;
+  }
+
+  function triggerHarpsichord(freq, dur, vel, when) {
+    if (!audioCtx || !masterGain) return;
+    // Dual harmonic oscillators (sawtooth + bright octave triangle)
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc2.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, when);
+    osc2.frequency.setValueAtTime(freq * 2.001, when);
+
+    // Bandpass brightness contour simulating quill pluck
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 2.4;
+    filter.frequency.setValueAtTime(Math.min(7200, freq * 11), when);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 2.2), when + dur);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(vel * 0.24, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(g);
+    g.connect(masterGain);
+
+    osc1.start(when);
+    osc2.start(when);
+    osc1.stop(when + dur + 0.04);
+    osc2.stop(when + dur + 0.04);
+  }
+
+  function triggerTimpani(freq, dur, vel, when) {
+    if (!audioCtx || !masterGain) return;
+    // Kettle fundamental with realistic mallet pitch drop
+    const osc = audioCtx.createOscillator();
+    const mode = audioCtx.createOscillator();
+    osc.type = 'sine';
+    mode.type = 'triangle';
+    osc.frequency.setValueAtTime(freq * 1.24, when);
+    osc.frequency.exponentialRampToValueAtTime(freq, when + 0.085);
+    mode.frequency.setValueAtTime(freq * 1.52, when);
+    mode.frequency.exponentialRampToValueAtTime(freq * 1.48, when + 0.12);
+
+    const g1 = audioCtx.createGain();
+    g1.gain.setValueAtTime(0.0001, when);
+    g1.gain.linearRampToValueAtTime(vel * 0.52, when + 0.008);
+    g1.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+    const g2 = audioCtx.createGain();
+    g2.gain.setValueAtTime(0.0001, when);
+    g2.gain.linearRampToValueAtTime(vel * 0.16, when + 0.006);
+    g2.gain.exponentialRampToValueAtTime(0.0001, when + dur * 0.55);
+
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(360, when);
+
+    osc.connect(g1);
+    mode.connect(g2);
+    g1.connect(lp);
+    g2.connect(lp);
+    lp.connect(masterGain);
+
+    osc.start(when);
+    mode.start(when);
+    osc.stop(when + dur + 0.05);
+    mode.stop(when + dur + 0.05);
+  }
+
+  function triggerBrass(freq, dur, vel, when) {
+    if (!audioCtx || !masterGain) return;
+    const oscA = audioCtx.createOscillator();
+    const oscB = audioCtx.createOscillator();
+    oscA.type = 'sawtooth';
+    oscB.type = 'sawtooth';
+    oscA.frequency.setValueAtTime(freq * 0.997, when);
+    oscB.frequency.setValueAtTime(freq * 1.003, when);
+
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 1.1;
+    lp.frequency.setValueAtTime(320, when);
+    lp.frequency.linearRampToValueAtTime(Math.min(2600, freq * 4.5), when + Math.min(0.45, dur * 0.25));
+    lp.frequency.linearRampToValueAtTime(Math.max(480, freq * 2.2), when + dur);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(vel * 0.14, when + Math.min(0.32, dur * 0.2));
+    g.gain.setValueAtTime(vel * 0.13, when + Math.max(0.35, dur - 0.55));
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+    oscA.connect(lp);
+    oscB.connect(lp);
+    lp.connect(g);
+    g.connect(masterGain);
+
+    oscA.start(when);
+    oscB.start(when);
+    oscA.stop(when + dur + 0.05);
+    oscB.stop(when + dur + 0.05);
+  }
+
+  function triggerPageTurn(dur, vel, when) {
+    if (!audioCtx || !masterGain) return;
+    const len = Math.floor(audioCtx.sampleRate * dur);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    // Deterministic seeded noise for crisp paper whoosh
+    let seed = 1337;
+    for (let i = 0; i < len; i++) {
+      seed = (seed * 16807) % 2147483647;
+      data[i] = ((seed / 2147483647) * 2 - 1) * 0.5;
+    }
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = audioCtx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.8;
+    bp.frequency.setValueAtTime(420, when);
+    bp.frequency.exponentialRampToValueAtTime(1600, when + dur * 0.65);
+    bp.frequency.exponentialRampToValueAtTime(520, when + dur);
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(vel * 0.22, when + dur * 0.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(masterGain);
+    src.start(when);
+  }
+
+  function scheduleScoreRange(prevSec, currSec) {
+    if (!soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+    const now = audioCtx.currentTime;
+    for (let i = 0; i < SCORE_EVENTS.length; i++) {
+      const ev = SCORE_EVENTS[i];
+      if (ev.t > prevSec && ev.t <= currSec) {
+        if (ev.type === 'harpsichord') triggerHarpsichord(midiToHz(ev.midi), ev.dur, ev.vel, now);
+        else if (ev.type === 'timpani') triggerTimpani(midiToHz(ev.midi), ev.dur, ev.vel, now);
+        else if (ev.type === 'brass') triggerBrass(midiToHz(ev.midi), ev.dur, ev.vel, now);
+        else if (ev.type === 'page_turn') triggerPageTurn(ev.dur, ev.vel, now);
+      }
+    }
+  }
+
+  function setSound(enabled) {
+    soundEnabled = Boolean(enabled);
+    if (soundEnabled) {
+      ensureAudioContext();
+      lastAudioSec = currentSec - 0.005;
+    }
+    btnSound.textContent = soundEnabled ? 'SCORE: ON' : 'SCORE: OFF';
+    scoreHint.textContent = soundEnabled ? 'SCORE ACTIVE · [M] MUTE' : 'CLICK / [M] ENABLE SCORE';
+    scoreHint.classList.toggle('active', soundEnabled);
+  }
+
+  // =========================================================================
+  // 10. PLAYBACK ENGINE, HUD & URL QUERY INTERFACE
+  // =========================================================================
+  const hud          = document.getElementById('hud');
+  const scoreHint    = document.getElementById('score-hint');
+  const timelineWrap = document.getElementById('timeline-wrap');
+  const timelineFill = document.getElementById('timeline-fill');
+  const timelineHead = document.getElementById('timeline-head');
+  const actLabel     = document.getElementById('act-label');
+  const timecodeEl   = document.getElementById('timecode');
+  const btnPlay      = document.getElementById('btn-play');
+  const btnReplay    = document.getElementById('btn-replay');
+  const btnSound     = document.getElementById('btn-sound');
+
+  let currentSec = 0;
+  let isPlaying = true;
+  let lastPerfTime = null;
+  let rafId = null;
+
+  function fmtTime(sec) {
+    const s = Math.floor(clamp(sec, 0, FILM_DURATION));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function getActForTime(sec) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (sec >= ACTS[i].t) return ACTS[i];
+    }
+    return ACTS[0];
+  }
+
+  function updateHUD(sec) {
+    const pct = (clamp(sec, 0, FILM_DURATION) / FILM_DURATION) * 100;
+    timelineFill.style.width = pct.toFixed(3) + '%';
+    timelineHead.style.left = pct.toFixed(3) + '%';
+    const act = getActForTime(sec);
+    actLabel.textContent = act.name;
+    timecodeEl.textContent = `${fmtTime(sec)} / 00:48`;
+    btnPlay.textContent = isPlaying ? 'PAUSE' : 'PLAY';
+    hud.classList.toggle('dimmed', isPlaying && sec > 1.5 && sec < 47.5);
+  }
+
+  function tick(now) {
+    if (!isPlaying) {
+      rafId = null;
+      return;
+    }
+    if (lastPerfTime === null) lastPerfTime = now;
+    const dt = Math.min(0.1, (now - lastPerfTime) / 1000);
+    lastPerfTime = now;
+
+    const prevSec = currentSec;
+    currentSec = Math.min(FILM_DURATION, currentSec + dt);
+    scheduleScoreRange(prevSec, currentSec);
+    renderAt(currentSec);
+
+    if (currentSec >= FILM_DURATION) {
+      isPlaying = false;
+      updateHUD(FILM_DURATION);
+      rafId = null;
+      return;
+    }
+    rafId = requestAnimationFrame(tick);
+  }
+
+  window.__seek = function(sec) {
+    isPlaying = false;
+    lastPerfTime = null;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    currentSec = clamp(Number(sec) || 0, 0, FILM_DURATION);
+    lastAudioSec = currentSec;
+    renderAt(currentSec);
+  };
+
+  window.__play = function() {
+    if (currentSec >= FILM_DURATION - 0.05) {
+      currentSec = 0;
+      lastAudioSec = -0.01;
+    }
+    isPlaying = true;
+    lastPerfTime = null;
+    updateHUD(currentSec);
+    if (rafId === null) rafId = requestAnimationFrame(tick);
+  };
+
+  window.__pause = function() {
+    isPlaying = false;
+    lastPerfTime = null;
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    updateHUD(currentSec);
+  };
+
+  // Interactive Controls
+  btnPlay.addEventListener('click', e => {
+    e.stopPropagation();
+    if (isPlaying) window.__pause();
+    else window.__play();
+  });
+
+  btnReplay.addEventListener('click', e => {
+    e.stopPropagation();
+    currentSec = 0;
+    lastAudioSec = -0.01;
+    window.__play();
+  });
+
+  btnSound.addEventListener('click', e => {
+    e.stopPropagation();
+    setSound(!soundEnabled);
+  });
+
+  scoreHint.addEventListener('click', e => {
+    e.stopPropagation();
+    setSound(!soundEnabled);
+  });
+
+  canvas.addEventListener('click', () => {
+    if (!soundEnabled) {
+      setSound(true);
+    } else if (isPlaying) {
+      window.__pause();
+    } else {
+      window.__play();
+    }
+  });
+
+  // Timeline scrub
+  let dragging = false;
+  function scrubAtClientX(clientX) {
+    const rect = timelineWrap.getBoundingClientRect();
+    const pad = 20;
+    const ratio = clamp((clientX - (rect.left + pad)) / Math.max(1, rect.width - pad * 2), 0, 1);
+    window.__seek(ratio * FILM_DURATION);
+  }
+  timelineWrap.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    dragging = true;
+    timelineWrap.setPointerCapture(e.pointerId);
+    scrubAtClientX(e.clientX);
+  });
+  timelineWrap.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    scrubAtClientX(e.clientX);
+  });
+  timelineWrap.addEventListener('pointerup', e => {
+    dragging = false;
+    try { timelineWrap.releasePointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (isPlaying) window.__pause();
+      else window.__play();
+    } else if (e.key === 'm' || e.key === 'M') {
+      setSound(!soundEnabled);
+    } else if (e.key === 'ArrowRight') {
+      window.__seek(currentSec + 2);
+    } else if (e.key === 'ArrowLeft') {
+      window.__seek(currentSec - 2);
+    } else if (e.key === 'r' || e.key === 'R') {
+      currentSec = 0;
+      lastAudioSec = -0.01;
+      window.__play();
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    renderAt(currentSec);
+  });
+
+  // =========================================================================
+  // 11. BOOTSTRAP WITH URL PARAMS (?t=, ?clean=1, ?autoplay=1)
+  // =========================================================================
+  const params = new URLSearchParams(window.location.search);
+  const cleanMode = params.get('clean') === '1';
+  if (cleanMode) {
+    document.body.classList.add('clean-mode');
+  }
+  if (params.has('t') || cleanMode) {
+    document.body.classList.add('hide-hint');
+  }
+
+  resizeCanvas();
+
+  if (params.has('t')) {
+    const targetSec = parseFloat(params.get('t'));
+    window.__seek(isNaN(targetSec) ? 0 : targetSec);
+  } else {
+    // Default open plays smoothly from 0s (same for ?autoplay=1)
+    currentSec = 0;
+    renderAt(0);
+    window.__play();
+  }
+})();
+</script>
+</body>
+</html>
